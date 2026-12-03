@@ -2,17 +2,99 @@
   "Kipinä ClojureDart / Flutter client faithful to raw/ux-goldens/awp-v2-client-*.png
    and styled exclusively from docs/plan/tokens.json via kipina.client.tokens."
   (:require ["package:flutter/material.dart" :as m]
+            [kipina.client.api :as api]
             [kipina.client.tokens :as t]))
 
-(defn- initial-state []
-  {:dark? false
+(defn- initial-state [base-url token]
+  {:base-url base-url
+   :token token
+   :dark? false
    :tab :voice
    :voice-phase :ready
    :muted? false
+   :conv-id nil
+   :voice-id nil
    :workspace "main"
    :turns [{:author "owner" :modality "text" :message "Summarize today's open tasks"}
            {:author "assistant" :modality "text" :message "You have 2 open release tasks in main and docs."}]
    :tasks [{:workspace "main" :instruction "Verify release notes" :status "accepted"}]})
+
+(defn- sync-workspace! [!state]
+  (let [{:keys [base-url token]} @!state]
+    (when base-url
+      (-> (api/read-workspace base-url token)
+          (.then (fn [{:keys [status body]}]
+                   (when (and (= 200 status) (get body "ok"))
+                     (let [convs (or (get body "conversations") [])
+                           first-c (first convs)
+                           turns (if first-c
+                                   (mapv (fn [x] {:author (get x "author")
+                                                  :modality (or (get x "modality") "text")
+                                                  :message (get x "message")})
+                                         (or (get first-c "turns") []))
+                                   (:turns @!state))
+                           tasks (mapv (fn [x] {:workspace (get x "workspace")
+                                                :instruction (get x "instruction")
+                                                :status "accepted"})
+                                       (or (get body "tasks") []))]
+                       (swap! !state assoc
+                              :conv-id (when first-c (get first-c "id"))
+                              :turns turns
+                              :tasks tasks)))))
+          (.catchError (fn [_] nil))))))
+
+(defn- start-voice-live! [!state]
+  (let [{:keys [base-url token conv-id]} @!state]
+    (swap! !state assoc :voice-phase :listening :muted? false)
+    (when base-url
+      (let [open-vs (fn [cid]
+                      (-> (api/start-voice-session base-url token cid)
+                          (.then (fn [{:keys [status body]}]
+                                   (when (= 201 status)
+                                     (swap! !state assoc :conv-id cid :voice-id (get body "voiceSessionId")))))
+                          (.catchError (fn [_] nil))))]
+        (if conv-id
+          (open-vs conv-id)
+          (-> (api/start-conversation base-url token "Live voice")
+              (.then (fn [{:keys [status body]}]
+                       (when (= 201 status)
+                         (open-vs (get body "conversationId")))))
+              (.catchError (fn [_] nil))))))))
+
+(defn- stop-voice-live! [!state]
+  (let [{:keys [base-url token voice-id]} @!state]
+    (swap! !state assoc :voice-phase :stopped :muted? false)
+    (when (and base-url voice-id)
+      (-> (api/stop-voice-session base-url token voice-id "barge-in")
+          (.catchError (fn [_] nil))))))
+
+(defn- send-chat-live! [!state msg]
+  (let [{:keys [base-url token conv-id]} @!state]
+    (swap! !state update :turns
+           #(conj %
+                  {:author "owner" :modality "text" :message msg}
+                  {:author "assistant" :modality "text" :message (str "Recorded: " msg)}))
+    (when base-url
+      (let [send-to (fn [cid]
+                      (-> (api/submit-turn base-url token cid msg)
+                          (.then (fn [_] (sync-workspace! !state)))
+                          (.catchError (fn [_] nil))))]
+        (if conv-id
+          (send-to conv-id)
+          (-> (api/start-conversation base-url token "Workspace chat")
+              (.then (fn [{:keys [status body]}]
+                       (when (= 201 status)
+                         (send-to (get body "conversationId")))))
+              (.catchError (fn [_] nil))))))))
+
+(defn- admit-task-live! [!state ws instr]
+  (let [{:keys [base-url token]} @!state
+        req-id (str "req-" (.-millisecondsSinceEpoch (DateTime/now)))]
+    (swap! !state update :tasks #(conj % {:workspace ws :instruction instr :status "accepted"}))
+    (when base-url
+      (-> (api/admit-task base-url token req-id ws instr)
+          (.then (fn [_] (sync-workspace! !state)))
+          (.catchError (fn [_] nil))))))
 
 (defn- phase-label [phase muted?]
   (let [p (if (and (= phase :listening) muted?) :muted phase)]
@@ -250,7 +332,7 @@
                    .child (m/Text (if muted? "Unmute" "Mute")))
                   (m/SizedBox .width 8.0)
                   (m/OutlinedButton
-                   .onPressed #(swap! !state assoc :voice-phase :stopped :muted? false)
+                   .onPressed #(stop-voice-live! !state)
                    .style (m/OutlinedButton.styleFrom
                            .foregroundColor (:danger pal)
                            .side (m/BorderSide .color (:danger pal))
@@ -259,7 +341,7 @@
                   (m/SizedBox .width 8.0))
             true
             (conj (m/FilledButton.icon
-                   .onPressed #(swap! !state assoc :voice-phase :listening :muted? false)
+                   .onPressed #(start-voice-live! !state)
                    .style (m/FilledButton.styleFrom
                            .backgroundColor (:accent pal)
                            .foregroundColor (:accent-text pal)
@@ -324,10 +406,7 @@
           .onPressed (fn []
                        (let [msg (.trim (.-text ctrl))]
                          (when (not (.-isEmpty msg))
-                           (swap! !state update :turns
-                                  #(conj %
-                                         {:author "owner" :modality "text" :message msg}
-                                         {:author "assistant" :modality "text" :message (str "Recorded: " msg)}))
+                           (send-chat-live! !state msg)
                            (.clear ctrl))))
           .style (m/FilledButton.styleFrom
                   .backgroundColor (:accent pal)
@@ -381,8 +460,7 @@
           .onPressed (fn []
                        (let [instr (.trim (.-text ctrl))]
                          (when (not (.-isEmpty instr))
-                           (swap! !state update :tasks
-                                  #(conj % {:workspace (:workspace state) :instruction instr :status "accepted"}))
+                           (admit-task-live! !state (:workspace state) instr)
                            (.clear ctrl))))
           .style (m/FilledButton.styleFrom
                   .backgroundColor (:accent pal)
@@ -411,10 +489,11 @@
                [(m/Expanded .child (m/Text (:instruction task) .style (m/TextStyle .color (:text pal))))
                 (m/Text (:workspace task) .style (m/TextStyle .fontSize 12.0 .color (:info pal)))]))))))]))))
 
-(defn kipina-app []
-  (let [!state (atom (initial-state))
+(defn kipina-app-with [base-url token]
+  (let [!state (atom (initial-state base-url token))
         notifier (m/ValueNotifier. @!state)]
     (add-watch !state ::ui (fn [_ _ _ next-state] (set! (.-value notifier) next-state)))
+    (when base-url (sync-workspace! !state))
     (m/ValueListenableBuilder
      .valueListenable notifier
      .builder
@@ -451,5 +530,8 @@
                        :chat (chat-view pal state !state)
                        :tasks (tasks-view pal state !state))))]))))))))))))
 
+(defn kipina-app []
+  (kipina-app-with nil nil))
+
 (defn main []
-  (m/runApp (kipina-app)))
+  (m/runApp (kipina-app-with "" nil)))

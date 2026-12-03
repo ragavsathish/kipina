@@ -1,0 +1,44 @@
+{
+  "source_commit" : "ba308588ab8f768d88c49f179246101b0289137a",
+  "affordances" : [ {
+    "file" : "docs/plan/tokens.json",
+    "sha256" : "6145576cca2f092cf4965f617b95f24a6acb002f8c55260e9aa537b26a0abe39"
+  }, {
+    "file" : "docs/plan/01-owner-session-task-core/affordances.yaml",
+    "sha256" : "50bc5593640dc3b548a8c534fb20ddebe184b7b348517a31582cb775379b89ad"
+  }, {
+    "file" : "docs/plan/02-live-voice-turn/affordances.yaml",
+    "sha256" : "5d5dadecd8af0ede5801b43c90cda7d59837f1d61d8c65f25962b9935e874e8e"
+  } ],
+  "schema" : "kipina.approved-cycle-contract.v1",
+  "cycle" : "02",
+  "pi_command" : "/home/antigravity/.local/bin/pi",
+  "scratch" : "/tmp/kipina-cycle-02",
+  "item_count" : 14,
+  "controller_commit" : "52a85d2653c2c804e9a317b7469a777f916f3ca2",
+  "source_repo" : "/home/antigravity/ragavsathish/kipina",
+  "ux_goldens" : [ {
+    "file" : "raw/ux-goldens/awp-v2-client-desktop.png",
+    "sha256" : "442b24c4a59597315484b9e8455700f7b44c45ddc1226b35e8758afa683b3047"
+  }, {
+    "file" : "raw/ux-goldens/awp-v2-client-mobile.png",
+    "sha256" : "653fdaf0a1ccf80f19b7ab62867d153ebd894b88037360b72f357131344553e7"
+  } ],
+  "models" : {
+    "builder" : "openai-codex/gpt-6.1-sol",
+    "grader" : "openai-codex/gpt-6.1-terra",
+    "blind_reviewer" : "openai-codex/gpt-6-astra"
+  },
+  "project" : "kipina",
+  "pi_command_sha256" : "e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774",
+  "specs" : [ {
+    "file" : "docs/plan/01-owner-session-task-core/spec.feature",
+    "sha256" : "09977824ddd38a898950bec7ab9860a39ea9823a07cbceec01f30371fb5fb65c"
+  }, {
+    "file" : "docs/plan/02-live-voice-turn/spec.feature",
+    "sha256" : "150b880c7f08ac3e45a109b8e89bb655f8c9fa26e5bf334d27deb5e7ccc916b6"
+  } ],
+  "checklist_sha256" : "c706c249ac83b2afafa9823aec886682ea0279b4f4989d0f1053fb93112d8ab8",
+  "items" : [ "01-001", "01-002", "01-009", "01-003", "01-004", "01-005", "01-006", "01-007", "01-008", "02-001", "02-002", "02-003", "02-004", "02-005" ],
+  "driver" : "pi-durable"
+}

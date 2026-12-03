@@ -1,0 +1,86 @@
+{
+  "source_commit" : "ba308588ab8f768d88c49f179246101b0289137a",
+  "schema" : "kipina.cycle-score.v1",
+  "responsive" : {
+    "desktop_overflow_px" : 0,
+    "tablet_overflow_px" : 0,
+    "mobile_overflow_px" : 0,
+    "mic_on_load" : 0
+  },
+  "passed" : 14,
+  "cycle" : "02",
+  "controller_commit" : "52a85d2653c2c804e9a317b7469a777f916f3ca2",
+  "total" : 14,
+  "models" : {
+    "builder" : "openai-codex/gpt-6.1-sol",
+    "grader" : "openai-codex/gpt-6.1-terra",
+    "blind_reviewer" : "openai-codex/gpt-6-astra"
+  },
+  "score" : "14/14",
+  "items" : [ {
+    "id" : "01-001",
+    "status" : "passed",
+    "evidence" : "[(401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'})]"
+  }, {
+    "id" : "01-002",
+    "status" : "passed",
+    "evidence" : "[(404, {'error': 'Refused', 'message': 'Conversation conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee was not found for this owner.'}), (404, {'error': 'Refused', 'message': 'Task was not found for this owner.'}), (404, {'error': 'Refused', 'message': 'Conversation conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee was not found for this owner.'})]"
+  }, {
+    "id" : "01-003",
+    "status" : "passed",
+    "evidence" : "[(200, {'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'conversation': {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}]}, 'message': 'Recorded turn in conversation conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee.'}), (200, {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}], 'conversation': {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}]}})]"
+  }, {
+    "id" : "01-004",
+    "status" : "passed",
+    "evidence" : "[0, 'RESTARTED OK\\n', (200, {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}, {'id': 'turn-f033cb16-6935-4449-968c-21542668299d', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice'}, {'id': 'turn-2754bdcc-0447-42bd-a566-03eed639ebdb', 'author': 'assistant', 'message': 'Noted: Spoken durable grade turn — I can help break this into a bounded next step.', 'modality': 'voice'}], 'conversation': {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}, {'id': 'turn-f033cb16-6935-4449-968c-21542668299d', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice'}, {'id': 'turn-2754bdcc-0447-42bd-a566-03eed639ebdb', 'author': 'assistant', 'message': 'Noted: Spoken durable grade turn — I can help break this into a bounded next step.', 'modality': 'voice'}]}}), (200, {'id': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'request_id': 'grade-f000a42784', 'workspace': 'main', 'instruction': 'Check release notes', 'taskId': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'requestId': 'grade-f000a42784'})]"
+  }, {
+    "id" : "01-005",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'request_id': 'grade-f000a42784', 'workspace': 'main', 'instruction': 'Check release notes', 'taskId': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'requestId': 'grade-f000a42784', 'task': {'id': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'request_id': 'grade-f000a42784', 'workspace': 'main', 'instruction': 'Check release notes', 'taskId': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'requestId': 'grade-f000a42784'}, 'message': 'Accepted task task-fdda2425-d96f-421e-a8a8-ea1987633f8b for workspace main.'}), (200, {'id': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'request_id': 'grade-f000a42784', 'workspace': 'main', 'instruction': 'Check release notes', 'taskId': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'requestId': 'grade-f000a42784'})]"
+  }, {
+    "id" : "01-006",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'request_id': 'grade-f000a42784', 'workspace': 'main', 'instruction': 'Check release notes', 'taskId': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'requestId': 'grade-f000a42784', 'task': {'id': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'request_id': 'grade-f000a42784', 'workspace': 'main', 'instruction': 'Check release notes', 'taskId': 'task-fdda2425-d96f-421e-a8a8-ea1987633f8b', 'requestId': 'grade-f000a42784'}, 'message': 'Accepted task task-fdda2425-d96f-421e-a8a8-ea1987633f8b for workspace main.'}), 1]"
+  }, {
+    "id" : "01-007",
+    "status" : "passed",
+    "evidence" : "{'statuses': [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200], 'ids': ['task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576', 'task-826d870d-a026-4c0a-b895-06ee88166576'], 'count': 1}"
+  }, {
+    "id" : "01-008",
+    "status" : "passed",
+    "evidence" : "(409, {'error': 'Refused', 'message': 'Request ID grade-f000a42784 was already used with different input. Submit a fresh request ID for new work.'})",
+    "blind_review" : {
+      "verdict" : "passed",
+      "explains_conflict" : true,
+      "gives_next_action" : true,
+      "rationale" : "The message clearly explains that the request ID was reused with different input and directs the user to submit a fresh request ID."
+    }
+  }, {
+    "id" : "01-009",
+    "status" : "passed",
+    "evidence" : "[(200, {'owner': 'alice', 'conversations': [], 'tasks': [], 'voiceSessions': [], 'workspaces': ['docs', 'main'], 'message': 'Workspace loaded.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'})]"
+  }, {
+    "id" : "02-001",
+    "status" : "passed",
+    "evidence" : "{'voice': (201, {'id': 'voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125', 'conversation_id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'state': 'listening', 'stop_reason': None, 'voiceSessionId': 'voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'message': 'Voice session voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125 listening on conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee.'}), 'micOnLoad': 0, 'posts_including_explicit_click': ['POST http://127.0.0.1:18931/api/conversations/conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee/voice']}"
+  }, {
+    "id" : "02-002",
+    "status" : "passed",
+    "evidence" : "[(401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to start a voice session.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (404, {'error': 'Refused', 'message': 'Voice session voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125 was not found for this owner.'}), (404, {'error': 'Refused', 'message': 'Voice session voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125 was not found for this owner.'})]"
+  }, {
+    "id" : "02-003",
+    "status" : "passed",
+    "evidence" : "[(200, {'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'conversation': {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}, {'id': 'turn-f033cb16-6935-4449-968c-21542668299d', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice'}, {'id': 'turn-2754bdcc-0447-42bd-a566-03eed639ebdb', 'author': 'assistant', 'message': 'Noted: Spoken durable grade turn — I can help break this into a bounded next step.', 'modality': 'voice'}]}, 'message': 'Recorded spoken turn in conversation conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee.', 'voiceSessionId': 'voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125'}), (200, {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}, {'id': 'turn-f033cb16-6935-4449-968c-21542668299d', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice'}, {'id': 'turn-2754bdcc-0447-42bd-a566-03eed639ebdb', 'author': 'assistant', 'message': 'Noted: Spoken durable grade turn — I can help break this into a bounded next step.', 'modality': 'voice'}], 'conversation': {'id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'title': 'Independent audit f000a42784', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'turns': [{'id': 'turn-fb22b384-2c31-4d43-86f5-00ed961f3307', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-643b5e3c-e264-4e75-a9d5-3679e8deba62', 'author': 'assistant', 'message': \"Noted: Summarize today's open tasks — I can help break this into a bounded next step.\", 'modality': 'text'}, {'id': 'turn-f033cb16-6935-4449-968c-21542668299d', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice'}, {'id': 'turn-2754bdcc-0447-42bd-a566-03eed639ebdb', 'author': 'assistant', 'message': 'Noted: Spoken durable grade turn — I can help break this into a bounded next step.', 'modality': 'voice'}]}})]"
+  }, {
+    "id" : "02-004",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125', 'conversation_id': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'state': 'stopped', 'stop_reason': 'barge-in', 'voiceSessionId': 'voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125', 'conversationId': 'conv-cb1ef70f-7e9c-4f11-8232-717b17ad7aee', 'message': 'Stopped voice session voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125.'}), (409, {'error': 'Refused', 'message': 'Voice session voice-8d5a7317-3323-47a4-bd6c-75ae0af4e125 is stopped. Start a new voice session to continue.'})]"
+  }, {
+    "id" : "02-005",
+    "status" : "passed",
+    "evidence" : "[(422, {'error': 'Refused', 'message': 'Speak or enter a nonempty transcript before sending.'}), True]"
+  } ],
+  "driver" : "pi-durable",
+  "candidate_sha256" : "44746fb7f89dc90f1939bfa6dd7c21c06b214cb85eeab5336fa272edc7c995d2",
+  "failed" : 0
+}

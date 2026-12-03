@@ -1,0 +1,91 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "Unauthenticated request is refused without exposing owner state",
+   "rule": "Owner authority and isolation govern every workspace action",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:8"
+  },
+  {
+   "id": "01-002",
+   "name": "Owners cannot cross session or task boundaries",
+   "rule": "Owner authority and isolation govern every workspace action",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:15"
+  },
+  {
+   "id": "01-009",
+   "name": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers",
+   "rule": "Owner authority and isolation govern every workspace action",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:22"
+  },
+  {
+   "id": "01-003",
+   "name": "Owner starts a conversation, submits a turn, and reads it back",
+   "rule": "Conversations persist ordered turns across switches and restarts",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:32"
+  },
+  {
+   "id": "01-004",
+   "name": "Committed conversations and tasks survive abrupt restart",
+   "rule": "Conversations persist ordered turns across switches and restarts",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:39"
+  },
+  {
+   "id": "01-005",
+   "name": "Eligible task request is accepted with one durable task identity",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:47"
+  },
+  {
+   "id": "01-006",
+   "name": "Repeating the same request identity with identical canonical input reuses the task",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:54"
+  },
+  {
+   "id": "01-007",
+   "name": "Concurrent identical task admissions create exactly one task",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:61"
+  },
+  {
+   "id": "01-008",
+   "name": "Reusing a request identity with different input produces a usable refusal",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:68"
+  },
+  {
+   "id": "02-001",
+   "name": "Voice listening starts only after an explicit owner action",
+   "rule": null,
+   "source": "docs/plan/02-live-voice-turn/spec.feature:8"
+  },
+  {
+   "id": "02-002",
+   "name": "Voice sessions enforce authentication and strict owner isolation",
+   "rule": null,
+   "source": "docs/plan/02-live-voice-turn/spec.feature:16"
+  },
+  {
+   "id": "02-003",
+   "name": "Spoken turns persist in the same active conversation as typed turns",
+   "rule": null,
+   "source": "docs/plan/02-live-voice-turn/spec.feature:24"
+  },
+  {
+   "id": "02-004",
+   "name": "Explicit stop or barge-in ends the voice session and refuses further spoken turns",
+   "rule": null,
+   "source": "docs/plan/02-live-voice-turn/spec.feature:32"
+  },
+  {
+   "id": "02-005",
+   "name": "Blank spoken transcripts are refused without polluting conversation history",
+   "rule": null,
+   "source": "docs/plan/02-live-voice-turn/spec.feature:40"
+  }
+ ],
+ "counts": {
+  "total": 14
+ }
+}
