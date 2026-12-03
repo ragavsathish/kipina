@@ -1,0 +1,51 @@
+{
+  "source_commit" : "b9671cccaea5ae7c23e1d80a9ebb82c36bca5ab1",
+  "affordances" : [ {
+    "file" : "docs/plan/tokens.json",
+    "sha256" : "6145576cca2f092cf4965f617b95f24a6acb002f8c55260e9aa537b26a0abe39"
+  }, {
+    "file" : "docs/plan/01-owner-session-task-core/affordances.yaml",
+    "sha256" : "1dcb3637523c992bdce284b9c073554b504cfacc26e4c939b82d0ed756f961cb"
+  }, {
+    "file" : "docs/plan/02-live-voice-turn/affordances.yaml",
+    "sha256" : "44d34c7633bb43267e8c2ab05676ea152326a6823d452e8c5a2e47bf817cc5b8"
+  } ],
+  "schema" : "kipina.approved-cycle-contract.v1",
+  "image_manifest_sha256" : "842d7faad1401fa96bddc2777700b411cd701680a91e9fc0a722aa24cf469a77",
+  "cycle" : "01",
+  "pi_command" : "/home/antigravity/.local/bin/pi",
+  "scratch" : "/tmp/kipina-cycle-01",
+  "instructions" : {
+    "builder_sha256" : "cbe44bffd2a2bb15217e5293cea7d070751908609220274a6108d46ccc766e21",
+    "grader_sha256" : "47d34bc6089084a6ea9ffb7117e7da95721d3092b886f4112b7a39365cc518cb",
+    "blind_sha256" : "9f7c05a99deaf3a0653d02eb16ee34c146dcce8b9a21708a8cfc9b6d6afc87b9"
+  },
+  "allure_schema_sha256" : "0eef607c5d9eef4a190ea0deb7c7a61228267d8ec556b722b37dd83ef253fee1",
+  "item_count" : 14,
+  "controller_commit" : "1fba76da525d7b1bc19ca876318cd16c5b9359ca",
+  "source_repo" : "/home/antigravity/ragavsathish/kipina",
+  "models" : {
+    "builder" : "openai-codex/gpt-6.1-sol",
+    "grader" : "openai-codex/gpt-6.1-terra",
+    "blind_reviewer" : "openai-codex/gpt-6-astra"
+  },
+  "project" : "kipina",
+  "pi_command_sha256" : "e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774",
+  "specs" : [ {
+    "file" : "docs/plan/01-owner-session-task-core/spec.feature",
+    "sha256" : "09977824ddd38a898950bec7ab9860a39ea9823a07cbceec01f30371fb5fb65c"
+  }, {
+    "file" : "docs/plan/02-live-voice-turn/spec.feature",
+    "sha256" : "150b880c7f08ac3e45a109b8e89bb655f8c9fa26e5bf334d27deb5e7ccc916b6"
+  } ],
+  "checklist_sha256" : "c706c249ac83b2afafa9823aec886682ea0279b4f4989d0f1053fb93112d8ab8",
+  "items" : [ "01-001", "01-002", "01-009", "01-003", "01-004", "01-005", "01-006", "01-007", "01-008", "02-001", "02-002", "02-003", "02-004", "02-005" ],
+  "driver" : "pi-durable+squint-docker-vm",
+  "wrappers" : {
+    "pi_extension_sha256" : "da2f72f83aaa2b35418635367020836fb59ad131ff77e9392fbdaf383d7bb1ab",
+    "pi_builder_extension_sha256" : "05c981aaae53f8986cac29b335de83188846eca52e0253705173e5994e78a56f",
+    "docker_vm_sha256" : "19a8c5175f9201b89c63806e96b9552fe1db2c2dc56659ba2eff55fdf4b4a2e7",
+    "docker_common_sha256" : "ceb01ef43a120a3db8ac088cbab96aa62b4987eb4f8b1f75424a81acbca038fa",
+    "loyly_allure_plugin_sha256" : "bd94f776f2c18c0c8d5ad55a961b6d2b4d32da35a15f41a6fa6250792510ce5e"
+  }
+}

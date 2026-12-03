@@ -91,3 +91,6 @@ conformance:
   - colours come only from tokens.json
   - desktop (>1080px) renders a 3-pane split (conversations, active transcript, tasks), tablet (601-1080px) renders a 2-col split, and mobile (<=600px) renders a 56px header with Active Transcript first and 0px horizontal overflow
   - selecting or starting a conversation auto-binds conversationId, and task admission auto-generates a fresh requestId by default
+  - header renders the PiAppHeader shell with spark mark, pill nav tabs, owner badge (hidden <=600px), and a persisted Dark/Light theme toggle
+  - conversation list items use subtle dark surfaces with accent border only on the active item (never solid primary CTA fill), and Refresh uses secondary outline styling
+  - active transcript renders aligned owner and assistant bubbles with TEXT and VOICE modality pills

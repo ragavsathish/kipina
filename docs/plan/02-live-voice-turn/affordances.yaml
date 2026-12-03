@@ -89,3 +89,4 @@ conformance:
   - colours come only from tokens.json
   - opening /voice never calls getUserMedia or starts a voice session automatically
   - opening /voice hydrates the active conversation's prior TEXT and VOICE turns and auto-binds conversationId and voiceSessionId
+  - voice screen renders a visual phase orb (READY, glowing accent LISTENING, danger STOPPED) and styles Stop voice with the danger token

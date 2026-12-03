@@ -1,0 +1,85 @@
+{
+  "source_commit" : "b9671cccaea5ae7c23e1d80a9ebb82c36bca5ab1",
+  "schema" : "kipina.cycle-score.v1",
+  "responsive" : {
+    "mobile_overflow_px" : 0,
+    "tablet_overflow_px" : 0,
+    "desktop_overflow_px" : 0,
+    "mic_on_load" : 0
+  },
+  "passed" : 14,
+  "cycle" : "01",
+  "total" : 14,
+  "models" : {
+    "builder" : "openai-codex/gpt-6.1-sol",
+    "grader" : "openai-codex/gpt-6.1-terra",
+    "blind_reviewer" : "openai-codex/gpt-6-astra"
+  },
+  "score" : "14/14",
+  "items" : [ {
+    "id" : "01-001",
+    "status" : "passed",
+    "evidence" : "[(401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'})]"
+  }, {
+    "id" : "01-002",
+    "status" : "passed",
+    "evidence" : "[(404, {'error': 'UnknownConversation', 'message': 'Conversation conv-2fab277a-510a-4b33-8c9b-bc1bde934643 was not found for this owner.'}), (404, {'error': 'UnknownTask', 'message': 'Task was not found for this owner. Read the workspace to choose an owned task.'}), (404, {'error': 'UnknownConversation', 'message': 'Conversation conv-2fab277a-510a-4b33-8c9b-bc1bde934643 was not found for this owner.'})]"
+  }, {
+    "id" : "01-003",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'title': 'Grade c530c366-34e1-4ae3-8b8a-bf47698ae882', 'turns': [{'id': 'turn-58208549-0436-41f5-9243-047dc2af9c51', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}, {'id': 'turn-3f225b17-3c28-459a-8026-36ff76bcb279', 'author': 'assistant', 'message': \"Recorded your request: Summarize today's open tasks\", 'modality': 'text', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}], 'message': 'Recorded turn in conversation conv-2fab277a-510a-4b33-8c9b-bc1bde934643.'}), (200, {'id': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'title': 'Grade c530c366-34e1-4ae3-8b8a-bf47698ae882', 'turns': [{'id': 'turn-58208549-0436-41f5-9243-047dc2af9c51', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}, {'id': 'turn-3f225b17-3c28-459a-8026-36ff76bcb279', 'author': 'assistant', 'message': \"Recorded your request: Summarize today's open tasks\", 'modality': 'text', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}]})]"
+  }, {
+    "id" : "01-004",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'owner_id': 'alice', 'title': 'Grade c530c366-34e1-4ae3-8b8a-bf47698ae882', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'turns': [{'id': 'turn-58208549-0436-41f5-9243-047dc2af9c51', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-3f225b17-3c28-459a-8026-36ff76bcb279', 'author': 'assistant', 'message': \"Recorded your request: Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-c1c0afad-a74c-41f2-ad80-88844f605855', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice'}, {'id': 'turn-951a1a93-9dda-45d9-9a16-a3c9ee4a298d', 'author': 'assistant', 'message': 'Recorded your request: Spoken durable grade turn', 'modality': 'voice'}]}), (200, {'id': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'owner_id': 'alice', 'request_id': 'req-1', 'workspace': 'main', 'instruction': 'Check release notes', 'taskId': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'requestId': 'req-1'})]"
+  }, {
+    "id" : "01-005",
+    "status" : "passed",
+    "evidence" : "[{'id': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'taskId': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'requestId': 'req-1', 'workspace': 'main', 'instruction': 'Check release notes', 'message': 'Accepted task task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f for workspace main.'}, (200, {'id': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'taskId': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'requestId': 'req-1', 'workspace': 'main', 'instruction': 'Check release notes'})]"
+  }, {
+    "id" : "01-006",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'taskId': 'task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f', 'requestId': 'req-1', 'workspace': 'main', 'instruction': 'Check release notes', 'message': 'Accepted task task-7f9521b4-0eb1-478f-89bd-dcd30cd8162f for workspace main.'}), 'task count 1']"
+  }, {
+    "id" : "01-007",
+    "status" : "passed",
+    "evidence" : "{'statuses': [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200], 'ids': ['task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651', 'task-dc7d005f-5a8f-4ac8-b9bf-7902278a1651'], 'count': 1}"
+  }, {
+    "id" : "01-008",
+    "status" : "passed",
+    "evidence" : "(409, {'error': 'ConflictingRequestId', 'message': 'Request ID req-1 was already used with different input. Submit a fresh request ID for new work.'})",
+    "blind_review" : {
+      "verdict" : "passed",
+      "explains_conflict" : true,
+      "gives_next_action" : true,
+      "rationale" : "The message clearly explains that req-1 was reused with different input and tells the user to submit a fresh request ID."
+    }
+  }, {
+    "id" : "01-009",
+    "status" : "passed",
+    "evidence" : "[200, (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'})]"
+  }, {
+    "id" : "02-001",
+    "status" : "passed",
+    "evidence" : "{'voice': (201, {'id': 'voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76', 'voiceSessionId': 'voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'state': 'listening', 'stopReason': None, 'message': 'Voice session voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76 listening on conv-2fab277a-510a-4b33-8c9b-bc1bde934643.'}), 'mic': 0, 'auto_posts': [[], [], [], [], [], []]}"
+  }, {
+    "id" : "02-002",
+    "status" : "passed",
+    "evidence" : "[(401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to start a voice session.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (401, {'error': 'Unauthenticated', 'message': 'Sign in as the workspace owner to view this workspace.'}), (404, {'error': 'UnknownVoiceSession', 'message': 'Voice session voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76 was not found for this owner.'}), (404, {'error': 'UnknownVoiceSession', 'message': 'Voice session voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76 was not found for this owner.'})]"
+  }, {
+    "id" : "02-003",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'title': 'Grade c530c366-34e1-4ae3-8b8a-bf47698ae882', 'turns': [{'id': 'turn-58208549-0436-41f5-9243-047dc2af9c51', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}, {'id': 'turn-3f225b17-3c28-459a-8026-36ff76bcb279', 'author': 'assistant', 'message': \"Recorded your request: Summarize today's open tasks\", 'modality': 'text', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}, {'id': 'turn-c1c0afad-a74c-41f2-ad80-88844f605855', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}, {'id': 'turn-951a1a93-9dda-45d9-9a16-a3c9ee4a298d', 'author': 'assistant', 'message': 'Recorded your request: Spoken durable grade turn', 'modality': 'voice', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643'}], 'message': 'Recorded spoken turn in conversation conv-2fab277a-510a-4b33-8c9b-bc1bde934643.'}), (200, {'id': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'owner_id': 'alice', 'title': 'Grade c530c366-34e1-4ae3-8b8a-bf47698ae882', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'turns': [{'id': 'turn-58208549-0436-41f5-9243-047dc2af9c51', 'author': 'owner', 'message': \"Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-3f225b17-3c28-459a-8026-36ff76bcb279', 'author': 'assistant', 'message': \"Recorded your request: Summarize today's open tasks\", 'modality': 'text'}, {'id': 'turn-c1c0afad-a74c-41f2-ad80-88844f605855', 'author': 'owner', 'message': 'Spoken durable grade turn', 'modality': 'voice'}, {'id': 'turn-951a1a93-9dda-45d9-9a16-a3c9ee4a298d', 'author': 'assistant', 'message': 'Recorded your request: Spoken durable grade turn', 'modality': 'voice'}]})]"
+  }, {
+    "id" : "02-004",
+    "status" : "passed",
+    "evidence" : "[(200, {'id': 'voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76', 'voiceSessionId': 'voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76', 'conversationId': 'conv-2fab277a-510a-4b33-8c9b-bc1bde934643', 'state': 'stopped', 'stopReason': 'barge-in', 'message': 'Stopped voice session voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76.'}), (409, {'error': 'VoiceSessionStopped', 'message': 'Voice session voice-45c91e5a-9a42-4a57-ada8-3b991a3baa76 is stopped. Start a new voice session to continue.'})]"
+  }, {
+    "id" : "02-005",
+    "status" : "passed",
+    "evidence" : "[(400, {'error': 'EmptyTranscript', 'message': 'Speak or enter a nonempty transcript before sending.'}), True]"
+  } ],
+  "driver" : "pi-durable",
+  "candidate_sha256" : "7689aca068cd27fe3e0b3b6e6ac9b831ef39dcd78550d756fb603764a52fa5de",
+  "failed" : 0
+}
