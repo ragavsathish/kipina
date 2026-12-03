@@ -1,0 +1,91 @@
+slice: 02-live-voice-turn
+version: 1
+
+audience:
+  owner: the authenticated workspace owner using explicit voice turns on an active conversation
+
+actions:
+  StartVoiceSession:
+    intent: Explicitly open a voice listening session bound to one owned conversation
+    submit: Start voice
+    audience: [owner]
+    input:
+      conversationId: {component: textbox, type: string, required: true, label: Conversation, example: "conv-12345678"}
+    outcomes:
+      VoiceSessionStarted: {must: "Voice session {voiceSessionId} listening on {conversationId}."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to start a voice session."}
+      UnknownConversation: {must: "Conversation {conversationId} was not found for this owner."}
+    call: {method: POST, path: "/api/conversations/{conversationId}/voice", body: {}}
+    tool: {name: startVoiceSession}
+
+  SubmitSpokenTurn:
+    intent: Record a spoken transcript turn into the active voice session's conversation
+    submit: Send spoken turn
+    audience: [owner]
+    input:
+      voiceSessionId: {component: textbox, type: string, required: true, label: Voice session}
+      transcript:     {component: textbox, type: string, required: true, label: Spoken transcript, example: "Check open release tasks"}
+    outcomes:
+      SpokenTurnRecorded: {must: "Recorded spoken turn in conversation {conversationId}."}
+    rejections:
+      EmptyTranscript:     {must: "Speak or enter a nonempty transcript before sending."}
+      UnknownVoiceSession: {must: "Voice session {voiceSessionId} was not found for this owner.", offers: [StartVoiceSession]}
+      VoiceSessionStopped: {must: "Voice session {voiceSessionId} is stopped. Start a new voice session to continue.", offers: [StartVoiceSession]}
+    call: {method: POST, path: "/api/voice/{voiceSessionId}/turns", body: {transcript: "{transcript}"}}
+    tool: {name: submitSpokenTurn}
+
+  StopVoiceSession:
+    intent: Explicitly stop or barge-in on an active voice session
+    submit: Stop voice
+    audience: [owner]
+    input:
+      voiceSessionId: {component: textbox, type: string, required: true, label: Voice session}
+      reason:         {component: textbox, type: string, required: false, label: Stop reason, example: "barge-in"}
+    outcomes:
+      VoiceSessionStopped: {must: "Stopped voice session {voiceSessionId}."}
+    rejections:
+      UnknownVoiceSession: {must: "Voice session {voiceSessionId} was not found for this owner."}
+    call: {method: POST, path: "/api/voice/{voiceSessionId}/stop", body: {reason: "{reason}"}}
+    tool: {name: stopVoiceSession}
+
+screens:
+  Workspace:
+    path: /
+    offers: []
+    links:
+      Voice: VoiceTurn
+    must:
+      heading: Kipinä
+      buttons: []
+    seen: workspace navigation link to /voice
+
+  VoiceTurn:
+    path: /voice
+    offers: [StartVoiceSession, SubmitSpokenTurn, StopVoiceSession]
+    links:
+      Workspace: Workspace
+    must:
+      heading: Kipinä Voice
+      buttons: [Start voice, Send spoken turn, Stop voice]
+    seen: explicit start voice card, spoken transcript input, and stop/barge-in control
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname is the action's tool name
+  - every control has an ARIA role and an accessible name equal to its input's label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's call, and nothing else
+  - an outcome and a refusal are shown as an alert (role alert) inside the action's card
+  - colours come only from tokens.json
+  - opening /voice never calls getUserMedia or starts a voice session automatically
+  - opening /voice hydrates the active conversation's prior TEXT and VOICE turns and auto-binds conversationId and voiceSessionId

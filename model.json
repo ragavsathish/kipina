@@ -1,0 +1,34 @@
+{
+  "schema": "loyly.c4-model.v1",
+  "project": "kipina",
+  "description": "3-context C4 plate model for Kipinä (core, voice, knowledge).",
+  "containers": [
+    {
+      "id": "core",
+      "description": "Authenticated owner workspace, durable sessions, and idempotent task admission",
+      "components": [
+        {
+          "id": "01-owner-session-task-core",
+          "item_prefix": "01-",
+          "nondeterministic_items": ["01-008"]
+        }
+      ]
+    },
+    {
+      "id": "voice",
+      "description": "Explicit browser microphone start and live spoken turn routing (Slice 02)",
+      "components": [
+        {
+          "id": "02-live-voice-turn",
+          "item_prefix": "02-",
+          "nondeterministic_items": []
+        }
+      ]
+    },
+    {
+      "id": "knowledge",
+      "description": "Completed-turn knowledge capture, search, and owner review (Slice 03)",
+      "components": []
+    }
+  ]
+}

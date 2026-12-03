@@ -1,0 +1,93 @@
+slice: 01-owner-session-task-core
+version: 1
+
+audience:
+  owner: the authenticated workspace owner who runs conversations and submits durable tasks
+
+actions:
+  StartConversation:
+    intent: Start a fresh persistent conversation without losing previous history
+    submit: New conversation
+    audience: [owner]
+    input:
+      title: {component: textbox, type: string, required: false, label: Conversation title, example: "Release prep"}
+    outcomes:
+      ConversationStarted: {must: "Started conversation {conversationId}."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to start a conversation."}
+    call: {method: POST, path: /api/conversations, body: {title: "{title}"}}
+    tool: {name: startConversation}
+
+  SubmitTurn:
+    intent: Append one owner turn to the active conversation and receive a bounded reply
+    submit: Send
+    audience: [owner]
+    input:
+      conversationId: {component: textbox, type: string, required: true, label: Conversation}
+      message:        {component: textbox, type: string, required: true, label: Message, example: "Summarize today's open tasks"}
+    outcomes:
+      TurnRecorded: {must: "Recorded turn in conversation {conversationId}."}
+    rejections:
+      EmptyMessage: {must: "Enter a nonempty message before sending."}
+      UnknownConversation: {must: "Conversation {conversationId} was not found for this owner.", offers: [StartConversation]}
+    call: {method: POST, path: "/api/conversations/{conversationId}/turns", body: {message: "{message}"}}
+    tool: {name: submitTurn}
+
+  AdmitTask:
+    intent: Submit one bounded task with a stable request identity for idempotent admission
+    submit: Admit task
+    audience: [owner]
+    input:
+      requestId:   {component: textbox, type: string, required: true, label: Request ID, example: "req-1"}
+      workspace:   {component: textbox, type: string, required: true, label: Workspace, example: "main"}
+      instruction: {component: textbox, type: string, required: true, label: Instruction, example: "Check release notes"}
+    outcomes:
+      TaskAccepted: {must: "Accepted task {taskId} for workspace {workspace}."}
+    rejections:
+      ConflictingRequestId: {must: "Request ID {requestId} was already used with different input. Submit a fresh request ID for new work.", offers: [AdmitTask]}
+      IneligibleWorkspace:  {must: "Workspace {workspace} is not eligible for task admission."}
+    call: {method: POST, path: /api/tasks, body: {requestId: "{requestId}", workspace: "{workspace}", instruction: "{instruction}"}}
+    tool: {name: admitTask}
+
+  ReadWorkspace:
+    intent: Read the authenticated owner's conversations and accepted tasks
+    submit: Refresh
+    audience: [owner]
+    readOnly: true
+    input: {}
+    outcomes:
+      WorkspaceLoaded: {must: "Workspace loaded."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to view this workspace."}
+    call: {method: GET, path: /api/workspace}
+    tool: {name: readWorkspace}
+
+screens:
+  Workspace:
+    path: /
+    offers: [StartConversation, SubmitTurn, AdmitTask, ReadWorkspace]
+    links: {}
+    must:
+      heading: Kipinä
+      buttons: [New conversation, Send, Admit task, Refresh]
+    seen: conversation list, active turn transcript, and accepted tasks list
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname is the action's tool name
+  - every control has an ARIA role and an accessible name equal to its input's label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's call, and nothing else
+  - an outcome and a refusal are shown as an alert (role alert) inside the action's card
+  - colours come only from tokens.json
+  - desktop (>1080px) renders a 3-pane split (conversations, active transcript, tasks), tablet (601-1080px) renders a 2-col split, and mobile (<=600px) renders a 56px header with Active Transcript first and 0px horizontal overflow
+  - selecting or starting a conversation auto-binds conversationId, and task admission auto-generates a fresh requestId by default

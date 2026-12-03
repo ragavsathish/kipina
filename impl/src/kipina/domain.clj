@@ -1,0 +1,202 @@
+(ns kipina.domain
+  "Core domain rules for Kipinä Slice 01 (01-owner-session-task-core).
+   Enforces all 5 Allium @guarantees:
+     - AuthenticatedOwnerOnly (@item-01-001)
+     - StrictOwnerIsolation (@item-01-002)
+     - DurableOrderedConversations (@item-01-003, @item-01-004)
+     - IdempotentTaskAdmission (@item-01-005..@item-01-007)
+     - UsableConflictRefusal (@item-01-008)"
+  (:require [clojure.string :as str]
+            [kipina.store :as store]))
+
+(defn normalize-owner [s]
+  (some-> s str str/trim str/lower-case not-empty))
+
+(defn authenticate
+  "Verify Bearer token against configured token->owner map.
+   Caller-supplied X-Owner headers are never trusted as authority."
+  [token-map auth-header]
+  (when (and (string? auth-header) (str/starts-with? auth-header "Bearer "))
+    (let [tok (str/trim (subs auth-header 7))]
+      (some-> (get token-map tok) normalize-owner))))
+
+(defn authenticate-request
+  "Authenticate via Bearer token or, when trust-tailscale? is enabled (loopback
+   behind Tailscale Serve), via the Tailscale-User-Login header.
+   Arbitrary X-Owner headers are never trusted."
+  [token-map trust-tailscale? headers]
+  (or (authenticate token-map (get headers "authorization"))
+      (when trust-tailscale?
+        (some-> (get headers "tailscale-user-login") normalize-owner))))
+
+(defn read-workspace [st owner]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to view this workspace."}}
+    {:status 200
+     :body {:ok true
+            :owner owner
+            :message "Workspace loaded."
+            :conversations (store/list-conversations st owner)
+            :tasks (store/list-tasks st owner)}}))
+
+(defn start-conversation [st owner {:keys [title]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to start a conversation."}}
+    (let [clean-title (or (some-> title str str/trim not-empty) "Untitled conversation")
+          conv (store/create-conversation! st owner clean-title)]
+      {:status 201
+       :body {:ok true
+              :conversation conv
+              :conversationId (:id conv)
+              :message (str "Started conversation " (:id conv) ".")}})))
+
+(defn submit-turn [st owner conv-id {:keys [message]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to send a turn."}}
+    (let [msg (some-> message str str/trim)]
+      (if (str/blank? msg)
+        {:status 400
+         :body {:ok false :error "EmptyMessage"
+                :message "Enter a nonempty message before sending."}}
+        (let [conv (store/get-conversation st conv-id)]
+          (if (or (nil? conv) (not= (:owner_id conv) owner))
+            {:status 404
+             :body {:ok false :error "UnknownConversation"
+                    :message (str "Conversation " conv-id " was not found for this owner.")}}
+            (let [reply (str "Recorded for " owner ": " msg)
+                  turns (store/append-turn-pair! st owner conv-id msg reply)]
+              {:status 201
+               :body {:ok true
+                      :conversationId conv-id
+                      :turns turns
+                      :message (str "Recorded turn in conversation " conv-id ".")}})))))))
+
+(defn admit-task [st eligible-workspaces owner {:keys [requestId workspace instruction]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to admit a task."}}
+    (let [req-id (some-> requestId str str/trim)
+          ws (some-> workspace str str/trim)
+          instr (some-> instruction str str/trim)]
+      (cond
+        (str/blank? req-id)
+        {:status 400
+         :body {:ok false :error "MissingRequestId"
+                :message "Provide a stable request ID (for example, req-1) to admit a task."}}
+
+        (str/blank? instr)
+        {:status 400
+         :body {:ok false :error "EmptyInstruction"
+                :message "Provide a nonempty instruction for the task."}}
+
+        (not (contains? eligible-workspaces ws))
+        {:status 400
+         :body {:ok false :error "IneligibleWorkspace"
+                :message (str "Workspace " ws " is not eligible for task admission. Eligible workspaces: "
+                              (str/join ", " (sort eligible-workspaces)) ".")}}
+
+        :else
+        (let [{:keys [status task]} (store/admit-task-atomic! st owner req-id ws instr)]
+          (case status
+            :created
+            {:status 201
+             :body {:ok true :reused false :task task :taskId (:id task)
+                    :message (str "Accepted task " (:id task) " for workspace " ws ".")}}
+            :reused
+            {:status 200
+             :body {:ok true :reused true :task task :taskId (:id task)
+                    :message (str "Accepted task " (:id task) " for workspace " ws ".")}}
+            :conflict
+            {:status 409
+             :body {:ok false :error "ConflictingRequestId"
+                    :message (str "Request ID " req-id
+                                  " was already used with different input. Submit a fresh request ID for new work.")}}))))))
+
+(defn read-task [st owner task-id]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to inspect tasks."}}
+    (let [t (store/get-task st task-id)]
+      (if (or (nil? t) (not= (:owner_id t) owner))
+        {:status 404
+         :body {:ok false :error "NotFound"
+                :message (str "Task " task-id " was not found for this owner.")}}
+        {:status 200
+         :body {:ok true :task t}}))))
+
+(defn start-voice-session [st owner conv-id]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to start a voice session."}}
+    (let [conv (store/get-conversation st conv-id)]
+      (if (or (nil? conv) (not= (:owner_id conv) owner))
+        {:status 404
+         :body {:ok false :error "UnknownConversation"
+                :message (str "Conversation " conv-id " was not found for this owner.")}}
+        (let [vs (store/create-voice-session! st owner conv-id)]
+          {:status 201
+           :body {:ok true
+                  :voiceSession vs
+                  :voiceSessionId (:id vs)
+                  :conversationId conv-id
+                  :message (str "Voice session " (:id vs) " listening on " conv-id ".")}})))))
+
+(defn submit-spoken-turn [st owner vs-id {:keys [transcript]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to send a spoken turn."}}
+    (let [text (some-> transcript str str/trim)]
+      (if (str/blank? text)
+        {:status 400
+         :body {:ok false :error "EmptyTranscript"
+                :message "Speak or enter a nonempty transcript before sending."}}
+        (let [vs (store/get-voice-session st vs-id)]
+          (cond
+            (or (nil? vs) (not= (:owner_id vs) owner))
+            {:status 404
+             :body {:ok false :error "UnknownVoiceSession"
+                    :message (str "Voice session " vs-id " was not found for this owner.")}}
+
+            (= "stopped" (:state vs))
+            {:status 409
+             :body {:ok false :error "VoiceSessionStopped"
+                    :message (str "Voice session " vs-id " is stopped. Start a new voice session to continue.")}}
+
+            :else
+            (let [conv-id (:conversation_id vs)
+                  reply (str "Heard (" owner "): " text)
+                  turns (store/append-turn-pair! st owner conv-id text reply "voice")]
+              {:status 201
+               :body {:ok true
+                      :voiceSessionId vs-id
+                      :conversationId conv-id
+                      :turns turns
+                      :message (str "Recorded spoken turn in conversation " conv-id ".")}})))))))
+
+(defn stop-voice-session [st owner vs-id {:keys [reason]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to stop a voice session."}}
+    (let [vs (store/get-voice-session st vs-id)]
+      (if (or (nil? vs) (not= (:owner_id vs) owner))
+        {:status 404
+         :body {:ok false :error "UnknownVoiceSession"
+                :message (str "Voice session " vs-id " was not found for this owner.")}}
+        (let [clean-reason (or (some-> reason str str/trim not-empty) "owner-stop")
+              stopped (store/stop-voice-session! st vs-id clean-reason)]
+          {:status 200
+           :body {:ok true
+                  :voiceSession stopped
+                  :voiceSessionId vs-id
+                  :message (str "Stopped voice session " vs-id ".")}})))))

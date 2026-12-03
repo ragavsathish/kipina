@@ -1,0 +1,90 @@
+-- allium: 3
+-- Kipinä Slice 01 user journey & behavioral contract.
+-- Cites docs/wiki/owner-workspace.md, docs/wiki/sessions-and-tasks.md,
+-- and docs/plan/01-owner-session-task-core/spec.feature (@item-01-001..@item-01-008).
+
+entity Owner {
+    id: String
+    authenticated: Boolean
+}
+
+entity Conversation {
+    id: String
+    owner_id: String
+    title: String
+    turns: List<Turn>
+}
+
+entity Turn {
+    id: String
+    conversation_id: String
+    author: "owner" | "assistant"
+    message: String
+}
+
+entity AgentTask {
+    id: String
+    owner_id: String
+    request_id: String
+    workspace: String
+    instruction: String
+    canonical_key: String
+}
+
+surface OwnerWorkspace {
+    facing owner: Owner
+
+    exposes:
+        owner.id
+
+    provides:
+        ReadWorkspace(caller)
+        StartConversation(caller, title)
+        SubmitTurn(caller, conversation_id, message)
+        AdmitTask(caller, request_id, workspace, instruction)
+        ReadTask(caller, task_id)
+
+    @guarantee AuthenticatedOwnerOnly
+        -- @item-01-001: Unauthenticated callers are refused without disclosing
+        -- any conversation or task state. A caller-supplied header without
+        -- verified authentication is never authority.
+        for all caller:
+            not caller.authenticated implies
+                refused(ReadWorkspace(caller))
+                and refused(StartConversation(caller, _))
+                and refused(SubmitTurn(caller, _, _))
+                and refused(AdmitTask(caller, _, _, _))
+
+    @guarantee StrictOwnerIsolation
+        -- @item-01-002: An authenticated owner can never read, append to, or
+        -- admit work under another owner's conversations or tasks.
+        for all caller, c in Conversation, t in AgentTask:
+            caller.id != c.owner_id implies refused(SubmitTurn(caller, c.id, _))
+            caller.id != t.owner_id implies refused(ReadTask(caller, t.id))
+
+    @guarantee DurableOrderedConversations
+        -- @item-01-003, @item-01-004: Starting a fresh conversation preserves all
+        -- previous conversations; submitted turns and replies persist in order
+        -- across conversation switches and abrupt restarts.
+        for all c in Conversation:
+            persisted(c) and ordered(c.turns)
+
+    @guarantee IdempotentTaskAdmission
+        -- @item-01-005, @item-01-006, @item-01-007: Repeating or racing the same
+        -- (owner_id, request_id) with identical trimmed canonical input returns
+        -- the exact same task identity and creates no duplicate record.
+        for all t1, t2 in AgentTask:
+            (t1.owner_id = t2.owner_id and t1.request_id = t2.request_id)
+                implies t1.id = t2.id
+
+    @guarantee UsableConflictRefusal
+        -- @item-01-008: Reusing an existing request_id with different canonical
+        -- input is refused with a message explaining the conflict and instructing
+        -- the owner to submit a fresh request_id.
+        for all caller, req_id, ws, instr:
+            exists t in AgentTask where
+                t.owner_id = caller.id
+                and t.request_id = req_id
+                and (t.workspace != trim(ws) or t.instruction != trim(instr))
+            implies refused_with_next_action(AdmitTask(caller, req_id, ws, instr))
+}

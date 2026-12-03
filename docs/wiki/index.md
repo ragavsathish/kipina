@@ -1,0 +1,8 @@
+# Domain Wiki
+
+This wiki defines stack-free domain behavior grounded in [`raw/README.md`](../../raw/README.md).
+It describes **what** the personal agent workspace must do, never **how** it is built.
+
+- [Owner workspace](owner-workspace.md) defines authenticated owner entry, private scope, and safe visibility for [slice 01](../plan/01-owner-session-task-core/spec.feature).
+- [Sessions and tasks](sessions-and-tasks.md) defines durable conversation history, typed turns, and idempotent task admission for [slice 01](../plan/01-owner-session-task-core/spec.feature).
+- [Voice and knowledge](voice-and-knowledge.md) defines explicit spoken turn entry and barge-in cancellation for [slice 02](../plan/02-live-voice-turn/spec.feature), and captures the parked domain boundary for Slice 03 (personal knowledge capture).

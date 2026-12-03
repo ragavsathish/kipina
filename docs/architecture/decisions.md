@@ -1,0 +1,43 @@
+# Architecture Decision Records (ADRs) — What Is Accepted & Why
+
+Every major tie-breaker is recorded here with an explicit **Accepted / Rejected / Deferred** status so future work does not re-open settled debates or re-introduce AWP v2's sprawl.
+
+---
+
+## ADR-001 — Single Primary Stack (Clojure) for `core`
+- **Status:** **Accepted**
+- **Context:** AWP v2 accumulated 14 languages (Clojure, Python, Dart/Flutter, TypeScript, Ruby, Ansible, Flux, Shell), making local verification slow and fragile.
+- **Decision:** Build Slice 01 (`core`) in **Clojure** (Babashka / JVM with Hiccup server-rendered HTML, a tiny progressive WebMCP client dispatcher, and `clojure.test`). If Slice 02 (`voice`) requires Pipecat, run it as a single isolated sidecar talking only over HTTP — capping the entire platform at **≤ 2 runtimes**.
+- **Consequences:** Immutable data-first domain core, native alignment with `loyly-clj`, fast startup (`bb` / JVM), and zero bundler step.
+
+## ADR-002 — Embedded SQLite WAL for Durable Idempotency
+- **Status:** **Accepted**
+- **Context:** Slice 01 requires strict owner isolation, ordered conversation history, `SIGKILL` durability, and race-safe task admission (`UNIQUE(owner_id, request_id)`).
+- **Decision:** Store `core` state in a single SQLite database in **WAL mode** (`synchronous = FULL`), keyed by `UNIQUE(owner_id, request_id)` so concurrent identical admissions (`@item-01-007`) are atomic at the storage engine level.
+- **Consequences:** Zero external database container to operate; trivial backup and `SIGKILL` recovery verification.
+
+## ADR-003 — All-Clojure UI: Hiccup SSR/WebMCP + ClojureDart (Flutter)
+- **Status:** **Accepted** (Plain Dart rewrite & vendored 20 MB HTML bundles **Rejected**)
+- **Context:** Keeping both backend and client in **Clojure** avoids multi-language drift while still enabling a native/cross-platform Flutter experience when needed. In AWP v2, separate plain-Dart code and `20.8 MB` of vendored HTML bundles slowed verification and bloated git.
+- **Decision:** Keep `affordances.yaml` + DTCG `tokens.json` as the single renderer-agnostic UX contract:
+  1. **Slice 01 baseline (live today):** Hiccup SSR + progressive WebMCP dispatcher (`impl/src/kipina/ui.clj`) for sub-second startup and instant Playwright/WebMCP verification.
+  2. **Rich / native client:** **ClojureDart (`cljd` → Flutter)** consuming the exact same `docs/plan/tokens.json`, `affordances.yaml`, and `core` HTTP API — keeping the entire stack 100% Clojure and keeping Flutter build artifacts out of git (`<1 MB` anti-bloat gate).
+- **Consequences:** One language (Clojure) end-to-end, shared domain vocabulary, zero vendored HTML bloat, and independent client qualification without blocking `core` verify speed.
+
+## ADR-004 — Dual Spec Layer: Stamped Gherkin + Allium 3 User Journey
+- **Status:** **Accepted**
+- **Context:** Gherkin scenarios (`@item-01-001..008`) drive concrete black-box test checklists, while Allium 3 (`specs/owner-workspace.allium`) captures surface-level state invariants and `@guarantee` clauses concisely.
+- **Decision:** Keep both in sync and strictly stack-free, grounded in `docs/wiki/index.md` (enforced by `harness/check-docs.sh`).
+- **Consequences:** Clear traceability from `docs/wiki/` → `specs/owner-workspace.allium` → `docs/plan/01-*/spec.feature` → `affordances.yaml`.
+
+## ADR-005 — Side-Repo Löyly Lean Daily Loop (WIP = 1)
+- **Status:** **Accepted** (Full clean-room cycles, OCI 1.1 referrers, and Bayesian MCMC **Deferred**)
+- **Context:** Running full clean-room regeneration and Bayesian MCMC on every small edit slows daily iteration; running *no* discovery/senses gate allowed AWP v2 to drift to 51 slices.
+- **Decision:** Run `./harness/verify.sh` (~60s incremental loop: Discovery firewall + slice grounding + anti-bloat + side-repo `loyly-clj affordances check` + unit/Playwright/race/SIGKILL probes). Enforce **WIP = 1** (no Slice 02 until Slice 01 is live and accepted).
+- **Consequences:** Fast daily feedback without sacrificing architectural discipline.
+
+## ADR-006 — Single-Host `docker-compose.yml` Deployment
+- **Status:** **Accepted** (k3d, Flux, Semaphore, Ansible, Grafana **Deferred**)
+- **Context:** Infrastructure slices (`39`, `43–50`) consumed half of AWP v2's late history while v1 remained authoritative.
+- **Decision:** Deploy Kipinä with one `docker-compose.yml` behind an authenticated reverse proxy / Tailnet until Slices `01–03` retire v1.
+- **Consequences:** Deployment stays boring and verifiable; ops complexity is added only after product cutover.
