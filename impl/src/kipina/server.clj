@@ -33,7 +33,7 @@
             owner (dom/authenticate-request token-map trust-tailscale? (:headers req))]
         (cond
           (and (= method :get) (= uri "/health"))
-          (json-resp {:status 200 :body {:ok true :slices ["01-owner-session-task-core" "02-live-voice-turn"]}})
+          (json-resp {:status 200 :body {:ok true :slices ["01-owner-session-task-core" "02-live-voice-turn" "03-personal-knowledge-capture"]}})
 
           (and (= method :get) (= uri "/"))
           {:status 200
@@ -93,6 +93,28 @@
           (and (= method :get) (re-matches #"^/api/tasks/([^/]+)$" uri))
           (let [[_ task-id] (re-matches #"^/api/tasks/([^/]+)$" uri)]
             (json-resp (dom/read-task store owner task-id)))
+
+          (and (= method :get) (= uri "/api/knowledge"))
+          (let [qs (or (:query-string req) "")
+                params (into {}
+                             (for [part (remove str/blank? (str/split qs #"&"))
+                                   :let [[k v] (str/split part #"=" 2)]]
+                               [(keyword k) (java.net.URLDecoder/decode (or v "") "UTF-8")]))]
+            (json-resp (dom/search-knowledge store owner params)))
+
+          (and (= method :post) (= uri "/api/knowledge"))
+          (let [b (parse-json-body req)]
+            (if (= b ::invalid-json)
+              (json-resp {:status 400 :body {:ok false :error "InvalidJson" :message "Request body must be valid JSON."}})
+              (json-resp (dom/capture-note store owner b))))
+
+          (and (= method :post) (re-matches #"^/api/knowledge/([^/]+)/approve$" uri))
+          (let [[_ note-id] (re-matches #"^/api/knowledge/([^/]+)/approve$" uri)]
+            (json-resp (dom/approve-note store owner note-id)))
+
+          (and (= method :post) (re-matches #"^/api/knowledge/([^/]+)/reject$" uri))
+          (let [[_ note-id] (re-matches #"^/api/knowledge/([^/]+)/reject$" uri)]
+            (json-resp (dom/reject-note store owner note-id)))
 
           :else
           (json-resp {:status 404 :body {:ok false :error "NotFound" :message "Route not found."}}))))))

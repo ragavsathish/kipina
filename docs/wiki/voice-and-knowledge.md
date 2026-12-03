@@ -14,9 +14,13 @@
 - A stopped voice session refuses further spoken turns and guides the owner to
   start a fresh voice session.
 
-## Personal Knowledge (Parked Slice 03)
+## Personal Knowledge (Slice 03)
 
 - Completed turns may be distilled into reviewable knowledge notes owned by the
-  same authenticated owner.
-- Proposed knowledge notes remain distinguishable from owner-confirmed facts until
-  explicitly approved by the owner.
+  same authenticated owner, preserving a link to the source conversation and turn.
+- Proposed knowledge notes remain distinguishable from owner-confirmed facts
+  until explicitly approved or rejected by the owner.
+- Knowledge notes are strictly private to their authenticated owner; another
+  owner can never read, search, approve, or reject them.
+- The owner can search and filter their own notes by keyword, topic tag, or
+  review status, and notes persist across abrupt restarts.

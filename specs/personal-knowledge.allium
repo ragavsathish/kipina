@@ -1,0 +1,47 @@
+-- allium: 3
+-- Kipinä Slice 03 personal knowledge capture & owner review behavioral contract.
+-- Cites docs/wiki/voice-and-knowledge.md and
+-- docs/plan/03-personal-knowledge-capture/spec.feature (@item-03-001..@item-03-004).
+
+entity KnowledgeNote {
+    id: String
+    owner_id: String
+    title: String
+    summary: String
+    topics: List<String>
+    source_conversation_id: String?
+    status: "proposed" | "confirmed" | "rejected"
+}
+
+surface PersonalKnowledge {
+    facing owner: Owner
+
+    provides:
+        CaptureNote(caller, title, summary, topics, conversation_id)
+        ApproveNote(caller, note_id)
+        RejectNote(caller, note_id)
+        SearchKnowledge(caller, q, topic, status)
+
+    @guarantee ProposedUntilExplicitReview
+        -- @item-03-001, @item-03-003: Every newly captured KnowledgeNote starts
+        -- with status = "proposed" and transitions to "confirmed" or "rejected"
+        -- only via explicit ApproveNote or RejectNote by its owner.
+        for all n in KnowledgeNote:
+            initially(n.status = "proposed")
+            and (n.status = "confirmed" implies approved_by_owner(n))
+
+    @guarantee KnowledgeOwnerIsolation
+        -- @item-03-002: Only the authenticated owner of a KnowledgeNote may
+        -- read, search, approve, or reject it.
+        for all caller, n in KnowledgeNote:
+            (not caller.authenticated or caller.id != n.owner_id) implies
+                refused(ApproveNote(caller, n.id))
+                and refused(RejectNote(caller, n.id))
+                and not_in(n, SearchKnowledge(caller, _, _, _))
+
+    @guarantee DurablePrivateSearch
+        -- @item-03-004: All captured and reviewed KnowledgeNotes persist across
+        -- abrupt restarts and are searchable by keyword, topic, and status.
+        for all n in KnowledgeNote:
+            persisted(n)
+}

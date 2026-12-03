@@ -65,6 +65,17 @@
      instruction TEXT NOT NULL,
      created_at TEXT NOT NULL,
      UNIQUE(owner_id, request_id)
+   );
+   CREATE TABLE IF NOT EXISTS knowledge_notes (
+     id TEXT PRIMARY KEY,
+     owner_id TEXT NOT NULL,
+     title TEXT NOT NULL,
+     summary TEXT NOT NULL,
+     topics_json TEXT NOT NULL,
+     source_conversation_id TEXT,
+     status TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     reviewed_at TEXT
    );")
 
 (defn open-store
@@ -188,3 +199,44 @@
              (format "SELECT id, owner_id, request_id, workspace, instruction, created_at FROM tasks WHERE owner_id = %s ORDER BY rowid DESC;"
                      (sql-quote owner-id))
              :json? true))
+
+(defn- decode-note [row]
+  (when row
+    (-> row
+        (assoc :topics (vec (json/parse-string (or (:topics_json row) "[]"))))
+        (dissoc :topics_json))))
+
+(defn create-note! [{:keys [path lock]} owner-id title summary topics source-conv-id]
+  (locking lock
+    (let [id (str "note-" (subs (str (java.util.UUID/randomUUID)) 0 8))
+          ts (now-iso)
+          topics-json (json/generate-string (vec topics))]
+      (exec-sql! path
+                 (format "INSERT INTO knowledge_notes(id, owner_id, title, summary, topics_json, source_conversation_id, status, created_at) VALUES(%s, %s, %s, %s, %s, %s, 'proposed', %s);"
+                         (sql-quote id) (sql-quote owner-id) (sql-quote title) (sql-quote summary)
+                         (sql-quote topics-json) (sql-quote source-conv-id) (sql-quote ts)))
+      {:id id :owner_id owner-id :title title :summary summary :topics (vec topics)
+       :source_conversation_id source-conv-id :status "proposed"
+       :created_at ts :reviewed_at nil})))
+
+(defn get-note [{:keys [path]} note-id]
+  (decode-note
+   (first (exec-sql! path
+                     (format "SELECT id, owner_id, title, summary, topics_json, source_conversation_id, status, created_at, reviewed_at FROM knowledge_notes WHERE id = %s;"
+                             (sql-quote note-id))
+                     :json? true))))
+
+(defn set-note-status! [{:keys [path lock]} note-id new-status]
+  (locking lock
+    (let [ts (now-iso)]
+      (exec-sql! path
+                 (format "UPDATE knowledge_notes SET status = %s, reviewed_at = %s WHERE id = %s;"
+                         (sql-quote new-status) (sql-quote ts) (sql-quote note-id)))
+      (get-note {:path path} note-id))))
+
+(defn list-notes [{:keys [path]} owner-id]
+  (mapv decode-note
+        (exec-sql! path
+                   (format "SELECT id, owner_id, title, summary, topics_json, source_conversation_id, status, created_at, reviewed_at FROM knowledge_notes WHERE owner_id = %s ORDER BY rowid DESC;"
+                           (sql-quote owner-id))
+                   :json? true)))

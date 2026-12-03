@@ -38,6 +38,15 @@ void main() {
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();
     expect(find.text('Admit task'), findsOneWidget);
+
+    await tester.tap(find.text('Knowledge'));
+    await tester.pumpAndSettle();
+    expect(find.text('Journal & knowledge'), findsOneWidget);
+    expect(find.text('PROPOSED'), findsOneWidget);
+
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    expect(find.text('CONFIRMED'), findsOneWidget);
   });
 
   testWidgets('Mobile 390x844 renders compact icon header and Voice dock with zero overflow',

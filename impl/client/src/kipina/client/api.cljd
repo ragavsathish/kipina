@@ -61,3 +61,29 @@
                  .headers (headers token)
                  .body (convert/jsonEncode {"reason" (or reason "barge-in")}))
       (.then decode-resp)))
+
+(defn search-knowledge [base-url token]
+  (-> (http/get (Uri/parse (str base-url "/api/knowledge"))
+                .headers (headers token))
+      (.then decode-resp)))
+
+(defn capture-note [base-url token title summary topics conv-id]
+  (-> (http/post (Uri/parse (str base-url "/api/knowledge"))
+                 .headers (headers token)
+                 .body (convert/jsonEncode {"title" title
+                                            "summary" summary
+                                            "topics" topics
+                                            "conversationId" conv-id}))
+      (.then decode-resp)))
+
+(defn approve-note [base-url token note-id]
+  (-> (http/post (Uri/parse (str base-url "/api/knowledge/" note-id "/approve"))
+                 .headers (headers token)
+                 .body "{}")
+      (.then decode-resp)))
+
+(defn reject-note [base-url token note-id]
+  (-> (http/post (Uri/parse (str base-url "/api/knowledge/" note-id "/reject"))
+                 .headers (headers token)
+                 .body "{}")
+      (.then decode-resp)))

@@ -200,3 +200,88 @@
                   :voiceSession stopped
                   :voiceSessionId vs-id
                   :message (str "Stopped voice session " vs-id ".")}})))))
+
+(defn- parse-topics [raw]
+  (cond
+    (sequential? raw) (->> raw (map #(some-> % str str/trim)) (remove str/blank?) distinct vec)
+    (string? raw) (->> (str/split raw #",") (map str/trim) (remove str/blank?) distinct vec)
+    :else []))
+
+(defn capture-note [st owner {:keys [title summary topics conversationId]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to capture knowledge notes."}}
+    (let [t (some-> title str str/trim)
+          s (some-> summary str str/trim)
+          cid (some-> conversationId str str/trim not-empty)]
+      (cond
+        (or (str/blank? t) (str/blank? s))
+        {:status 400
+         :body {:ok false :error "EmptyNote"
+                :message "Provide a nonempty title and summary to capture a knowledge note."}}
+
+        (and cid (let [c (store/get-conversation st cid)]
+                   (or (nil? c) (not= (:owner_id c) owner))))
+        {:status 404
+         :body {:ok false :error "UnknownConversation"
+                :message (str "Conversation " cid " was not found for this owner.")}}
+
+        :else
+        (let [note (store/create-note! st owner t s (parse-topics topics) cid)]
+          {:status 201
+           :body {:ok true
+                  :note note
+                  :noteId (:id note)
+                  :message (str "Captured proposed note " (:id note) ".")}})))))
+
+(defn- review-note [st owner note-id new-status verb]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to review knowledge notes."}}
+    (let [note (store/get-note st note-id)]
+      (if (or (nil? note) (not= (:owner_id note) owner))
+        {:status 404
+         :body {:ok false :error "UnknownNote"
+                :message (str "Knowledge note " note-id " was not found for this owner.")}}
+        (let [updated (store/set-note-status! st note-id new-status)]
+          {:status 200
+           :body {:ok true
+                  :note updated
+                  :noteId note-id
+                  :message (str verb " note " note-id ".")}})))))
+
+(defn approve-note [st owner note-id]
+  (review-note st owner note-id "confirmed" "Confirmed"))
+
+(defn reject-note [st owner note-id]
+  (review-note st owner note-id "rejected" "Rejected"))
+
+(defn search-knowledge [st owner {:keys [q topic status]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to search knowledge notes."}}
+    (let [all-notes (store/list-notes st owner)
+          ql (some-> q str str/trim not-empty str/lower-case)
+          tl (some-> topic str str/trim not-empty str/lower-case)
+          sl (some-> status str str/trim not-empty str/lower-case)
+          topic-counts (frequencies (mapcat :topics all-notes))
+          matched (vec
+                   (filter
+                    (fn [n]
+                      (and (or (nil? sl) (= sl (str/lower-case (:status n))))
+                           (or (nil? tl) (some #(= tl (str/lower-case %)) (:topics n)))
+                           (or (nil? ql)
+                               (str/includes? (str/lower-case (:title n)) ql)
+                               (str/includes? (str/lower-case (:summary n)) ql)
+                               (some #(str/includes? (str/lower-case %) ql) (:topics n)))))
+                    all-notes))]
+      {:status 200
+       :body {:ok true
+              :owner owner
+              :notes matched
+              :topics topic-counts
+              :total (count all-notes)
+              :message "Loaded personal knowledge notes."}})))

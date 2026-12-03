@@ -28,7 +28,13 @@
     {
       "id": "knowledge",
       "description": "Completed-turn knowledge capture, search, and owner review (Slice 03)",
-      "components": []
+      "components": [
+        {
+          "id": "03-personal-knowledge-capture",
+          "item_prefix": "03-",
+          "nondeterministic_items": []
+        }
+      ]
     }
   ]
 }

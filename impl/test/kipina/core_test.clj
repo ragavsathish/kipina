@@ -261,3 +261,51 @@
       (finally
         ((:stop s))
         (fs/delete-tree tmp)))))
+
+(deftest item-03-001-to-004-personal-knowledge
+  (with-live-server
+    (fn [{:keys [base]}]
+      (let [c (api-req :post (str base "/api/conversations") :token "tok-alice" :body {:title "Knowledge review"})
+            cid (get-in c [:body :conversationId])
+            n1 (api-req :post (str base "/api/knowledge") :token "tok-alice"
+                        :body {:title "Selecting a topic keeps journal and map in sync"
+                               :summary "Clicking a topic filters the journal list and highlights connected nodes."
+                               :topics "User experience, Knowledge review"
+                               :conversationId cid})
+            nid1 (get-in n1 [:body :noteId])
+            n2 (api-req :post (str base "/api/knowledge") :token "tok-alice"
+                        :body {:title "Draft architecture note"
+                               :summary "Explore local SQLite WAL indexing."
+                               :topics ["Architecture"]})
+            nid2 (get-in n2 [:body :noteId])]
+        (testing "@item-03-001 newly captured note starts proposed and retains source conversation link"
+          (is (= 201 (:status n1)))
+          (is (= "proposed" (get-in n1 [:body :note :status])))
+          (is (= cid (get-in n1 [:body :note :source_conversation_id])))
+          (is (= ["User experience" "Knowledge review"] (get-in n1 [:body :note :topics]))))
+        (testing "@item-03-002 unauthenticated and cross-owner knowledge access is refused"
+          (is (= 401 (:status (api-req :get (str base "/api/knowledge")))))
+          (is (= 404 (:status (api-req :post (str base "/api/knowledge/" nid1 "/approve") :token "tok-bob" :body {}))))
+          (is (= 404 (:status (api-req :post (str base "/api/knowledge/" nid1 "/reject") :token "tok-bob" :body {}))))
+          (let [bob-list (api-req :get (str base "/api/knowledge") :token "tok-bob")]
+            (is (= 200 (:status bob-list)))
+            (is (empty? (get-in bob-list [:body :notes])))))
+        (testing "@item-03-003 explicit approve/reject transitions and blank title refusal"
+          (let [a (api-req :post (str base "/api/knowledge/" nid1 "/approve") :token "tok-alice" :body {})
+                r (api-req :post (str base "/api/knowledge/" nid2 "/reject") :token "tok-alice" :body {})
+                blank (api-req :post (str base "/api/knowledge") :token "tok-alice" :body {:title "  " :summary "x"})]
+            (is (= 200 (:status a)))
+            (is (= "confirmed" (get-in a [:body :note :status])))
+            (is (= 200 (:status r)))
+            (is (= "rejected" (get-in r [:body :note :status])))
+            (is (= 400 (:status blank)))
+            (is (= "EmptyNote" (get-in blank [:body :error])))))
+        (testing "@item-03-004 keyword, topic, and status filtering"
+          (let [by-topic (api-req :get (str base "/api/knowledge?topic=User+experience") :token "tok-alice")
+                by-status (api-req :get (str base "/api/knowledge?status=confirmed") :token "tok-alice")
+                by-q (api-req :get (str base "/api/knowledge?q=SQLite") :token "tok-alice")]
+            (is (= 1 (count (get-in by-topic [:body :notes]))))
+            (is (= nid1 (:id (first (get-in by-topic [:body :notes])))))
+            (is (= 1 (count (get-in by-status [:body :notes]))))
+            (is (= 1 (count (get-in by-q [:body :notes]))))
+            (is (= nid2 (:id (first (get-in by-q [:body :notes])))))))))))

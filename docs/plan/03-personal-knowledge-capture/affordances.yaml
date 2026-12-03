@@ -1,0 +1,105 @@
+slice: 03-personal-knowledge-capture
+version: 1
+
+audience:
+  owner: the authenticated workspace owner reviewing, approving, and searching personal knowledge notes
+
+actions:
+  CaptureNote:
+    intent: Distill a completed turn or insight into a proposed knowledge note with topic tags and source provenance
+    submit: Capture note
+    audience: [owner]
+    input:
+      title:          {component: textbox, type: string, required: true, label: Note title, example: "Selecting a topic keeps journal and map in sync"}
+      summary:        {component: textbox, type: string, required: true, label: Summary, example: "Clicking a topic filters the journal list and highlights connected nodes."}
+      topics:         {component: textbox, type: string, required: false, label: Topics, example: "User experience, Knowledge review"}
+      conversationId: {component: textbox, type: string, required: false, label: Source conversation}
+    outcomes:
+      NoteCaptured: {must: "Captured proposed note {noteId}."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to capture knowledge notes."}
+      EmptyNote:       {must: "Provide a nonempty title and summary to capture a knowledge note."}
+    call: {method: POST, path: /api/knowledge, body: {title: "{title}", summary: "{summary}", topics: "{topics}", conversationId: "{conversationId}"}}
+    tool: {name: captureNote}
+
+  ApproveNote:
+    intent: Explicitly confirm a proposed knowledge note as an owner-verified fact
+    submit: Approve
+    audience: [owner]
+    input:
+      noteId: {component: textbox, type: string, required: true, label: Note}
+    outcomes:
+      NoteConfirmed: {must: "Confirmed note {noteId}."}
+    rejections:
+      UnknownNote: {must: "Knowledge note {noteId} was not found for this owner."}
+    call: {method: POST, path: "/api/knowledge/{noteId}/approve", body: {}}
+    tool: {name: approveNote}
+
+  RejectNote:
+    intent: Explicitly reject a proposed knowledge note
+    submit: Reject
+    audience: [owner]
+    input:
+      noteId: {component: textbox, type: string, required: true, label: Note}
+    outcomes:
+      NoteRejected: {must: "Rejected note {noteId}."}
+    rejections:
+      UnknownNote: {must: "Knowledge note {noteId} was not found for this owner."}
+    call: {method: POST, path: "/api/knowledge/{noteId}/reject", body: {}}
+    tool: {name: rejectNote}
+
+  SearchKnowledge:
+    intent: Search and filter the authenticated owner's personal knowledge notes by keyword, topic, or status
+    submit: Search
+    audience: [owner]
+    readOnly: true
+    input:
+      q:      {component: textbox, type: string, required: false, label: Search notes}
+      topic:  {component: textbox, type: string, required: false, label: Topic}
+      status: {component: textbox, type: string, required: false, label: Status}
+    outcomes:
+      KnowledgeLoaded: {must: "Loaded personal knowledge notes."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to search knowledge notes."}
+    call: {method: GET, path: /api/knowledge}
+    tool: {name: searchKnowledge}
+
+screens:
+  Workspace:
+    path: /
+    offers: []
+    links:
+      Knowledge: Knowledge
+    must:
+      heading: Kipinä
+      buttons: []
+    seen: workspace navigation link to /knowledge
+
+  Knowledge:
+    path: /knowledge
+    offers: [CaptureNote, ApproveNote, RejectNote, SearchKnowledge]
+    links:
+      Workspace: Workspace
+    must:
+      heading: Journal & knowledge
+      buttons: [Capture note, Approve, Reject, Search]
+    seen: search bar, topic rail, proposed/confirmed note list, and note detail with source capture
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname is the action's tool name
+  - every control has an ARIA role and an accessible name equal to its input's label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's call, and nothing else
+  - an outcome and a refusal are shown as an alert (role alert) inside the action's card
+  - colours come only from tokens.json
+  - proposed notes remain visually distinguishable from owner-confirmed notes

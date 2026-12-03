@@ -17,7 +17,32 @@
    :workspace "main"
    :turns [{:author "owner" :modality "text" :message "Summarize today's open tasks"}
            {:author "assistant" :modality "text" :message "You have 2 open release tasks in main and docs."}]
-   :tasks [{:workspace "main" :instruction "Verify release notes" :status "accepted"}]})
+   :tasks [{:workspace "main" :instruction "Verify release notes" :status "accepted"}]
+   :selected-topic nil
+   :selected-note-id "note-1"
+   :search-q ""
+   :notes [{:id "note-1"
+            :title "Selecting a topic keeps journal and map in sync."
+            :summary "Clicking a topic filters the journal list and highlights connected notes and source captures."
+            :topics ["User experience" "Knowledge review"]
+            :source "Voice session · Release prep"
+            :status "proposed"}
+           {:id "note-2"
+            :title "SQLite WAL with synchronous=FULL survives abrupt SIGKILL."
+            :summary "Confirmed durable across restart tests with UNIQUE(owner_id, request_id) idempotency."
+            :topics ["Architecture" "Provenance"]
+            :source "Workspace chat · Core"
+            :status "confirmed"}]})
+
+(defn- review-note-live! [!state note-id new-status]
+  (let [{:keys [base-url token]} @!state]
+    (swap! !state update :notes
+           (fn [ns] (mapv #(if (= (:id %) note-id) (assoc % :status new-status) %) ns)))
+    (when base-url
+      (-> (if (= new-status "confirmed")
+            (api/approve-note base-url token note-id)
+            (api/reject-note base-url token note-id))
+          (.catchError (fn [_] nil))))))
 
 (defn- sync-workspace! [!state]
   (let [{:keys [base-url token]} @!state]
@@ -212,7 +237,11 @@
                 (m/SizedBox .width 6.0)
                 (nav-button pal compact? (= (:tab state) :tasks)
                             m/Icons.checklist "Tasks"
-                            #(swap! !state assoc :tab :tasks)))))]))))
+                            #(swap! !state assoc :tab :tasks))
+                (m/SizedBox .width 6.0)
+                (nav-button pal compact? (= (:tab state) :knowledge)
+                            m/Icons.hub_outlined "Knowledge"
+                            #(swap! !state assoc :tab :knowledge)))))]))))
 
 (defn- flow-node [pal text]
   (m/Container
@@ -489,6 +518,188 @@
                [(m/Expanded .child (m/Text (:instruction task) .style (m/TextStyle .color (:text pal))))
                 (m/Text (:workspace task) .style (m/TextStyle .fontSize 12.0 .color (:info pal)))]))))))]))))
 
+(defn- knowledge-view [pal state !state compact?]
+  (let [all-notes (:notes state)
+        sel-topic (:selected-topic state)
+        q (.toLowerCase (.trim (or (:search-q state) "")))
+        topics (vec (sort (set (mapcat :topics all-notes))))
+        filtered (vec (filter (fn [n]
+                                (and (or (nil? sel-topic) (some #(= sel-topic %) (:topics n)))
+                                     (or (.-isEmpty q)
+                                         (.contains (.toLowerCase (:title n)) q)
+                                         (.contains (.toLowerCase (:summary n)) q))))
+                              all-notes))
+        selected (or (first (filter #(= (:id %) (:selected-note-id state)) filtered))
+                     (first filtered))
+        topic-rail (m/Container
+                    .padding (m/EdgeInsets.all 14.0)
+                    .decoration (m/BoxDecoration
+                                 .color (:surface pal)
+                                 .borderRadius (m/BorderRadius.circular t/radius-lg)
+                                 .border (m/Border.all .color (:border pal)))
+                    .child
+                    (m/Column
+                     .crossAxisAlignment m/CrossAxisAlignment.start
+                     .mainAxisSize m/MainAxisSize.min
+                     .children
+                     [(m/Text "BROWSE" .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:accent pal)))
+                      (m/SizedBox .height 4.0)
+                      (m/Text "Journal" .style (m/TextStyle .fontSize 15.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+                      (m/SizedBox .height 10.0)
+                      (m/Wrap
+                       .spacing 6.0 .runSpacing 6.0
+                       .children
+                       (cons
+                        (m/ChoiceChip
+                         .label (m/Text (str "All notes (" (count all-notes) ")"))
+                         .selected (nil? sel-topic)
+                         .onSelected (fn [_] (swap! !state assoc :selected-topic nil)))
+                        (for [tp topics]
+                          (m/ChoiceChip
+                           .label (m/Text (str "# " tp))
+                           .selected (= sel-topic tp)
+                           .onSelected (fn [_] (swap! !state assoc :selected-topic tp))))))]))
+        detail-card (when selected
+                      (let [confirmed? (= "confirmed" (:status selected))
+                            rejected? (= "rejected" (:status selected))
+                            scolor (cond confirmed? (:accent pal) rejected? (:danger pal) :else (:warning pal))]
+                        (m/Container
+                         .padding (m/EdgeInsets.all 16.0)
+                         .decoration (m/BoxDecoration
+                                      .color (:surface pal)
+                                      .borderRadius (m/BorderRadius.circular t/radius-lg)
+                                      .border (m/Border.all .color (:border pal)))
+                         .child
+                         (m/Column
+                          .crossAxisAlignment m/CrossAxisAlignment.start
+                          .mainAxisSize m/MainAxisSize.min
+                          .children
+                          [(m/Row
+                            .mainAxisAlignment m/MainAxisAlignment.spaceBetween
+                            .children
+                            [(m/Text "JOURNAL NOTE" .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:accent pal)))
+                             (m/Container
+                              .padding (m/EdgeInsets.symmetric .horizontal 10.0 .vertical 3.0)
+                              .decoration (m/BoxDecoration
+                                           .color (:surface-raised pal)
+                                           .borderRadius (m/BorderRadius.circular 999.0)
+                                           .border (m/Border.all .color scolor))
+                              .child (m/Text (.toUpperCase (:status selected))
+                                             .style (m/TextStyle .fontSize 10.0 .fontWeight m/FontWeight.w700 .color scolor)))])
+                           (m/SizedBox .height 10.0)
+                           (m/Text (:title selected)
+                                   .style (m/TextStyle .fontSize 16.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+                           (m/SizedBox .height 8.0)
+                           (m/Text (:summary selected) .style (m/TextStyle .fontSize 13.0 .color (:text-muted pal)))
+                           (m/SizedBox .height 12.0)
+                           (m/Container
+                            .width double/infinity
+                            .padding (m/EdgeInsets.all 10.0)
+                            .decoration (m/BoxDecoration
+                                         .color (:canvas pal)
+                                         .borderRadius (m/BorderRadius.circular t/radius-sm)
+                                         .border (m/Border .left (m/BorderSide .color (:info pal) .width 3.0)))
+                            .child (m/Text (str "Source: " (or (:source selected) "Owner workspace"))
+                                           .style (m/TextStyle .fontSize 12.0 .color (:text pal))))
+                           (m/SizedBox .height 12.0)
+                           (m/Row
+                            .children
+                            [(m/FilledButton
+                              .onPressed #(review-note-live! !state (:id selected) "confirmed")
+                              .style (m/FilledButton.styleFrom
+                                      .backgroundColor (:accent pal)
+                                      .foregroundColor (:accent-text pal)
+                                      .minimumSize (m/Size 0.0 t/size-touch))
+                              .child (m/Text "Approve"))
+                             (m/SizedBox .width 8.0)
+                             (m/OutlinedButton
+                              .onPressed #(review-note-live! !state (:id selected) "rejected")
+                              .style (m/OutlinedButton.styleFrom
+                                      .foregroundColor (:danger pal)
+                                      .side (m/BorderSide .color (:danger pal))
+                                      .minimumSize (m/Size 0.0 t/size-touch))
+                              .child (m/Text "Reject"))])]))))]
+    (m/SingleChildScrollView
+     .child
+     (m/Column
+      .crossAxisAlignment m/CrossAxisAlignment.start
+      .children
+      [(m/Row
+        .mainAxisAlignment m/MainAxisAlignment.spaceBetween
+        .children
+        [(m/Flexible
+          .child
+          (m/Column
+           .crossAxisAlignment m/CrossAxisAlignment.start
+           .children
+           [(m/Text "DIGITAL TWIN · JOURNAL"
+                    .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .letterSpacing 1.0 .color (:accent pal)))
+            (m/SizedBox .height 4.0)
+            (m/Text "Journal & knowledge"
+                    .style (m/TextStyle .fontSize 22.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+            (m/Text "Browse personal notes, follow their source, and review proposed facts."
+                    .style (m/TextStyle .fontSize 12.0 .color (:text-muted pal)))]))
+         (m/Container
+          .padding (m/EdgeInsets.symmetric .horizontal 14.0 .vertical 10.0)
+          .decoration (m/BoxDecoration
+                       .color (:surface pal)
+                       .borderRadius (m/BorderRadius.circular t/radius)
+                       .border (m/Border.all .color (:border pal)))
+          .child (m/Column
+                  .children
+                  [(m/Text (str (count filtered)) .style (m/TextStyle .fontSize 18.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+                   (m/Text "NOTES" .style (m/TextStyle .fontSize 10.0 .color (:text-muted pal)))]))])
+       (m/SizedBox .height 14.0)
+       (m/TextField
+        .onChanged (fn [v] (swap! !state assoc :search-q v))
+        .style (m/TextStyle .color (:text pal))
+        .decoration (m/InputDecoration
+                     .prefixIcon (m/Icon m/Icons.search .size 18.0 .color (:text-muted pal))
+                     .hintText "Search notes, sources, topics…"
+                     .hintStyle (m/TextStyle .color (:text-muted pal))
+                     .filled true
+                     .fillColor (:surface pal)
+                     .border (m/OutlineInputBorder .borderRadius (m/BorderRadius.circular t/radius))))
+       (m/SizedBox .height 14.0)
+       (if compact?
+         (m/Column
+          .crossAxisAlignment m/CrossAxisAlignment.stretch
+          .children
+          (cond-> [topic-rail (m/SizedBox .height 12.0)]
+            detail-card (conj detail-card)))
+         (m/Row
+          .crossAxisAlignment m/CrossAxisAlignment.start
+          .children
+          [(m/SizedBox .width 260.0 .child topic-rail)
+           (m/SizedBox .width 14.0)
+           (m/Expanded
+            .child
+            (m/Column
+             .crossAxisAlignment m/CrossAxisAlignment.stretch
+             .children
+             (for [n filtered]
+               (m/Padding
+                .padding (m/EdgeInsets.only .bottom 10.0)
+                .child
+                (m/InkWell
+                 .onTap #(swap! !state assoc :selected-note-id (:id n))
+                 .child
+                 (m/Container
+                  .padding (m/EdgeInsets.all 14.0)
+                  .decoration (m/BoxDecoration
+                               .color (:surface pal)
+                               .borderRadius (m/BorderRadius.circular t/radius)
+                               .border (m/Border.all .color (if (= (:id n) (:id selected)) (:accent pal) (:border pal))))
+                  .child
+                  (m/Column
+                   .crossAxisAlignment m/CrossAxisAlignment.start
+                   .children
+                   [(m/Text (:title n) .style (m/TextStyle .fontWeight m/FontWeight.w700 .color (:text pal)))
+                    (m/SizedBox .height 4.0)
+                    (m/Text (:status n) .style (m/TextStyle .fontSize 11.0 .color (:text-muted pal)))])))))))
+           (m/SizedBox .width 14.0)
+           (m/SizedBox .width 340.0 .child (or detail-card (m/SizedBox.shrink)))]))]))))
+
 (defn kipina-app-with [base-url token]
   (let [!state (atom (initial-state base-url token))
         notifier (m/ValueNotifier. @!state)]
@@ -528,7 +739,8 @@
                      (case (:tab state)
                        :voice (voice-view pal state !state compact?)
                        :chat (chat-view pal state !state)
-                       :tasks (tasks-view pal state !state))))]))))))))))))
+                       :tasks (tasks-view pal state !state)
+                       :knowledge (knowledge-view pal state !state compact?))))]))))))))))))
 
 (defn kipina-app []
   (kipina-app-with nil nil))
