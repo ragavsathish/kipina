@@ -1,0 +1,455 @@
+(ns kipina.client.main
+  "Kipinä ClojureDart / Flutter client faithful to raw/ux-goldens/awp-v2-client-*.png
+   and styled exclusively from docs/plan/tokens.json via kipina.client.tokens."
+  (:require ["package:flutter/material.dart" :as m]
+            [kipina.client.tokens :as t]))
+
+(defn- initial-state []
+  {:dark? false
+   :tab :voice
+   :voice-phase :ready
+   :muted? false
+   :workspace "main"
+   :turns [{:author "owner" :modality "text" :message "Summarize today's open tasks"}
+           {:author "assistant" :modality "text" :message "You have 2 open release tasks in main and docs."}]
+   :tasks [{:workspace "main" :instruction "Verify release notes" :status "accepted"}]})
+
+(defn- phase-label [phase muted?]
+  (let [p (if (and (= phase :listening) muted?) :muted phase)]
+    (case p
+      :ready "READY"
+      :listening "LISTENING"
+      :muted "MUTED"
+      :stopped "STOPPED"
+      "READY")))
+
+(defn- phase-color [pal phase muted?]
+  (let [p (if (and (= phase :listening) muted?) :muted phase)]
+    (case p
+      :listening (:accent pal)
+      :muted (:warning pal)
+      :stopped (:danger pal)
+      (:text-muted pal))))
+
+(defn- nav-button [pal compact? active? icon label on-tap]
+  (m/InkWell
+   .onTap on-tap
+   .borderRadius (m/BorderRadius.circular t/radius)
+   .child
+   (m/Container
+    .height 40.0
+    .padding (m/EdgeInsets.symmetric .horizontal (if compact? 10.0 14.0))
+    .decoration
+    (m/BoxDecoration
+     .color (if active? (:surface-raised pal) (:surface pal))
+     .borderRadius (m/BorderRadius.circular t/radius)
+     .border (m/Border.all .color (if active? (:accent pal) (:border pal))))
+    .child
+    (m/Row
+     .mainAxisSize m/MainAxisSize.min
+     .children
+     (cond-> [(m/Icon icon .size 18.0 .color (if active? (:accent pal) (:text pal)))]
+       (not compact?)
+       (conj (m/SizedBox .width 8.0)
+             (m/Text label
+                     .style (m/TextStyle .fontSize 13.0
+                                         .fontWeight m/FontWeight.w600
+                                         .color (if active? (:accent pal) (:text pal))))))))))
+
+(defn- pi-header [pal state !state compact?]
+  (let [phase (:voice-phase state)
+        muted? (:muted? state)
+        pcolor (phase-color pal phase muted?)]
+    (m/Container
+     .height (if compact? 56.0 t/size-header)
+     .padding (m/EdgeInsets.symmetric .horizontal (if compact? 12.0 20.0))
+     .decoration (m/BoxDecoration
+                  .color (:canvas pal)
+                  .border (m/Border .bottom (m/BorderSide .color (:border pal))))
+     .child
+     (m/Row
+      .children
+      [(m/Container
+        .width 38.0
+        .height 38.0
+        .alignment m/Alignment.center
+        .decoration (m/BoxDecoration
+                     .color (:surface-raised pal)
+                     .borderRadius (m/BorderRadius.circular t/radius)
+                     .border (m/Border.all .color (:accent pal)))
+        .child (m/Text "K"
+                       .style (m/TextStyle .fontSize 16.0
+                                           .fontWeight m/FontWeight.w700
+                                           .color (:accent pal))))
+       (m/SizedBox .width 12.0)
+       (m/Expanded
+        .child
+        (m/Column
+         .mainAxisAlignment m/MainAxisAlignment.center
+         .crossAxisAlignment m/CrossAxisAlignment.start
+         .children
+         (cond-> [(m/Text "Kipinä"
+                          .overflow m/TextOverflow.ellipsis
+                          .style (m/TextStyle .fontSize 15.0
+                                              .fontWeight m/FontWeight.w700
+                                              .color (:text pal)))]
+           (not compact?)
+           (conj (m/Text "Private coding workspace"
+                         .overflow m/TextOverflow.ellipsis
+                         .style (m/TextStyle .fontSize 12.0
+                                             .color (:text-muted pal)))))))
+       (m/Row
+        .mainAxisSize m/MainAxisSize.min
+        .children
+        (cond-> [(m/Container
+                  .width 8.0 .height 8.0
+                  .decoration (m/BoxDecoration .color pcolor .shape m/BoxShape.circle))]
+          (not compact?)
+          (conj (m/SizedBox .width 6.0)
+                (m/Text (phase-label phase muted?)
+                        .style (m/TextStyle .fontSize 11.0
+                                            .fontWeight m/FontWeight.w700
+                                            .letterSpacing 0.8
+                                            .color (:text-muted pal))))
+          true
+          (conj (m/SizedBox .width 10.0)
+                (m/IconButton
+                 .tooltip "Toggle theme"
+                 .onPressed #(swap! !state update :dark? not)
+                 .icon (m/Icon (if (:dark? state) m/Icons.light_mode_outlined m/Icons.dark_mode_outlined)
+                               .size 19.0
+                               .color (:text pal)))
+                (m/SizedBox .width 4.0)
+                (nav-button pal compact? (= (:tab state) :voice)
+                            m/Icons.graphic_eq "Voice"
+                            #(swap! !state assoc :tab :voice))
+                (m/SizedBox .width 6.0)
+                (nav-button pal compact? (= (:tab state) :chat)
+                            m/Icons.chat_bubble_outline "Chat"
+                            #(swap! !state assoc :tab :chat))
+                (m/SizedBox .width 6.0)
+                (nav-button pal compact? (= (:tab state) :tasks)
+                            m/Icons.checklist "Tasks"
+                            #(swap! !state assoc :tab :tasks)))))]))))
+
+(defn- flow-node [pal text]
+  (m/Container
+   .width 220.0
+   .padding (m/EdgeInsets.symmetric .vertical 16.0 .horizontal 20.0)
+   .alignment m/Alignment.center
+   .decoration (m/BoxDecoration
+                .color (:surface-raised pal)
+                .borderRadius (m/BorderRadius.circular 4.0)
+                .border (m/Border.all .color (:border-strong pal)))
+   .child (m/Text text
+                  .textAlign m/TextAlign.center
+                  .style (m/TextStyle .fontSize 14.0 .color (:text pal)))))
+
+(defn- voice-view [pal state !state compact?]
+  (let [phase (:voice-phase state)
+        muted? (:muted? state)
+        listening? (= phase :listening)
+        pcolor (phase-color pal phase muted?)]
+    (m/Column
+     .children
+     [(m/Expanded
+       .child
+       (m/Container
+        .width double/infinity
+        .padding (m/EdgeInsets.all 20.0)
+        .decoration (m/BoxDecoration
+                     .color (:surface pal)
+                     .borderRadius (m/BorderRadius.circular t/radius-lg)
+                     .border (m/Border.all .color (:border pal)))
+        .child
+        (m/Column
+         .crossAxisAlignment m/CrossAxisAlignment.start
+         .children
+         [(m/Row
+           .mainAxisAlignment m/MainAxisAlignment.spaceBetween
+           .children
+           [(m/Flexible
+             .child
+             (m/Text "LIVE RESPONSE"
+                     .overflow m/TextOverflow.ellipsis
+                     .style (m/TextStyle .fontSize 11.0
+                                         .fontWeight m/FontWeight.w700
+                                         .letterSpacing 1.1
+                                         .color (:accent pal))))
+            (m/SizedBox .width 8.0)
+            (m/Text (if compact? "MCP APP" "INTERACTIVE CANVAS")
+                    .style (m/TextStyle .fontSize 11.0 .color (:text-muted pal)))])
+          (m/SizedBox .height 4.0)
+          (m/Text "Voice & workspace canvas"
+                  .style (m/TextStyle .fontSize 16.0 .fontWeight m/FontWeight.w600 .color (:text pal)))
+          (m/Expanded
+           .child
+           (m/Center
+            .child
+            (m/Column
+             .mainAxisSize m/MainAxisSize.min
+             .children
+             [(flow-node pal "Voice")
+              (m/Icon m/Icons.arrow_downward .size 20.0 .color (:text-muted pal))
+              (flow-node pal "Kipinä")
+              (m/Icon m/Icons.arrow_downward .size 20.0 .color (:text-muted pal))
+              (flow-node pal (case (if (and listening? muted?) :muted phase)
+                               :listening "Listening…"
+                               :muted "Microphone muted"
+                               :stopped "Stopped (barge-in)"
+                               "Waiting for response"))])))])))
+      (m/SizedBox .height 14.0)
+      ;; Floating bottom Voice Dock matching awp-v2-client-desktop/mobile.png
+      (m/Container
+       .width double/infinity
+       .padding (m/EdgeInsets.symmetric .horizontal 16.0 .vertical 14.0)
+       .decoration (m/BoxDecoration
+                    .color (:surface pal)
+                    .borderRadius (m/BorderRadius.circular t/radius-lg)
+                    .border (m/Border.all .color (:border pal)))
+       .child
+       (m/Wrap
+        .alignment m/WrapAlignment.spaceBetween
+        .crossAxisAlignment m/WrapCrossAlignment.center
+        .spacing 12.0
+        .runSpacing 10.0
+        .children
+        [(m/Row
+          .mainAxisSize m/MainAxisSize.min
+          .children
+          [(m/Container
+            .width 40.0 .height 40.0
+            .alignment m/Alignment.center
+            .decoration (m/BoxDecoration
+                         .shape m/BoxShape.circle
+                         .color (:surface-raised pal)
+                         .border (m/Border.all .color pcolor .width 2.0))
+            .child (m/Text "K" .style (m/TextStyle .fontWeight m/FontWeight.w700 .color pcolor)))
+           (m/SizedBox .width 12.0)
+           (m/Flexible
+            .child
+            (m/Column
+             .crossAxisAlignment m/CrossAxisAlignment.start
+             .mainAxisSize m/MainAxisSize.min
+             .children
+             [(m/Text (if listening? "Voice session active" "Start when you are ready")
+                      .style (m/TextStyle .fontSize 13.0 .fontWeight m/FontWeight.w600 .color (:text pal)))
+              (m/Text "Audio stays on this machine"
+                      .style (m/TextStyle .fontSize 11.0 .color (:text-muted pal)))]))])
+         (m/Row
+          .mainAxisSize m/MainAxisSize.min
+          .children
+          (cond-> []
+            listening?
+            (conj (m/OutlinedButton
+                   .onPressed #(swap! !state update :muted? not)
+                   .style (m/OutlinedButton.styleFrom
+                           .foregroundColor (:warning pal)
+                           .side (m/BorderSide .color (:warning pal))
+                           .minimumSize (m/Size 0.0 t/size-touch))
+                   .child (m/Text (if muted? "Unmute" "Mute")))
+                  (m/SizedBox .width 8.0)
+                  (m/OutlinedButton
+                   .onPressed #(swap! !state assoc :voice-phase :stopped :muted? false)
+                   .style (m/OutlinedButton.styleFrom
+                           .foregroundColor (:danger pal)
+                           .side (m/BorderSide .color (:danger pal))
+                           .minimumSize (m/Size 0.0 t/size-touch))
+                   .child (m/Text "Stop voice"))
+                  (m/SizedBox .width 8.0))
+            true
+            (conj (m/FilledButton.icon
+                   .onPressed #(swap! !state assoc :voice-phase :listening :muted? false)
+                   .style (m/FilledButton.styleFrom
+                           .backgroundColor (:accent pal)
+                           .foregroundColor (:accent-text pal)
+                           .minimumSize (m/Size 0.0 t/size-touch)
+                           .shape (m/RoundedRectangleBorder
+                                   .borderRadius (m/BorderRadius.circular t/radius)))
+                   .icon (m/Icon m/Icons.mic .size 18.0)
+                   .label (m/Text (if compact? "Start voice" "Start conversation"))))))]))])))
+
+(defn- chat-view [pal state !state]
+  (let [ctrl (m/TextEditingController.)]
+    (m/Container
+     .width double/infinity
+     .padding (m/EdgeInsets.all 16.0)
+     .decoration (m/BoxDecoration
+                  .color (:surface pal)
+                  .borderRadius (m/BorderRadius.circular t/radius-lg)
+                  .border (m/Border.all .color (:border pal)))
+     .child
+     (m/Column
+      .crossAxisAlignment m/CrossAxisAlignment.start
+      .children
+      [(m/Text "ACTIVE TRANSCRIPT · TEXT + VOICE"
+               .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:info pal)))
+       (m/SizedBox .height 12.0)
+       (m/Expanded
+        .child
+        (m/ListView.separated
+         .itemCount (count (:turns state))
+         .separatorBuilder (fn [_ _] (m/SizedBox .height 10.0))
+         .itemBuilder
+         (fn [_ idx]
+           (let [turn (nth (:turns state) idx)
+                 owner? (= "owner" (:author turn))]
+             (m/Align
+              .alignment (if owner? m/Alignment.centerRight m/Alignment.centerLeft)
+              .child
+              (m/Container
+               .padding (m/EdgeInsets.all 12.0)
+               .decoration (m/BoxDecoration
+                            .color (if owner? (:surface-raised pal) (:canvas pal))
+                            .borderRadius (m/BorderRadius.circular t/radius)
+                            .border (m/Border.all .color (if owner? (:border-strong pal) (:accent pal))))
+               .child (m/Text (:message turn) .style (m/TextStyle .color (:text pal)))))))))
+       (m/SizedBox .height 12.0)
+       (m/Row
+        .children
+        [(m/Expanded
+          .child
+          (m/TextField
+           .controller ctrl
+           .style (m/TextStyle .color (:text pal))
+           .decoration (m/InputDecoration
+                        .hintText "Ask or instruct Kipinä…"
+                        .hintStyle (m/TextStyle .color (:text-muted pal))
+                        .filled true
+                        .fillColor (:canvas pal)
+                        .border (m/OutlineInputBorder
+                                 .borderRadius (m/BorderRadius.circular t/radius-sm)))))
+         (m/SizedBox .width 8.0)
+         (m/FilledButton
+          .onPressed (fn []
+                       (let [msg (.trim (.-text ctrl))]
+                         (when (not (.-isEmpty msg))
+                           (swap! !state update :turns
+                                  #(conj %
+                                         {:author "owner" :modality "text" :message msg}
+                                         {:author "assistant" :modality "text" :message (str "Recorded: " msg)}))
+                           (.clear ctrl))))
+          .style (m/FilledButton.styleFrom
+                  .backgroundColor (:accent pal)
+                  .foregroundColor (:accent-text pal)
+                  .minimumSize (m/Size 0.0 t/size-touch))
+          .child (m/Text "Send"))])]))))
+
+(defn- tasks-view [pal state !state]
+  (let [ctrl (m/TextEditingController.)]
+    (m/Container
+     .width double/infinity
+     .padding (m/EdgeInsets.all 16.0)
+     .decoration (m/BoxDecoration
+                  .color (:surface pal)
+                  .borderRadius (m/BorderRadius.circular t/radius-lg)
+                  .border (m/Border.all .color (:border pal)))
+     .child
+     (m/Column
+      .crossAxisAlignment m/CrossAxisAlignment.start
+      .children
+      [(m/Text "IDEMPOTENT TASKS"
+               .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:accent pal)))
+       (m/SizedBox .height 10.0)
+       (m/Row
+        .children
+        (for [ws ["main" "docs"]]
+          (m/Padding
+           .padding (m/EdgeInsets.only .right 8.0)
+           .child
+           (m/ChoiceChip
+            .label (m/Text ws)
+            .selected (= (:workspace state) ws)
+            .onSelected (fn [_] (swap! !state assoc :workspace ws))))))
+       (m/SizedBox .height 10.0)
+       (m/Row
+        .children
+        [(m/Expanded
+          .child
+          (m/TextField
+           .controller ctrl
+           .style (m/TextStyle .color (:text pal))
+           .decoration (m/InputDecoration
+                        .hintText "Task instruction…"
+                        .hintStyle (m/TextStyle .color (:text-muted pal))
+                        .filled true
+                        .fillColor (:canvas pal)
+                        .border (m/OutlineInputBorder
+                                 .borderRadius (m/BorderRadius.circular t/radius-sm)))))
+         (m/SizedBox .width 8.0)
+         (m/FilledButton
+          .onPressed (fn []
+                       (let [instr (.trim (.-text ctrl))]
+                         (when (not (.-isEmpty instr))
+                           (swap! !state update :tasks
+                                  #(conj % {:workspace (:workspace state) :instruction instr :status "accepted"}))
+                           (.clear ctrl))))
+          .style (m/FilledButton.styleFrom
+                  .backgroundColor (:accent pal)
+                  .foregroundColor (:accent-text pal)
+                  .minimumSize (m/Size 0.0 t/size-touch))
+          .child (m/Text "Admit task"))])
+       (m/SizedBox .height 14.0)
+       (m/Expanded
+        .child
+        (m/ListView.separated
+         .itemCount (count (:tasks state))
+         .separatorBuilder (fn [_ _] (m/SizedBox .height 8.0))
+         .itemBuilder
+         (fn [_ idx]
+           (let [task (nth (:tasks state) idx)]
+             (m/Container
+              .padding (m/EdgeInsets.all 12.0)
+              .decoration (m/BoxDecoration
+                           .color (:canvas pal)
+                           .borderRadius (m/BorderRadius.circular t/radius)
+                           .border (m/Border.all .color (:border pal)))
+              .child
+              (m/Row
+               .mainAxisAlignment m/MainAxisAlignment.spaceBetween
+               .children
+               [(m/Expanded .child (m/Text (:instruction task) .style (m/TextStyle .color (:text pal))))
+                (m/Text (:workspace task) .style (m/TextStyle .fontSize 12.0 .color (:info pal)))]))))))]))))
+
+(defn kipina-app []
+  (let [!state (atom (initial-state))
+        notifier (m/ValueNotifier. @!state)]
+    (add-watch !state ::ui (fn [_ _ _ next-state] (set! (.-value notifier) next-state)))
+    (m/ValueListenableBuilder
+     .valueListenable notifier
+     .builder
+     (fn [_ state _]
+       (let [pal (t/palette (:dark? state))]
+         (m/MaterialApp
+          .title "Kipinä"
+          .debugShowCheckedModeBanner false
+          .theme (m/ThemeData
+                  .brightness (if (:dark? state) m/Brightness.dark m/Brightness.light)
+                  .scaffoldBackgroundColor (:canvas pal)
+                  .fontFamily t/font-family
+                  .useMaterial3 true)
+          .home
+          (m/Scaffold
+           .backgroundColor (:canvas pal)
+           .body
+           (m/SafeArea
+            .child
+            (m/LayoutBuilder
+             .builder
+             (fn [_ constraints]
+               (let [compact? (< (.-maxWidth constraints) 600.0)]
+                 (m/Column
+                  .children
+                  [(pi-header pal state !state compact?)
+                   (m/Expanded
+                    .child
+                    (m/Padding
+                     .padding (m/EdgeInsets.all (if compact? 12.0 20.0))
+                     .child
+                     (case (:tab state)
+                       :voice (voice-view pal state !state compact?)
+                       :chat (chat-view pal state !state)
+                       :tasks (tasks-view pal state !state))))]))))))))))))
+
+(defn main []
+  (m/runApp (kipina-app)))

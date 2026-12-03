@@ -1,0 +1,58 @@
+(ns kipina.client.tokens
+  "Generated from docs/plan/tokens.json (awp-v2 Pi Design System v1.2.0). Do not edit by hand."
+  (:require ["package:flutter/material.dart" :as m]))
+
+(def font-family "Source Code Pro")
+
+(def canvas (m/Color. 0xFF080B0E))
+(def surface (m/Color. 0xFF10151A))
+(def surface-raised (m/Color. 0xFF151B20))
+(def border (m/Color. 0xFF283038))
+(def border-strong (m/Color. 0xFF46535D))
+(def text (m/Color. 0xFFE7EDF2))
+(def text-muted (m/Color. 0xFF9BA8B2))
+(def accent (m/Color. 0xFF56E39F))
+(def accent-strong (m/Color. 0xFF2DBD78))
+(def accent-text (m/Color. 0xFF06120C))
+(def info (m/Color. 0xFF72B7EF))
+(def warning (m/Color. 0xFFFFB86C))
+(def danger (m/Color. 0xFFFF6B78))
+(def focus (m/Color. 0xFF72B7EF))
+(def light-canvas (m/Color. 0xFFF7F9FA))
+(def light-surface (m/Color. 0xFFFFFFFF))
+(def light-surface-raised (m/Color. 0xFFEEF2F4))
+(def light-border (m/Color. 0xFFC9D3D9))
+(def light-border-strong (m/Color. 0xFF82919B))
+(def light-text (m/Color. 0xFF142027))
+(def light-text-muted (m/Color. 0xFF52636E))
+(def light-accent (m/Color. 0xFF087F4D))
+(def light-accent-strong (m/Color. 0xFF05683E))
+(def light-accent-text (m/Color. 0xFFFFFFFF))
+(def light-info (m/Color. 0xFF176DAA))
+(def light-warning (m/Color. 0xFF9A5800))
+(def light-danger (m/Color. 0xFFC42D43))
+(def light-focus (m/Color. 0xFF176DAA))
+
+(def radius 9.0)
+(def radius-sm 6.0)
+(def radius-lg 14.0)
+(def size-touch 44.0)
+(def size-icon 20.0)
+(def size-header 64.0)
+(def space-1 4.0)
+(def space-2 8.0)
+(def space-3 12.0)
+(def space-4 16.0)
+(def space-5 20.0)
+(def space-6 24.0)
+
+(defn palette [dark?]
+  (if dark?
+    {:canvas canvas :surface surface :surface-raised surface-raised
+     :border border :border-strong border-strong :text text :text-muted text-muted
+     :accent accent :accent-strong accent-strong :accent-text accent-text
+     :info info :warning warning :danger danger :focus focus}
+    {:canvas light-canvas :surface light-surface :surface-raised light-surface-raised
+     :border light-border :border-strong light-border-strong :text light-text :text-muted light-text-muted
+     :accent light-accent :accent-strong light-accent-strong :accent-text light-accent-text
+     :info light-info :warning light-warning :danger light-danger :focus light-focus}))
