@@ -1,0 +1,109 @@
+-- allium: 3
+-- Kipinä Unified Event Model behavioral contract (Slices 01, 02, 03).
+-- Aligns 1-to-1 with specs/events.edn and docs/architecture/event-model.md.
+
+event ConversationStarted {
+    conversation_id: String
+    owner_id: String
+    title: String
+}
+
+event TurnRecorded {
+    turn_id: String
+    conversation_id: String
+    owner_id: String
+    modality: "text"
+    message: String
+}
+
+event TaskAdmitted {
+    task_id: String
+    owner_id: String
+    request_id: String
+    workspace: String
+    instruction: String
+}
+
+event TaskReused {
+    task_id: String
+    owner_id: String
+    request_id: String
+}
+
+event TaskConflictRefused {
+    owner_id: String
+    request_id: String
+    message: String
+}
+
+event VoiceSessionStarted {
+    voice_session_id: String
+    conversation_id: String
+    owner_id: String
+}
+
+event SpokenTurnRecorded {
+    turn_id: String
+    voice_session_id: String
+    conversation_id: String
+    owner_id: String
+    modality: "voice"
+    transcript: String
+}
+
+event VoiceSessionStopped {
+    voice_session_id: String
+    owner_id: String
+    reason: String
+}
+
+event KnowledgeNoteCaptured {
+    note_id: String
+    owner_id: String
+    title: String
+    summary: String
+    source_conversation_id: String?
+}
+
+event KnowledgeNoteConfirmed {
+    note_id: String
+    owner_id: String
+}
+
+event KnowledgeNoteRejected {
+    note_id: String
+    owner_id: String
+}
+
+surface KipinaEventModel {
+    facing owner: Owner
+
+    @guarantee SingleOwnerEventStream
+        -- Every emitted domain event is scoped to one authenticated owner
+        -- (Bearer token or trusted Tailscale Serve proxy login).
+        for all e in DomainEvent:
+            authenticated(e.owner_id)
+
+    @guarantee SharedConversationProjection
+        -- TurnRecorded (Slice 01) and SpokenTurnRecorded (Slice 02) project
+        -- into the exact same ConversationTranscriptView in causal order.
+        for all s in SpokenTurnRecorded:
+            exists c in ConversationStarted where
+                c.conversation_id = s.conversation_id
+                and c.owner_id = s.owner_id
+
+    @guarantee IdempotentTaskEventLog
+        -- For any (owner_id, request_id), at most one TaskAdmitted event
+        -- ever exists; identical retries emit TaskReused and conflicting
+        -- retries emit TaskConflictRefused.
+        for all a1, a2 in TaskAdmitted:
+            (a1.owner_id = a2.owner_id and a1.request_id = a2.request_id)
+                implies a1.task_id = a2.task_id
+
+    @guarantee ExplicitKnowledgeReviewTransition
+        -- KnowledgeNoteConfirmed and KnowledgeNoteRejected only follow an
+        -- existing KnowledgeNoteCaptured event owned by the same owner.
+        for all r in KnowledgeNoteConfirmed:
+            exists n in KnowledgeNoteCaptured where
+                n.note_id = r.note_id and n.owner_id = r.owner_id
+}

@@ -20,6 +20,9 @@ else
   done
 fi
 
+echo "=== Event Model (specs/events.edn) ==="
+bb "$ROOT/harness/check-event-model.bb"
+
 if [ -x "$LOYLY/bin/loyly-clj" ]; then
   echo "=== Side-repo Loyly checks ($LOYLY) ==="
   for aff in "$ROOT"/docs/plan/*/affordances.yaml; do

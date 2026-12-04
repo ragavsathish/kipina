@@ -1,0 +1,196 @@
+{:schema :kipina.event-model.v1
+ :project :kipina
+ :slices [:01-owner-session-task-core
+          :02-live-voice-turn
+          :03-personal-knowledge-capture]
+
+ :events
+ {:ConversationStarted
+  {:slice :01-owner-session-task-core
+   :context :core
+   :items ["01-001" "01-003" "01-004" "01-009"]
+   :payload {:conversation-id :string
+             :owner-id :string
+             :title :string
+             :created-at :instant}}
+
+  :TurnRecorded
+  {:slice :01-owner-session-task-core
+   :context :core
+   :items ["01-002" "01-003" "01-004"]
+   :payload {:turn-id :string
+             :reply-id :string
+             :conversation-id :string
+             :owner-id :string
+             :modality :text
+             :message :string
+             :reply :string
+             :created-at :instant}}
+
+  :TaskAdmitted
+  {:slice :01-owner-session-task-core
+   :context :core
+   :items ["01-004" "01-005" "01-007"]
+   :payload {:task-id :string
+             :owner-id :string
+             :request-id :string
+             :workspace :string
+             :instruction :string
+             :created-at :instant}}
+
+  :TaskReused
+  {:slice :01-owner-session-task-core
+   :context :core
+   :items ["01-006" "01-007"]
+   :payload {:task-id :string
+             :owner-id :string
+             :request-id :string}}
+
+  :TaskConflictRefused
+  {:slice :01-owner-session-task-core
+   :context :core
+   :items ["01-008"]
+   :payload {:owner-id :string
+             :request-id :string
+             :message :string}}
+
+  :VoiceSessionStarted
+  {:slice :02-live-voice-turn
+   :context :voice
+   :items ["02-001" "02-002"]
+   :payload {:voice-session-id :string
+             :conversation-id :string
+             :owner-id :string
+             :state :listening
+             :created-at :instant}}
+
+  :SpokenTurnRecorded
+  {:slice :02-live-voice-turn
+   :context :voice
+   :items ["02-003" "02-005"]
+   :payload {:turn-id :string
+             :reply-id :string
+             :voice-session-id :string
+             :conversation-id :string
+             :owner-id :string
+             :modality :voice
+             :transcript :string
+             :reply :string
+             :created-at :instant}}
+
+  :VoiceSessionStopped
+  {:slice :02-live-voice-turn
+   :context :voice
+   :items ["02-004"]
+   :payload {:voice-session-id :string
+             :owner-id :string
+             :reason :string
+             :stopped-at :instant}}
+
+  :KnowledgeNoteCaptured
+  {:slice :03-personal-knowledge-capture
+   :context :knowledge
+   :items ["03-001" "03-002"]
+   :payload {:note-id :string
+             :owner-id :string
+             :title :string
+             :summary :string
+             :topics [:string]
+             :source-conversation-id :string?
+             :status :proposed
+             :created-at :instant}}
+
+  :KnowledgeNoteConfirmed
+  {:slice :03-personal-knowledge-capture
+   :context :knowledge
+   :items ["03-002" "03-003" "03-004"]
+   :payload {:note-id :string
+             :owner-id :string
+             :reviewed-at :instant}}
+
+  :KnowledgeNoteRejected
+  {:slice :03-personal-knowledge-capture
+   :context :knowledge
+   :items ["03-002" "03-003" "03-004"]
+   :payload {:note-id :string
+             :owner-id :string
+             :reviewed-at :instant}}}
+
+ :commands
+ {:StartConversation
+  {:slice :01-owner-session-task-core
+   :http [:POST "/api/conversations"]
+   :tool "startConversation"
+   :emits [:ConversationStarted]}
+
+  :SubmitTurn
+  {:slice :01-owner-session-task-core
+   :http [:POST "/api/conversations/{conversationId}/turns"]
+   :tool "submitTurn"
+   :emits [:TurnRecorded]}
+
+  :AdmitTask
+  {:slice :01-owner-session-task-core
+   :http [:POST "/api/tasks"]
+   :tool "admitTask"
+   :emits [:TaskAdmitted :TaskReused :TaskConflictRefused]}
+
+  :StartVoiceSession
+  {:slice :02-live-voice-turn
+   :http [:POST "/api/conversations/{conversationId}/voice"]
+   :tool "startVoiceSession"
+   :emits [:VoiceSessionStarted]}
+
+  :SubmitSpokenTurn
+  {:slice :02-live-voice-turn
+   :http [:POST "/api/voice/{voiceSessionId}/turns"]
+   :tool "submitSpokenTurn"
+   :emits [:SpokenTurnRecorded]}
+
+  :StopVoiceSession
+  {:slice :02-live-voice-turn
+   :http [:POST "/api/voice/{voiceSessionId}/stop"]
+   :tool "stopVoiceSession"
+   :emits [:VoiceSessionStopped]}
+
+  :CaptureNote
+  {:slice :03-personal-knowledge-capture
+   :http [:POST "/api/knowledge"]
+   :tool "captureNote"
+   :emits [:KnowledgeNoteCaptured]}
+
+  :ApproveNote
+  {:slice :03-personal-knowledge-capture
+   :http [:POST "/api/knowledge/{noteId}/approve"]
+   :tool "approveNote"
+   :emits [:KnowledgeNoteConfirmed]}
+
+  :RejectNote
+  {:slice :03-personal-knowledge-capture
+   :http [:POST "/api/knowledge/{noteId}/reject"]
+   :tool "rejectNote"
+   :emits [:KnowledgeNoteRejected]}}
+
+ :read-models
+ {:WorkspaceView
+  {:slice :01-owner-session-task-core
+   :http [:GET "/api/workspace"]
+   :tool "readWorkspace"
+   :subscribes [:ConversationStarted :TurnRecorded :SpokenTurnRecorded
+                :TaskAdmitted :TaskReused :TaskConflictRefused]}
+
+  :ConversationTranscriptView
+  {:slice :01-owner-session-task-core
+   :http [:GET "/api/workspace"]
+   :subscribes [:ConversationStarted :TurnRecorded :SpokenTurnRecorded]}
+
+  :VoiceStageView
+  {:slice :02-live-voice-turn
+   :http [:GET "/voice"]
+   :subscribes [:VoiceSessionStarted :SpokenTurnRecorded :VoiceSessionStopped]}
+
+  :PersonalKnowledgeView
+  {:slice :03-personal-knowledge-capture
+   :http [:GET "/api/knowledge"]
+   :tool "searchKnowledge"
+   :subscribes [:KnowledgeNoteCaptured :KnowledgeNoteConfirmed :KnowledgeNoteRejected]}}}
