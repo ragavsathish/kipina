@@ -116,6 +116,28 @@
           (let [[_ note-id] (re-matches #"^/api/knowledge/([^/]+)/reject$" uri)]
             (json-resp (dom/reject-note store owner note-id)))
 
+          (and (= method :post) (re-matches #"^/api/knowledge/([^/]+)/supersede$" uri))
+          (let [[_ note-id] (re-matches #"^/api/knowledge/([^/]+)/supersede$" uri)
+                b (parse-json-body req)]
+            (if (= b ::invalid-json)
+              (json-resp {:status 400 :body {:ok false :error "InvalidJson" :message "Request body must be valid JSON."}})
+              (json-resp (dom/supersede-note store owner note-id b))))
+
+          (and (= method :post) (re-matches #"^/api/knowledge/([^/]+)/attributions$" uri))
+          (let [[_ note-id] (re-matches #"^/api/knowledge/([^/]+)/attributions$" uri)
+                b (parse-json-body req)]
+            (if (= b ::invalid-json)
+              (json-resp {:status 400 :body {:ok false :error "InvalidJson" :message "Request body must be valid JSON."}})
+              (json-resp (dom/attribute-note-source store owner note-id b))))
+
+          (and (= method :get) (= uri "/api/briefing"))
+          (let [qs (or (:query-string req) "")
+                params (into {}
+                             (for [part (remove str/blank? (str/split qs #"&"))
+                                   :let [[k v] (str/split part #"=" 2)]]
+                               [(keyword k) (java.net.URLDecoder/decode (or v "") "UTF-8")]))]
+            (json-resp (dom/read-catch-up-briefing store owner params)))
+
           :else
           (json-resp {:status 404 :body {:ok false :error "NotFound" :message "Route not found."}}))))))
 

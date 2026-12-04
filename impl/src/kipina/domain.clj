@@ -258,30 +258,129 @@
 (defn reject-note [st owner note-id]
   (review-note st owner note-id "rejected" "Rejected"))
 
-(defn search-knowledge [st owner {:keys [q topic status]}]
+(defn search-knowledge [st owner {:keys [q topic status person includeSuperseded]}]
   (if-not owner
     {:status 401
      :body {:ok false :error "Unauthenticated"
             :message "Sign in as the workspace owner to search knowledge notes."}}
     (let [all-notes (store/list-notes st owner)
+          inc-sup? (= "true" (some-> includeSuperseded str str/trim str/lower-case))
           ql (some-> q str str/trim not-empty str/lower-case)
           tl (some-> topic str str/trim not-empty str/lower-case)
           sl (some-> status str str/trim not-empty str/lower-case)
-          topic-counts (frequencies (mapcat :topics all-notes))
+          pl (some-> person str str/trim not-empty str/lower-case)
+          visible (if inc-sup? all-notes (vec (remove :valid_to all-notes)))
+          topic-counts (frequencies (mapcat :topics visible))
           matched (vec
                    (filter
                     (fn [n]
                       (and (or (nil? sl) (= sl (str/lower-case (:status n))))
                            (or (nil? tl) (some #(= tl (str/lower-case %)) (:topics n)))
+                           (or (nil? pl) (some #(= pl (str/lower-case (or (:person %) ""))) (:attributions n)))
                            (or (nil? ql)
                                (str/includes? (str/lower-case (:title n)) ql)
                                (str/includes? (str/lower-case (:summary n)) ql)
-                               (some #(str/includes? (str/lower-case %) ql) (:topics n)))))
-                    all-notes))]
+                               (some #(str/includes? (str/lower-case %) ql) (:topics n))
+                               (some #(str/includes? (str/lower-case (or (:person %) "")) ql) (:attributions n)))))
+                    visible))]
       {:status 200
        :body {:ok true
               :owner owner
               :notes matched
               :topics topic-counts
-              :total (count all-notes)
+              :total (count visible)
               :message "Loaded personal knowledge notes."}})))
+
+(defn supersede-note [st owner note-id {:keys [title summary topics]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to supersede knowledge notes."}}
+    (let [t (some-> title str str/trim)
+          s (some-> summary str str/trim)
+          existing (store/get-note st note-id)]
+      (cond
+        (or (nil? existing) (not= (:owner_id existing) owner))
+        {:status 404
+         :body {:ok false :error "UnknownNote"
+                :message (str "Knowledge note " note-id " was not found for this owner.")}}
+
+        (not= "confirmed" (:status existing))
+        {:status 409
+         :body {:ok false :error "NoteNotConfirmed"
+                :message "Only confirmed notes can be superseded."}}
+
+        (or (str/blank? t) (str/blank? s))
+        {:status 400
+         :body {:ok false :error "EmptyNote"
+                :message "Provide a nonempty title and summary to supersede a knowledge note."}}
+
+        :else
+        (let [merged-topics (if (seq (parse-topics topics)) (parse-topics topics) (:topics existing))
+              {:keys [prior note]} (store/supersede-note! st owner note-id t s merged-topics)]
+          {:status 201
+           :body {:ok true
+                  :prior prior
+                  :note note
+                  :newNoteId (:id note)
+                  :message (str "Superseded note " note-id " with " (:id note) ".")}})))))
+
+(defn- valid-url? [u]
+  (boolean (and (string? u) (re-matches #"^https?://\S+$" u))))
+
+(defn attribute-note-source [st owner note-id {:keys [person avatarUrl source conference url]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to credit sources."}}
+    (let [p (some-> person str str/trim)
+          s (some-> source str str/trim)
+          u (some-> url str str/trim)
+          av (some-> avatarUrl str str/trim not-empty)
+          conf (some-> conference str str/trim not-empty)
+          existing (store/get-note st note-id)]
+      (cond
+        (or (nil? existing) (not= (:owner_id existing) owner))
+        {:status 404
+         :body {:ok false :error "UnknownNote"
+                :message (str "Knowledge note " note-id " was not found for this owner.")}}
+
+        (or (str/blank? p) (str/blank? s) (not (valid-url? u)))
+        {:status 400
+         :body {:ok false :error "InvalidSource"
+                :message "Provide a person name, source title, and valid external link."}}
+
+        :else
+        (let [updated (store/attribute-note-source! st owner note-id
+                                                    {:person p :avatar-url av :source s
+                                                     :conference conf :url u})]
+          {:status 201
+           :body {:ok true
+                  :note updated
+                  :noteId note-id
+                  :message (str "Credited " p " on note " note-id ".")}})))))
+
+(defn read-catch-up-briefing [st owner {:keys [since]}]
+  (if-not owner
+    {:status 401
+     :body {:ok false :error "Unauthenticated"
+            :message "Sign in as the workspace owner to read your catch-up briefing."}}
+    (let [clean-since (some-> since str str/trim not-empty)
+          convs (store/list-conversations st owner)
+          tasks (store/list-tasks st owner)
+          notes (store/list-notes st owner)
+          events (store/list-domain-events st owner clean-since)
+          confirmed (vec (filter #(and (= "confirmed" (:status %)) (nil? (:valid_to %))) notes))
+          superseded (vec (filter :valid_to notes))
+          attributions (->> notes (mapcat :attributions) distinct vec)]
+      {:status 200
+       :body {:ok true
+              :owner owner
+              :since clean-since
+              :conversations convs
+              :tasks tasks
+              :confirmedNotes confirmed
+              :supersededNotes superseded
+              :attributions attributions
+              :events events
+              :message "Loaded catch-up briefing."}})))

@@ -309,3 +309,84 @@
             (is (= 1 (count (get-in by-status [:body :notes]))))
             (is (= 1 (count (get-in by-q [:body :notes]))))
             (is (= nid2 (:id (first (get-in by-q [:body :notes])))))))))))
+
+(deftest slice-04-digital-twin-and-attribution
+  (let [tmp (fs/create-temp-dir {:prefix "kipina-s4-"})
+        db (str (fs/path tmp "kipina.sqlite"))
+        tokens (str (fs/path ".." "docs" "plan" "tokens.json"))
+        start-srv (fn []
+                    (let [port (free-port)
+                          s (srv/start-server! {:port port
+                                                :db-path db
+                                                :token-map {"tok-alice" "alice" "tok-bob" "bob"}
+                                                :eligible-workspaces #{"main" "docs"}
+                                                :tokens-path tokens})]
+                      (assoc s :base (str "http://127.0.0.1:" port))))
+        s1 (start-srv)
+        base1 (:base s1)
+        nid-old (atom nil)
+        nid-new (atom nil)]
+    (try
+      (let [c1 (api-req :post (str base1 "/api/knowledge") :token "tok-alice"
+                        :body {:title "Barge-in stops voice" :summary "Initial rule" :topics ["Voice"]})
+            n1 (get-in c1 [:body :noteId])
+            c2 (api-req :post (str base1 "/api/knowledge") :token "tok-alice"
+                        :body {:title "Still proposed" :summary "Unconfirmed draft" :topics ["Draft"]})
+            n2 (get-in c2 [:body :noteId])]
+        (reset! nid-old n1)
+        (testing "@item-04-004 unconfirmed note refuses supersede; unauth and cross-owner refused"
+          (is (= 409 (:status (api-req :post (str base1 "/api/knowledge/" n2 "/supersede") :token "tok-alice"
+                                       :body {:title "Cannot" :summary "Not confirmed"}))))
+          (is (= 401 (:status (api-req :get (str base1 "/api/briefing")))))
+          (is (= 404 (:status (api-req :post (str base1 "/api/knowledge/" n1 "/attributions") :token "tok-bob"
+                                       :body {:person "Chad Fowler" :source "Talk" :url "https://example.com"})))))
+        (is (= 200 (:status (api-req :post (str base1 "/api/knowledge/" n1 "/approve") :token "tok-alice" :body {}))))
+        (testing "@item-04-001 bi-temporal superseding hides prior note from active search while preserving history"
+          (let [sup (api-req :post (str base1 "/api/knowledge/" n1 "/supersede") :token "tok-alice"
+                             :body {:title "Barge-in keeps voice listening" :summary "Resolved Q1"})
+                new-id (get-in sup [:body :newNoteId])
+                active (api-req :get (str base1 "/api/knowledge?status=confirmed") :token "tok-alice")
+                with-hist (api-req :get (str base1 "/api/knowledge?status=confirmed&includeSuperseded=true") :token "tok-alice")]
+            (reset! nid-new new-id)
+            (is (= 201 (:status sup)))
+            (is (= n1 (get-in sup [:body :note :supersedes_note_id])))
+            (is (some? (get-in sup [:body :prior :valid_to])))
+            (is (= [new-id] (mapv :id (get-in active [:body :notes]))))
+            (is (= 2 (count (get-in with-hist [:body :notes]))))))
+        (testing "@item-04-002 human attribution (person + portrait + talk URL) and person filtering"
+          (let [attr (api-req :post (str base1 "/api/knowledge/" @nid-new "/attributions") :token "tok-alice"
+                              :body {:person "Chad Fowler"
+                                     :avatarUrl "https://example.com/faces/chad.jpg"
+                                     :source "Ep. #11: Durable Systems, Disposable Code"
+                                     :conference "YouTube"
+                                     :url "https://www.youtube.com/watch?v=3SxrSf3W0XQ"})
+                by-person (api-req :get (str base1 "/api/knowledge?person=Chad+Fowler") :token "tok-alice")
+                bad-url (api-req :post (str base1 "/api/knowledge/" @nid-new "/attributions") :token "tok-alice"
+                                 :body {:person "Chad Fowler" :source "Talk" :url "not-a-url"})]
+            (is (= 201 (:status attr)))
+            (is (= "Chad Fowler" (get-in attr [:body :note :attributions 0 :person])))
+            (is (= 1 (count (get-in by-person [:body :notes]))))
+            (is (= 400 (:status bad-url)))))
+        (testing "@item-04-003 read-only catch-up briefing returns recent decisions, attributions, and events without mutating"
+          (let [b1 (api-req :get (str base1 "/api/briefing") :token "tok-alice")
+                b2 (api-req :get (str base1 "/api/briefing") :token "tok-alice")
+                bob-b (api-req :get (str base1 "/api/briefing") :token "tok-bob")]
+            (is (= 200 (:status b1)))
+            (is (= 1 (count (get-in b1 [:body :confirmedNotes]))))
+            (is (= 1 (count (get-in b1 [:body :supersededNotes]))))
+            (is (= "Chad Fowler" (get-in b1 [:body :attributions 0 :person])))
+            (is (= (count (get-in b1 [:body :events])) (count (get-in b2 [:body :events]))))
+            (is (empty? (get-in bob-b [:body :confirmedNotes]))))))
+      (finally ((:stop s1))))
+    (testing "@item-04-005 bi-temporal lineage, attributions, and domain_events survive abrupt restart"
+      (let [s2 (start-srv)]
+        (try
+          (let [b (api-req :get (str (:base s2) "/api/briefing") :token "tok-alice")]
+            (is (= 200 (:status b)))
+            (is (= @nid-new (get-in b [:body :confirmedNotes 0 :id])))
+            (is (= @nid-old (get-in b [:body :confirmedNotes 0 :supersedes_note_id])))
+            (is (= "Chad Fowler" (get-in b [:body :attributions 0 :person])))
+            (is (some #(= "KnowledgeNoteSuperseded" (:event_type %)) (get-in b [:body :events])))
+            (is (some #(= "NoteAttributionRecorded" (:event_type %)) (get-in b [:body :events]))))
+          (finally ((:stop s2))
+                   (fs/delete-tree tmp)))))))

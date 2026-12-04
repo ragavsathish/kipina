@@ -74,9 +74,47 @@
      topics_json TEXT NOT NULL,
      source_conversation_id TEXT,
      status TEXT NOT NULL,
+     valid_from TEXT NOT NULL DEFAULT '',
+     valid_to TEXT,
+     supersedes_note_id TEXT REFERENCES knowledge_notes(id),
      created_at TEXT NOT NULL,
      reviewed_at TEXT
-   );")
+   );
+   CREATE TABLE IF NOT EXISTS domain_events (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     event_type TEXT NOT NULL,
+     aggregate_id TEXT NOT NULL,
+     owner_id TEXT NOT NULL,
+     payload_json TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS idx_events_owner_time ON domain_events(owner_id, created_at);
+   CREATE TABLE IF NOT EXISTS people (
+     id TEXT PRIMARY KEY,
+     owner_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     avatar_url TEXT,
+     UNIQUE(owner_id, name)
+   );
+   CREATE TABLE IF NOT EXISTS sources (
+     id TEXT PRIMARY KEY,
+     owner_id TEXT NOT NULL,
+     person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+     title TEXT NOT NULL,
+     conference TEXT,
+     url TEXT NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS note_attributions (
+     note_id TEXT NOT NULL REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+     source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+     PRIMARY KEY (note_id, source_id)
+   );
+   CREATE TABLE IF NOT EXISTS note_terms (
+     owner_id TEXT NOT NULL,
+     term TEXT NOT NULL,
+     note_id TEXT NOT NULL REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+     PRIMARY KEY (owner_id, term, note_id)
+   ) WITHOUT ROWID;")
 
 (defn open-store
   "Initialize SQLite WAL database and return a store handle with a write lock."
@@ -200,43 +238,151 @@
                      (sql-quote owner-id))
              :json? true))
 
-(defn- decode-note [row]
+(defn- note-attributions [path note-id]
+  (exec-sql! path
+             (format "SELECT p.name AS person, p.avatar_url, s.title AS source, s.conference, s.url
+                      FROM note_attributions na
+                      JOIN sources s ON s.id = na.source_id
+                      JOIN people p ON p.id = s.person_id
+                      WHERE na.note_id = %s
+                      ORDER BY p.name ASC;"
+                     (sql-quote note-id))
+             :json? true))
+
+(defn- decode-note [path row]
   (when row
     (-> row
-        (assoc :topics (vec (json/parse-string (or (:topics_json row) "[]"))))
+        (assoc :topics (vec (json/parse-string (or (:topics_json row) "[]")))
+               :attributions (vec (note-attributions path (:id row))))
         (dissoc :topics_json))))
+
+(defn- extract-terms [title summary topics]
+  (->> (concat (str/split (str/lower-case (str title " " summary)) #"[^a-z0-9_-]+")
+               (map #(str/lower-case (str %)) topics))
+       (remove #(or (str/blank? %) (< (count %) 2)))
+       distinct
+       (take 64)))
+
+(defn- term-inserts-sql [owner-id note-id terms]
+  (str/join "\n"
+            (for [t terms]
+              (format "INSERT OR IGNORE INTO note_terms(owner_id, term, note_id) VALUES(%s, %s, %s);"
+                      (sql-quote owner-id) (sql-quote t) (sql-quote note-id)))))
 
 (defn create-note! [{:keys [path lock]} owner-id title summary topics source-conv-id]
   (locking lock
     (let [id (str "note-" (subs (str (java.util.UUID/randomUUID)) 0 8))
           ts (now-iso)
-          topics-json (json/generate-string (vec topics))]
+          topics-json (json/generate-string (vec topics))
+          terms (extract-terms title summary topics)
+          ev-payload (json/generate-string {:noteId id :title title :status "proposed"})]
       (exec-sql! path
-                 (format "INSERT INTO knowledge_notes(id, owner_id, title, summary, topics_json, source_conversation_id, status, created_at) VALUES(%s, %s, %s, %s, %s, %s, 'proposed', %s);"
-                         (sql-quote id) (sql-quote owner-id) (sql-quote title) (sql-quote summary)
-                         (sql-quote topics-json) (sql-quote source-conv-id) (sql-quote ts)))
+                 (str "BEGIN IMMEDIATE;\n"
+                      (format "INSERT INTO knowledge_notes(id, owner_id, title, summary, topics_json, source_conversation_id, status, valid_from, valid_to, supersedes_note_id, created_at) VALUES(%s, %s, %s, %s, %s, %s, 'proposed', %s, NULL, NULL, %s);\n"
+                              (sql-quote id) (sql-quote owner-id) (sql-quote title) (sql-quote summary)
+                              (sql-quote topics-json) (sql-quote source-conv-id) (sql-quote ts) (sql-quote ts))
+                      (term-inserts-sql owner-id id terms) "\n"
+                      (format "INSERT INTO domain_events(event_type, aggregate_id, owner_id, payload_json, created_at) VALUES('KnowledgeNoteCaptured', %s, %s, %s, %s);\n"
+                              (sql-quote id) (sql-quote owner-id) (sql-quote ev-payload) (sql-quote ts))
+                      "COMMIT;"))
       {:id id :owner_id owner-id :title title :summary summary :topics (vec topics)
        :source_conversation_id source-conv-id :status "proposed"
-       :created_at ts :reviewed_at nil})))
+       :valid_from ts :valid_to nil :supersedes_note_id nil
+       :attributions [] :created_at ts :reviewed_at nil})))
 
 (defn get-note [{:keys [path]} note-id]
-  (decode-note
-   (first (exec-sql! path
-                     (format "SELECT id, owner_id, title, summary, topics_json, source_conversation_id, status, created_at, reviewed_at FROM knowledge_notes WHERE id = %s;"
-                             (sql-quote note-id))
-                     :json? true))))
+  (decode-note path
+               (first (exec-sql! path
+                                 (format "SELECT id, owner_id, title, summary, topics_json, source_conversation_id, status, valid_from, valid_to, supersedes_note_id, created_at, reviewed_at FROM knowledge_notes WHERE id = %s;"
+                                         (sql-quote note-id))
+                                 :json? true))))
 
 (defn set-note-status! [{:keys [path lock]} note-id new-status]
   (locking lock
-    (let [ts (now-iso)]
+    (let [ts (now-iso)
+          existing (get-note {:path path} note-id)
+          ev-type (if (= "confirmed" new-status) "KnowledgeNoteConfirmed" "KnowledgeNoteRejected")
+          ev-payload (json/generate-string {:noteId note-id :status new-status})]
       (exec-sql! path
-                 (format "UPDATE knowledge_notes SET status = %s, reviewed_at = %s WHERE id = %s;"
-                         (sql-quote new-status) (sql-quote ts) (sql-quote note-id)))
+                 (str "BEGIN IMMEDIATE;\n"
+                      (format "UPDATE knowledge_notes SET status = %s, reviewed_at = %s WHERE id = %s;\n"
+                              (sql-quote new-status) (sql-quote ts) (sql-quote note-id))
+                      (format "INSERT INTO domain_events(event_type, aggregate_id, owner_id, payload_json, created_at) VALUES(%s, %s, %s, %s, %s);\n"
+                              (sql-quote ev-type) (sql-quote note-id) (sql-quote (:owner_id existing))
+                              (sql-quote ev-payload) (sql-quote ts))
+                      "COMMIT;"))
+      (get-note {:path path} note-id))))
+
+(defn supersede-note! [{:keys [path lock]} owner-id old-note-id title summary topics]
+  (locking lock
+    (let [new-id (str "note-" (subs (str (java.util.UUID/randomUUID)) 0 8))
+          ts (now-iso)
+          topics-json (json/generate-string (vec topics))
+          terms (extract-terms title summary topics)
+          sup-payload (json/generate-string {:noteId old-note-id :supersededBy new-id})
+          cap-payload (json/generate-string {:noteId new-id :title title :supersedes old-note-id :status "confirmed"})]
+      (exec-sql! path
+                 (str "BEGIN IMMEDIATE;\n"
+                      (format "UPDATE knowledge_notes SET valid_to = %s WHERE id = %s AND owner_id = %s;\n"
+                              (sql-quote ts) (sql-quote old-note-id) (sql-quote owner-id))
+                      (format "INSERT INTO knowledge_notes(id, owner_id, title, summary, topics_json, source_conversation_id, status, valid_from, valid_to, supersedes_note_id, created_at, reviewed_at) VALUES(%s, %s, %s, %s, %s, NULL, 'confirmed', %s, NULL, %s, %s, %s);\n"
+                              (sql-quote new-id) (sql-quote owner-id) (sql-quote title) (sql-quote summary)
+                              (sql-quote topics-json) (sql-quote ts) (sql-quote old-note-id) (sql-quote ts) (sql-quote ts))
+                      (term-inserts-sql owner-id new-id terms) "\n"
+                      (format "INSERT INTO domain_events(event_type, aggregate_id, owner_id, payload_json, created_at) VALUES('KnowledgeNoteSuperseded', %s, %s, %s, %s);\n"
+                              (sql-quote old-note-id) (sql-quote owner-id) (sql-quote sup-payload) (sql-quote ts))
+                      (format "INSERT INTO domain_events(event_type, aggregate_id, owner_id, payload_json, created_at) VALUES('KnowledgeNoteConfirmed', %s, %s, %s, %s);\n"
+                              (sql-quote new-id) (sql-quote owner-id) (sql-quote cap-payload) (sql-quote ts))
+                      "COMMIT;"))
+      {:prior (get-note {:path path} old-note-id)
+       :note  (get-note {:path path} new-id)})))
+
+(defn attribute-note-source! [{:keys [path lock]} owner-id note-id {:keys [person avatar-url source conference url]}]
+  (locking lock
+    (let [ts (now-iso)
+          existing-person (first (exec-sql! path
+                                            (format "SELECT id FROM people WHERE owner_id = %s AND name = %s;"
+                                                    (sql-quote owner-id) (sql-quote person))
+                                            :json? true))
+          person-id (or (:id existing-person)
+                        (str "person-" (subs (str (java.util.UUID/randomUUID)) 0 8)))
+          source-id (str "src-" (subs (str (java.util.UUID/randomUUID)) 0 8))
+          ev-payload (json/generate-string {:noteId note-id :person person :source source :url url})]
+      (exec-sql! path
+                 (str "BEGIN IMMEDIATE;\n"
+                      (if existing-person
+                        (if (not (str/blank? avatar-url))
+                          (format "UPDATE people SET avatar_url = %s WHERE id = %s;\n"
+                                  (sql-quote avatar-url) (sql-quote person-id))
+                          "")
+                        (format "INSERT INTO people(id, owner_id, name, avatar_url) VALUES(%s, %s, %s, %s);\n"
+                                (sql-quote person-id) (sql-quote owner-id) (sql-quote person) (sql-quote avatar-url)))
+                      (format "INSERT INTO sources(id, owner_id, person_id, title, conference, url) VALUES(%s, %s, %s, %s, %s, %s);\n"
+                              (sql-quote source-id) (sql-quote owner-id) (sql-quote person-id)
+                              (sql-quote source) (sql-quote conference) (sql-quote url))
+                      (format "INSERT OR IGNORE INTO note_attributions(note_id, source_id) VALUES(%s, %s);\n"
+                              (sql-quote note-id) (sql-quote source-id))
+                      (format "INSERT INTO domain_events(event_type, aggregate_id, owner_id, payload_json, created_at) VALUES('NoteAttributionRecorded', %s, %s, %s, %s);\n"
+                              (sql-quote note-id) (sql-quote owner-id) (sql-quote ev-payload) (sql-quote ts))
+                      "COMMIT;"))
       (get-note {:path path} note-id))))
 
 (defn list-notes [{:keys [path]} owner-id]
-  (mapv decode-note
+  (mapv #(decode-note path %)
         (exec-sql! path
-                   (format "SELECT id, owner_id, title, summary, topics_json, source_conversation_id, status, created_at, reviewed_at FROM knowledge_notes WHERE owner_id = %s ORDER BY rowid DESC;"
+                   (format "SELECT id, owner_id, title, summary, topics_json, source_conversation_id, status, valid_from, valid_to, supersedes_note_id, created_at, reviewed_at FROM knowledge_notes WHERE owner_id = %s ORDER BY rowid DESC;"
                            (sql-quote owner-id))
                    :json? true)))
+
+(defn list-domain-events [{:keys [path]} owner-id since]
+  (let [where (if (str/blank? since)
+                (format "owner_id = %s" (sql-quote owner-id))
+                (format "owner_id = %s AND created_at >= %s" (sql-quote owner-id) (sql-quote since)))]
+    (mapv (fn [row]
+            (-> row
+                (assoc :payload (json/parse-string (or (:payload_json row) "{}") true))
+                (dissoc :payload_json)))
+          (exec-sql! path
+                     (format "SELECT seq, event_type, aggregate_id, owner_id, payload_json, created_at FROM domain_events WHERE %s ORDER BY seq ASC;"
+                             where)
+                     :json? true))))
