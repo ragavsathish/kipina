@@ -77,3 +77,12 @@ Grounded in [`raw/interviews/2026-12-03-owner-learning-and-attribution-interview
 - **Inspiration-to-application lineage:** The digital twin connects *who
   inspired an idea* → *the source talk/link* → *the owner's own conversation,
   spike, or decision* where that idea was applied in daily life.
+- **Canonical example — Frozen Specs, Throwaway Code** (grounded in [`raw/interviews/2026-12-03-owner-phoenix-architecture-lineage-interview.md`](../../raw/interviews/2026-12-03-owner-phoenix-architecture-lineage-interview.md)):
+  - **Sami** introduced the **Löyly** method of treating specifications as the
+    primary asset while regenerating disposable implementations.
+  - **Chad Fowler** inspired the **Phoenix Architecture** and **biology
+    analogy**: living systems evolve continuously by regenerating replaceable
+    parts while keeping a durable core ("DNA") frozen — throw away code, never
+    the whole system.
+  - Together, those attributed learnings directly shaped how Kipinä itself is
+    designed and evolved.
