@@ -87,3 +87,20 @@
                  .headers (headers token)
                  .body "{}")
       (.then decode-resp)))
+
+(defn supersede-note [base-url token note-id title summary]
+  (-> (http/post (Uri/parse (str base-url "/api/knowledge/" note-id "/supersede"))
+                 .headers (headers token)
+                 .body (convert/jsonEncode {"title" title "summary" summary}))
+      (.then decode-resp)))
+
+(defn attribute-note-source [base-url token note-id person source url]
+  (-> (http/post (Uri/parse (str base-url "/api/knowledge/" note-id "/attributions"))
+                 .headers (headers token)
+                 .body (convert/jsonEncode {"person" person "source" source "url" url}))
+      (.then decode-resp)))
+
+(defn read-briefing [base-url token]
+  (-> (http/get (Uri/parse (str base-url "/api/briefing"))
+                .headers (headers token))
+      (.then decode-resp)))

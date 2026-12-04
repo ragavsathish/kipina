@@ -26,13 +26,44 @@
             :summary "Clicking a topic filters the journal list and highlights connected notes and source captures."
             :topics ["User experience" "Knowledge review"]
             :source "Voice session · Release prep"
+            :attributions [{:person "Alberto Brandolini"
+                            :source "Event Storming (DDD Europe 2019)"
+                            :url "https://www.youtube.com/watch?v=mLXQIYEwK24"}]
             :status "proposed"}
            {:id "note-2"
-            :title "SQLite WAL with synchronous=FULL survives abrupt SIGKILL."
-            :summary "Confirmed durable across restart tests with UNIQUE(owner_id, request_id) idempotency."
-            :topics ["Architecture" "Provenance"]
-            :source "Workspace chat · Core"
-            :status "confirmed"}]})
+            :title "Freeze specs (DNA), regenerate code (cells)."
+            :summary "Phoenix Architecture + Löyly: throw away code, never the whole system."
+            :topics ["Architecture" "Phoenix"]
+            :source "Discovery interview · Lineage"
+            :supersedes-note-id "note-0"
+            :attributions [{:person "Chad Fowler"
+                            :source "Ep. #11: Durable Systems, Disposable Code"
+                            :url "https://www.youtube.com/watch?v=3SxrSf3W0XQ"}
+                           {:person "Sami"
+                            :source "Löyly: Specs as Primary Asset"
+                            :url "https://github.com/ragavsathish/loyly"}]
+            :status "confirmed"}]
+   :superseded-notes [{:id "note-0"
+                       :title "Barge-in stops voice session"
+                       :summary "Superseded by Q1: barge-in keeps voice listening."}]
+   :domain-events [{:event-type "KnowledgeNoteConfirmed" :aggregate-id "note-2" :created-at "2026-12-03T22:10Z"}
+                   {:event-type "NoteAttributionRecorded" :aggregate-id "note-2" :created-at "2026-12-03T22:11Z"}
+                   {:event-type "KnowledgeNoteSuperseded" :aggregate-id "note-0" :created-at "2026-12-03T22:12Z"}]})
+
+(defn- sync-briefing! [!state]
+  (let [{:keys [base-url token]} @!state]
+    (when base-url
+      (-> (api/read-briefing base-url token)
+          (.then (fn [{:keys [status body]}]
+                   (when (and (= 200 status) (get body "ok"))
+                     (let [sup (mapv (fn [x] {:id (get x "id") :title (get x "title") :summary (get x "summary")})
+                                     (or (get body "supersededNotes") []))
+                           evs (mapv (fn [x] {:event-type (get x "event_type")
+                                              :aggregate-id (get x "aggregate_id")
+                                              :created-at (get x "created_at")})
+                                     (or (get body "events") []))]
+                       (swap! !state assoc :superseded-notes sup :domain-events evs)))))
+          (.catchError (fn [_] nil))))))
 
 (defn- review-note-live! [!state note-id new-status]
   (let [{:keys [base-url token]} @!state]
@@ -241,7 +272,12 @@
                 (m/SizedBox .width 6.0)
                 (nav-button pal compact? (= (:tab state) :knowledge)
                             m/Icons.hub_outlined "Knowledge"
-                            #(swap! !state assoc :tab :knowledge)))))]))))
+                            #(swap! !state assoc :tab :knowledge))
+                (m/SizedBox .width 6.0)
+                (nav-button pal compact? (= (:tab state) :briefing)
+                            m/Icons.auto_stories_outlined "Briefing"
+                            #(do (swap! !state assoc :tab :briefing)
+                                 (sync-briefing! !state))))))]))))
 
 (defn- flow-node [pal text]
   (m/Container
@@ -601,6 +637,48 @@
                                          .border (m/Border .left (m/BorderSide .color (:info pal) .width 3.0)))
                             .child (m/Text (str "Source: " (or (:source selected) "Owner workspace"))
                                            .style (m/TextStyle .fontSize 12.0 .color (:text pal))))
+                           (when (seq (:attributions selected))
+                             (m/Padding
+                              .padding (m/EdgeInsets.only .top 10.0)
+                              .child
+                              (m/Column
+                               .crossAxisAlignment m/CrossAxisAlignment.start
+                               .children
+                               (into [(m/Text "CREDITED TEACHERS & SOURCES"
+                                              .style (m/TextStyle .fontSize 10.0 .fontWeight m/FontWeight.w700 .letterSpacing 0.8 .color (:text-muted pal)))
+                                      (m/SizedBox .height 6.0)]
+                                     (for [a (:attributions selected)]
+                                       (m/Container
+                                        .width double/infinity
+                                        .margin (m/EdgeInsets.only .bottom 6.0)
+                                        .padding (m/EdgeInsets.all 10.0)
+                                        .decoration (m/BoxDecoration
+                                                     .color (:surface-raised pal)
+                                                     .borderRadius (m/BorderRadius.circular t/radius-sm)
+                                                     .border (m/Border.all .color (:border pal)))
+                                        .child
+                                        (m/Row
+                                         .children
+                                         [(m/CircleAvatar
+                                           .radius 14.0
+                                           .backgroundColor (:accent pal)
+                                           .child (m/Text (subs (or (:person a) "?") 0 1)
+                                                          .style (m/TextStyle .fontSize 12.0 .fontWeight m/FontWeight.w700 .color (:accent-text pal))))
+                                          (m/SizedBox .width 10.0)
+                                          (m/Expanded
+                                           .child
+                                           (m/Column
+                                            .crossAxisAlignment m/CrossAxisAlignment.start
+                                            .children
+                                            [(m/Text (:person a)
+                                                     .overflow m/TextOverflow.ellipsis
+                                                     .style (m/TextStyle .fontSize 12.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+                                             (m/Text (:source a)
+                                                     .overflow m/TextOverflow.ellipsis
+                                                     .style (m/TextStyle .fontSize 11.0 .color (:text-muted pal)))
+                                             (m/Text (or (:url a) "")
+                                                     .overflow m/TextOverflow.ellipsis
+                                                     .style (m/TextStyle .fontSize 10.0 .color (:info pal)))]))])))))))
                            (m/SizedBox .height 12.0)
                            (m/Row
                             .children
@@ -700,6 +778,124 @@
            (m/SizedBox .width 14.0)
            (m/SizedBox .width 340.0 .child (or detail-card (m/SizedBox.shrink)))]))]))))
 
+(defn- briefing-view [pal state !state]
+  (let [confirmed (vec (filter #(= "confirmed" (:status %)) (:notes state)))
+        superseded (or (:superseded-notes state) [])
+        events (or (:domain-events state) [])
+        attrs (vec (distinct (mapcat :attributions (:notes state))))]
+    (m/SingleChildScrollView
+     .child
+     (m/Column
+      .crossAxisAlignment m/CrossAxisAlignment.start
+      .children
+      [(m/Row
+        .mainAxisAlignment m/MainAxisAlignment.spaceBetween
+        .children
+        [(m/Flexible
+          .child
+          (m/Column
+           .crossAxisAlignment m/CrossAxisAlignment.start
+           .children
+           [(m/Text "DIGITAL TWIN · TEMPORAL BRIEFING"
+                    .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .letterSpacing 1.0 .color (:accent pal)))
+            (m/SizedBox .height 4.0)
+            (m/Text "Catch me up"
+                    .style (m/TextStyle .fontSize 22.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+            (m/Text "Recent decisions, superseded thinking, credited teachers, and immutable domain events."
+                    .style (m/TextStyle .fontSize 12.0 .color (:text-muted pal)))]))
+         (m/OutlinedButton
+          .onPressed #(sync-briefing! !state)
+          .style (m/OutlinedButton.styleFrom
+                  .foregroundColor (:accent pal)
+                  .side (m/BorderSide .color (:accent pal))
+                  .minimumSize (m/Size 0.0 t/size-touch))
+          .child (m/Text "Refresh"))])
+       (m/SizedBox .height 16.0)
+       (m/Text (str "ACTIVE CONFIRMED DECISIONS (" (count confirmed) ")")
+               .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:accent pal)))
+       (m/SizedBox .height 8.0)
+       (m/Column
+        .crossAxisAlignment m/CrossAxisAlignment.stretch
+        .children
+        (for [n confirmed]
+          (m/Container
+           .margin (m/EdgeInsets.only .bottom 8.0)
+           .padding (m/EdgeInsets.all 14.0)
+           .decoration (m/BoxDecoration
+                        .color (:surface pal)
+                        .borderRadius (m/BorderRadius.circular t/radius)
+                        .border (m/Border.all .color (:border pal)))
+           .child
+           (m/Column
+            .crossAxisAlignment m/CrossAxisAlignment.start
+            .children
+            [(m/Text (:title n) .style (m/TextStyle .fontSize 14.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+             (m/SizedBox .height 4.0)
+             (m/Text (:summary n) .style (m/TextStyle .fontSize 12.0 .color (:text-muted pal)))]))))
+       (m/SizedBox .height 14.0)
+       (m/Text (str "SUPERSEDED HISTORY (" (count superseded) ")")
+               .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:warning pal)))
+       (m/SizedBox .height 8.0)
+       (m/Column
+        .crossAxisAlignment m/CrossAxisAlignment.stretch
+        .children
+        (for [s superseded]
+          (m/Container
+           .margin (m/EdgeInsets.only .bottom 8.0)
+           .padding (m/EdgeInsets.all 12.0)
+           .decoration (m/BoxDecoration
+                        .color (:surface-raised pal)
+                        .borderRadius (m/BorderRadius.circular t/radius)
+                        .border (m/Border.all .color (:border pal)))
+           .child (m/Text (str (:title s) " — " (:summary s))
+                          .style (m/TextStyle .fontSize 12.0 .color (:text-muted pal))))))
+       (m/SizedBox .height 14.0)
+       (m/Text (str "CREDITED TEACHERS & TALKS (" (count attrs) ")")
+               .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:info pal)))
+       (m/SizedBox .height 8.0)
+       (m/Column
+        .crossAxisAlignment m/CrossAxisAlignment.stretch
+        .children
+        (for [a attrs]
+          (m/Container
+           .margin (m/EdgeInsets.only .bottom 8.0)
+           .padding (m/EdgeInsets.all 12.0)
+           .decoration (m/BoxDecoration
+                        .color (:surface pal)
+                        .borderRadius (m/BorderRadius.circular t/radius)
+                        .border (m/Border.all .color (:border pal)))
+           .child
+           (m/Row
+            .children
+            [(m/CircleAvatar
+              .radius 14.0
+              .backgroundColor (:info pal)
+              .child (m/Text (subs (or (:person a) "?") 0 1)
+                             .style (m/TextStyle .fontSize 12.0 .fontWeight m/FontWeight.w700 .color (:canvas pal))))
+             (m/SizedBox .width 10.0)
+             (m/Expanded
+              .child
+              (m/Column
+               .crossAxisAlignment m/CrossAxisAlignment.start
+               .children
+               [(m/Text (:person a) .overflow m/TextOverflow.ellipsis
+                        .style (m/TextStyle .fontSize 13.0 .fontWeight m/FontWeight.w700 .color (:text pal)))
+                (m/Text (str (:source a) " · " (:url a)) .overflow m/TextOverflow.ellipsis
+                        .style (m/TextStyle .fontSize 11.0 .color (:text-muted pal)))]))]))))
+       (m/SizedBox .height 14.0)
+       (m/Text (str "RECENT DOMAIN EVENTS (" (count events) ")")
+               .style (m/TextStyle .fontSize 11.0 .fontWeight m/FontWeight.w700 .color (:text-muted pal)))
+       (m/SizedBox .height 8.0)
+       (m/Column
+        .crossAxisAlignment m/CrossAxisAlignment.stretch
+        .children
+        (for [ev events]
+          (m/Padding
+           .padding (m/EdgeInsets.only .bottom 4.0)
+           .child (m/Text (str (:event-type ev) " · " (:aggregate-id ev) " · " (:created-at ev))
+                          .overflow m/TextOverflow.ellipsis
+                          .style (m/TextStyle .fontSize 11.0 .color (:text-muted pal))))))]))) )
+
 (defn kipina-app-with [base-url token]
   (let [!state (atom (initial-state base-url token))
         notifier (m/ValueNotifier. @!state)]
@@ -740,7 +936,8 @@
                        :voice (voice-view pal state !state compact?)
                        :chat (chat-view pal state !state)
                        :tasks (tasks-view pal state !state)
-                       :knowledge (knowledge-view pal state !state compact?))))]))))))))))))
+                       :knowledge (knowledge-view pal state !state compact?)
+                       :briefing (briefing-view pal state !state))))]))))))))))))
 
 (defn kipina-app []
   (kipina-app-with nil nil))

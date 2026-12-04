@@ -47,9 +47,16 @@ void main() {
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(find.text('CONFIRMED'), findsOneWidget);
+    expect(find.text('Alberto Brandolini'), findsOneWidget);
+
+    await tester.tap(find.text('Briefing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Catch me up'), findsOneWidget);
+    expect(find.text('Chad Fowler'), findsOneWidget);
+    expect(find.text('Sami'), findsOneWidget);
   });
 
-  testWidgets('Mobile 390x844 renders compact icon header and Voice dock with zero overflow',
+  testWidgets('Mobile 390x844 renders compact icon header, Voice dock, and Briefing with zero overflow',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -60,5 +67,10 @@ void main() {
 
     expect(find.text('Kipinä'), findsAtLeastNWidgets(1));
     expect(find.text('Start voice'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.auto_stories_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Catch me up'), findsOneWidget);
+    expect(find.text('Chad Fowler'), findsOneWidget);
   });
 }
