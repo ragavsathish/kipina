@@ -1,0 +1,49 @@
+# Why Kipinä Exists (Owner Discovery North Star)
+
+Grounded in [`raw/interviews/2026-12-03-owner-why-interview.md`](../../raw/interviews/2026-12-03-owner-why-interview.md).
+
+## The Human Problem
+
+The daily volume of text, change reviews, and ideas to absorb is overwhelming.
+Skimming walls of text when tired leads to shallow understanding; without real
+understanding, the owner cannot make confident decisions, and without clear
+decisions, an agent cannot take the right actions on the owner's behalf.
+Reading alone gets tiring, and passive listening alone gets tiring too.
+
+## The Core Loop
+
+Kipinä exists as a **low-friction, voice-first thinking and understanding
+companion** around one continuous loop:
+
+1. **Talk without friction:** Start from a calm, uncluttered screen — speak
+   freely to think out loud and explore questions without constant typing.
+2. **Transform into the right modality for understanding:** Turn dense text,
+   ideas, or code changes into whichever form makes them click right now:
+   - **Voice explanation** for fast conversational back-and-forth.
+   - **Flow diagrams** to see structure and relationships at a glance.
+   - **Interactive slide walkthroughs** when a diagram hits a detail ceiling —
+     breaking complex material into small pieces where the companion presents
+     like a teacher and answers questions on each step.
+   - **Editable collaborative canvas** when static visuals aren't enough —
+     talking, rendering, and directly touching or editing parts of the visual
+     together with the companion.
+   - **Creative sensory transforms** (such as turning dense review material into
+     video or composed music) when both reading and plain listening feel tiring.
+3. **Reach an informed decision:** Distill what was understood into explicit,
+   owner-reviewed decisions and personal knowledge.
+4. **Delegate actions to the companion:** Hand off bounded work based on those
+   decisions so the companion acts in the right places on the owner's behalf.
+5. **See and trust what the companion did:** Inspect live or recorded visual
+   traces of the companion's work (such as browser actions taken on the owner's
+   behalf) to maintain confidence, control, and context for the next decision.
+
+## Design Implications for Every Slice
+
+- **Clutter is the enemy:** The primary entry surface stays minimal so the
+  owner can simply talk and see what matters right now.
+- **Visualization is a means to understanding, not decoration:** Every visual
+  modality must help the owner ask better questions, touch/change the model, or
+  make a clearer decision.
+- **Decisions are the bridge between understanding and action:** Understanding
+  produces decisions (`Personal Knowledge`), and decisions drive delegated work
+  (`Tasks`) whose execution remains visibly inspectable by the owner.

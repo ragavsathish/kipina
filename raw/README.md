@@ -7,6 +7,10 @@ without duplicating multi-megabyte source snapshots into this repository.
 When a new domain question arises, cite the exact v1 source file or place a small,
 read-only excerpt under `raw/` with a matching `SHA256SUMS` entry.
 
+## Discovery Interviews (`raw/interviews/`)
+
+- `interviews/2026-12-03-owner-why-interview.md` — Verbatim owner discovery interview explaining **why** Kipinä exists: overcoming daily reading/listening fatigue through a calm, voice-first companion that transforms ideas across multiple modalities (voice, diagrams, interactive teacher slides, editable collaborative canvas, browser-action visibility, and creative transforms like PR-to-music) to reach informed decisions and delegate trusted agent actions.
+
 ## UX Golden Reference Screenshots (`raw/ux-goldens/`)
 
 Captured directly from `ragavsathish/agent-workload-platform-v2` as immutable visual targets for Kipinä:
