@@ -7,3 +7,4 @@ build/
 *.sqlite-shm
 .env
 .env.*
+.cpcache/
