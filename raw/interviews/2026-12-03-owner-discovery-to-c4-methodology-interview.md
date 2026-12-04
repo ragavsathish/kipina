@@ -1,0 +1,20 @@
+# Discovery Interview Part 5 — Event Storming → Event Modeling → Bounded Contexts → C4 Architecture (2026-12-03)
+
+- **Date:** 2026-12-03
+- **Participant:** Product Owner (primary user of Kipinä)
+- **Capture method:** Live voice dictation during Kipinä Discovery session
+- **Status:** Immutable raw source evidence (never edit transcript text; cite from `docs/wiki/` and `docs/architecture/`)
+
+---
+
+## Verbatim Transcript
+
+> Let's — now this is also part of the synthesis or like maybe the user discovery or the requirements — so let's go to the discovery process. In the discovery process in general, when it comes to [architecture] we do the actual C4 model, if you remember. So the expectation there is I'm gonna talk [it] through in detail — also capture this conversation in [the] project because this discovery is quite useful because I [want] people to think from different kind[s] of mental model[s].
+>
+> So let me [walk] through step-by-step: when it comes to events, there are two kinds of things — one is the [Big Picture] and [the other is the engineering drill-down]. The workshop how I can imagine is: you have event sourcing [Big Picture] — either you build a team and just talk it through about the events, you make the conversation happen over [a whiteboard] or a conference, and then you build an event sourcing board. The idea of [that] is like you have events and then you need to have [commands] — basically you can capture the whole command-event workflow so that you capture the whole system in a more simplistic view from the big picture.
+>
+> Then you can add a bit more if you want — this is where the difference between [Big Picture] and [Event Modeling] workshop comes in. If you want to engineer it, then you can take the big system and think of aggregates, think of policies, think of bounded contexts — that's where it [bridges] from discovery to the actual spec. While doing so we're gonna use the C4 skill. Event sourcing [Big Picture] is the big picture of events and commands, whereas Event Modeling is where you drill down in the workshop for technical [design]: you build down read models, you build down policies, you [define] bounded contexts, and you build all of this on top.
+>
+> And this is where the bounded context [maps] super nicely into architecture: when I think of architecture, you can think of a bounded context either — in a modular monolith it's gonna be a **Component** (C3), however in a distributed system architecture it could be a **Container** (C2) in a C4 [diagram]. So it doesn't matter whether it's a container or a component, just what do you see inside — you can always have that level of detail. In simple terms, if you think about C4: if it's a distributed container, then the C2 level captures [the bounded contexts] and the C3 level captures internal details for every [service]; in the case of a modular monolith, the C2 level will be just like one container, and inside that you will have several components — the same kind of complexity expands inside the components. In a way it complements each other: it doesn't matter whether you are building a container or building a component, just where it is represented in the C4 diagram makes sense.
+>
+> So why am I talking [about] all of this? We want an [architecture] model that represents the real world, and how do we build the architecture model that represents the real world is from Event Sourcing and Event Modeling → Bounded Contexts → and then you package/build a source-code architecture based upon it. And this is where Technical Discovery is very interesting and informative: what kind of framework actually supports this? In the case of a modular monolith, for an event bus you could have an in-memory bus; in the case of a distributed system architecture, it heavily depends on what kind of providers you pick — is it gonna be NATS, is it gonna be DynamoDB Streams? The cloud/infra provider shapes the system architecture, and that's where Technical Discovery helps figure out what kind of spec we need from the infrastructure point of view.
