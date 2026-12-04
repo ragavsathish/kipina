@@ -40,10 +40,24 @@
 (doseq [id (sort (set/difference event-items spec-items))]
   (fail! (str "events.edn references unknown spec @item-" id)))
 
+(def commands (set (keys (:commands model))))
+(doseq [sc (:scenarios model)]
+  (let [{:keys [id given then]} sc
+        when-cmd (:when sc)]
+    (when-not (contains? commands (:command when-cmd))
+      (fail! (str "Scenario " id " uses undeclared command: " (:command when-cmd))))
+    (doseq [e given]
+      (when-not (contains? events (:event e))
+        (fail! (str "Scenario " id " :given uses undeclared event: " (:event e)))))
+    (when (sequential? then)
+      (doseq [e then]
+        (when-not (contains? events (:event e))
+          (fail! (str "Scenario " id " :then uses undeclared event: " (:event e))))))))
+
 (if (seq @errors)
   (do
     (doseq [e @errors] (binding [*out* *err*] (println "FAIL:" e)))
     (System/exit 1))
-  (println (format "  ok  specs/events.edn (%d events, %d commands, %d read-models, %d/%d @items covered)"
+  (println (format "  ok  specs/events.edn (%d events, %d commands, %d read-models, %d GWT scenarios, %d/%d @items covered)"
                    (count events) (count (:commands model)) (count (:read-models model))
-                   (count event-items) (count spec-items))))
+                   (count (:scenarios model)) (count event-items) (count spec-items))))

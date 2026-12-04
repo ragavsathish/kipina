@@ -193,4 +193,92 @@
   {:slice :03-personal-knowledge-capture
    :http [:GET "/api/knowledge"]
    :tool "searchKnowledge"
-   :subscribes [:KnowledgeNoteCaptured :KnowledgeNoteConfirmed :KnowledgeNoteRejected]}}}
+   :subscribes [:KnowledgeNoteCaptured :KnowledgeNoteConfirmed :KnowledgeNoteRejected]}}
+
+ :scenarios
+ [{:id "01-001-unauth"
+   :item "01-001"
+   :slice :01-owner-session-task-core
+   :given []
+   :when {:command :StartConversation :owner-id nil :title "Sneak"}
+   :then {:refused :Unauthenticated}}
+
+  {:id "01-003-start-and-turn"
+   :item "01-003"
+   :slice :01-owner-session-task-core
+   :given [{:event :ConversationStarted :conversation-id "conv-1" :owner-id "alice" :title "Release prep"}]
+   :when {:command :SubmitTurn :owner-id "alice" :conversation-id "conv-1" :message "Summarize today's open tasks"}
+   :then [{:event :TurnRecorded :conversation-id "conv-1" :owner-id "alice" :modality :text :message "Summarize today's open tasks"}]}
+
+  {:id "01-002-cross-owner-turn"
+   :item "01-002"
+   :slice :01-owner-session-task-core
+   :given [{:event :ConversationStarted :conversation-id "conv-1" :owner-id "alice" :title "Private"}]
+   :when {:command :SubmitTurn :owner-id "bob" :conversation-id "conv-1" :message "Intrusion"}
+   :then {:refused :UnknownConversation}}
+
+  {:id "01-005-admit-task"
+   :item "01-005"
+   :slice :01-owner-session-task-core
+   :given []
+   :when {:command :AdmitTask :owner-id "alice" :request-id "req-1" :workspace "main" :instruction "Check release notes"}
+   :then [{:event :TaskAdmitted :owner-id "alice" :request-id "req-1" :workspace "main" :instruction "Check release notes"}]}
+
+  {:id "01-006-idempotent-reuse"
+   :item "01-006"
+   :slice :01-owner-session-task-core
+   :given [{:event :TaskAdmitted :task-id "task-1" :owner-id "alice" :request-id "req-1" :workspace "main" :instruction "Check release notes"}]
+   :when {:command :AdmitTask :owner-id "alice" :request-id "req-1" :workspace " main " :instruction "  Check release notes  "}
+   :then [{:event :TaskReused :task-id "task-1" :owner-id "alice" :request-id "req-1"}]}
+
+  {:id "01-008-conflict-refusal"
+   :item "01-008"
+   :slice :01-owner-session-task-core
+   :given [{:event :TaskAdmitted :task-id "task-1" :owner-id "alice" :request-id "req-1" :workspace "main" :instruction "Check release notes"}]
+   :when {:command :AdmitTask :owner-id "alice" :request-id "req-1" :workspace "main" :instruction "Deploy to staging"}
+   :then [{:event :TaskConflictRefused :owner-id "alice" :request-id "req-1"}]}
+
+  {:id "02-001-explicit-voice-start"
+   :item "02-001"
+   :slice :02-live-voice-turn
+   :given [{:event :ConversationStarted :conversation-id "conv-1" :owner-id "alice" :title "Standup"}]
+   :when {:command :StartVoiceSession :owner-id "alice" :conversation-id "conv-1"}
+   :then [{:event :VoiceSessionStarted :conversation-id "conv-1" :owner-id "alice" :state :listening}]}
+
+  {:id "02-003-spoken-turn"
+   :item "02-003"
+   :slice :02-live-voice-turn
+   :given [{:event :ConversationStarted :conversation-id "conv-1" :owner-id "alice" :title "Standup"}
+           {:event :VoiceSessionStarted :voice-session-id "voice-1" :conversation-id "conv-1" :owner-id "alice" :state :listening}]
+   :when {:command :SubmitSpokenTurn :owner-id "alice" :voice-session-id "voice-1" :transcript "Check open release tasks"}
+   :then [{:event :SpokenTurnRecorded :voice-session-id "voice-1" :conversation-id "conv-1" :owner-id "alice" :modality :voice :transcript "Check open release tasks"}]}
+
+  {:id "02-004-barge-in-and-stopped-refusal"
+   :item "02-004"
+   :slice :02-live-voice-turn
+   :given [{:event :ConversationStarted :conversation-id "conv-1" :owner-id "alice" :title "Standup"}
+           {:event :VoiceSessionStarted :voice-session-id "voice-1" :conversation-id "conv-1" :owner-id "alice" :state :listening}
+           {:event :VoiceSessionStopped :voice-session-id "voice-1" :owner-id "alice" :reason "barge-in"}]
+   :when {:command :SubmitSpokenTurn :owner-id "alice" :voice-session-id "voice-1" :transcript "After stop"}
+   :then {:refused :VoiceSessionStopped}}
+
+  {:id "03-001-capture-proposed-note"
+   :item "03-001"
+   :slice :03-personal-knowledge-capture
+   :given [{:event :ConversationStarted :conversation-id "conv-1" :owner-id "alice" :title "UX review"}]
+   :when {:command :CaptureNote :owner-id "alice" :title "Sync topic and map" :summary "Clicking topic filters list" :topics ["UX"] :conversation-id "conv-1"}
+   :then [{:event :KnowledgeNoteCaptured :owner-id "alice" :title "Sync topic and map" :source-conversation-id "conv-1" :status :proposed}]}
+
+  {:id "03-003-approve-note"
+   :item "03-003"
+   :slice :03-personal-knowledge-capture
+   :given [{:event :KnowledgeNoteCaptured :note-id "note-1" :owner-id "alice" :title "Sync topic and map" :summary "Clicking topic filters list" :topics ["UX"] :status :proposed}]
+   :when {:command :ApproveNote :owner-id "alice" :note-id "note-1"}
+   :then [{:event :KnowledgeNoteConfirmed :note-id "note-1" :owner-id "alice"}]}
+
+  {:id "03-002-cross-owner-approve-refused"
+   :item "03-002"
+   :slice :03-personal-knowledge-capture
+   :given [{:event :KnowledgeNoteCaptured :note-id "note-1" :owner-id "alice" :title "Private fact" :summary "Secret" :topics ["Privacy"] :status :proposed}]
+   :when {:command :ApproveNote :owner-id "bob" :note-id "note-1"}
+   :then {:refused :UnknownNote}}]}
