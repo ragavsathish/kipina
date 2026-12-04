@@ -29,7 +29,14 @@
    "quote"        :quote
    "start"        :start
    "end"          :end
-   "diag"         :diag-id})
+   "diag"         :diag-id
+   "turnId"       :turn-id
+   "sourceRef"    :source-ref
+   "newNote"      :new-note-id
+   "supersededBy" :superseded-by
+   "person"       :person
+   "source"       :source
+   "url"          :url})
 
 (def ^:private kw-fields #{:modality :state :status :reason})
 (def ^:private int-fields #{:start :end})
@@ -110,7 +117,7 @@
 (deftest gherkin-discovery-given-when-then
   (let [feature-text (slurp (str (fs/path ".." "specs" "discovery-requirements.feature")))
         scenarios (parse-feature-scenarios feature-text)]
-    (is (= 18 (count scenarios)) "specs/discovery-requirements.feature must define all 18 GWT scenarios")
+    (is (= 27 (count scenarios)) "specs/discovery-requirements.feature must define all 27 GWT scenarios")
     (doseq [sc scenarios]
       (let [{:keys [name given then refused]} sc
             when-cmd (:when sc)]

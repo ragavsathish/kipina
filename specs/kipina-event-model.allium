@@ -123,4 +123,24 @@ surface KipinaEventModel {
     @guarantee BoundedAudioDiagnosticsRetention
         -- Each owner retains at most 5 completed AudioDiagnosticRecorded sessions;
         -- recording a 6th emits AudioDiagnosticEvicted for the oldest session.
+
+    @guarantee UncertainTurnGate
+        -- While TurnMarkedUncertain is unresolved on a conversation, both typed
+        -- and spoken turns with new distinct messages are refused until retried or aborted.
+
+    @guarantee CompactionHoldExit
+        -- ContextCompactionHeld requires an explicit owner AcknowledgeCompactionHold
+        -- emitting CompactionHoldCleared before normal compaction resumes.
+
+    @guarantee AtomicTaskRouteReplacement
+        -- Attaching a second task to an owner's active conversation atomically
+        -- detaches the previously routed task (at most one active route).
+
+    @guarantee BiTemporalSuperseding
+        -- SupersedeNote marks the prior confirmed note superseded and captures a
+        -- new proposed note rather than silently overwriting history.
+
+    @guarantee HumanAttributionLineage
+        -- NoteAttributionRecorded links an owned note to an attributed person
+        -- (name/face) and external source link, refusing cross-owner attribution.
 }
