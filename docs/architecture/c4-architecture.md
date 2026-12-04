@@ -1,20 +1,9 @@
-# Kipinä Architecture — From Discovery Event Modeling to C4 (`C1` / `C2` / `C3`)
+# Kipinä Architecture — Modular Monolith on ObneyAI Grain (`C1` / `C2` / `C3`)
 
 - **Audience:** Product Owner (Audience of One) and engineers/agents regenerating `impl/`.
-- **Decision / Question Answered:** How do Kipinä's **6 Event-Stormed Bounded Contexts** map cleanly into C4 Architecture (`C1` Context → `C2` Container → `C3` Component), and how does a **Modular Monolith** topology preserve the exact same domain boundaries as a **Distributed** topology?
+- **Architectural Decision (`ADR-007`):** **Modular Monolith** built on **ObneyAI Grain** (`grain-core-v2` + `grain-event-store-sqlite-v3` + LMDB Read-Model Cache + `grain-event-model`). All **6 Event-Stormed Bounded Contexts** live as cohesive **C3 Components** (`service/<context>/`) inside one `Kipinä Core` container.
 - **System in Scope:** **Kipinä** — a private, voice-first thinking companion, bi-temporal digital twin with human attribution, and durable task workspace.
-- **Grounded in:** `raw/interviews/2026-12-03-owner-discovery-to-c4-methodology-interview.md`, `docs/wiki/why-kipina.md`, `specs/discovery-requirements.feature`, and `spikes/technical-discovery.md`.
-
----
-
-## 0. The Multi-Mental-Model Progression (Discovery → C4 → Infra)
-
-```mermaid
-flowchart LR
-  ES["1. Big-Picture Event Storming<br/>Commands -> Domain Events<br/>(Shared human map)"] --> EM["2. Event Modeling Drill-Down<br/>Read Models, Policies, Aggregates,<br/>6 Bounded Contexts"]
-  EM --> C4["3. C4 Architecture Model<br/>Bounded Contexts -> C3 Components (Monolith)<br/>OR C2 Containers (Distributed)"]
-  C4 --> TD["4. Technical Discovery (Spikes)<br/>Infra spec: In-Memory Bus + SQLite WAL<br/>vs. NATS / DynamoDB Streams"]
-```
+- **Grounded in:** `docs/architecture/decisions.md` (`ADR-007`), `docs/wiki/why-kipina.md`, `specs/discovery-requirements.feature`, and `ragavsathish/loyly` (`docs/wow/discovery.md`).
 
 ---
 
@@ -44,83 +33,67 @@ flowchart TB
 
 ---
 
-## 2. C2 — Container Diagram (Active Modular Monolith Topology)
+## 2. C2 — Container Diagram (Modular Monolith + ObneyAI Grain)
 
-Zooms into **Kipinä**. Every box is an independently runnable application or data store.
+Zooms into **Kipinä**. Every box is an independently runnable application or storage container on the single private host.
 
 ```mermaid
 flowchart LR
   OWNER["Authenticated Owner<br/>[Person]"]
   TS["Tailscale Serve<br/>[External System]"]
 
-  subgraph KIPINA_SYS["Kipinä [Software System — Single Private Host]"]
+  subgraph KIPINA_SYS["Kipinä [Software System — Single Private Host · Modular Monolith]"]
     CLIENT["Kipinä Client<br/>[Container: ClojureDart / Flutter]<br/>Unified Voice, Chat, Tasks,<br/>Knowledge & Catch-Me-Up UI"]
-    CORE["Kipinä Core<br/>[Container: Clojure / Babashka]<br/>Modular Monolith: HTTP + WebMCP API,<br/>Pure Decider & 6 Bounded Contexts"]
-    DB[("Kipinä Store<br/>[Container: SQLite WAL]<br/>Normalized state tables +<br/>append-only domain_events + note_terms")]
+    CORE["Kipinä Core<br/>[Container: Clojure · ObneyAI Grain]<br/>Modular Monolith (Integrant):<br/>grain-core-v2, HTTP + WebMCP API,<br/>Pub/Sub, Todo Processors & 6 Contexts"]
+    ESTORE[("Grain Event Store<br/>[Container: grain-event-store-sqlite-v3]<br/>Embedded SQLite WAL, tenant-scoped events,<br/>indexed tags, Fressian & bounded compaction")]
+    LMDB[("Grain Read-Model Cache<br/>[Container: LMDB KV Store]<br/>Fast local projections &<br/>note_terms search index")]
     VOL[("Local Audio Volume<br/>[Container: Host Filesystem]<br/>Private bounded 5-session<br/>diagnostic audio ring buffer")]
   end
 
   OWNER -->|"Uses unified UI<br/>[HTTPS]"| TS
   TS -->|"Proxies authenticated requests<br/>[HTTP + Tailscale-User-Login]"| CLIENT
-  CLIENT -->|"Sends Commands & reads Projections<br/>[JSON / HTTP]"| CORE
-  CORE -->|"Commits state + domain_events atomically<br/>[SQLite WAL BEGIN IMMEDIATE]"| DB
+  CLIENT -->|"Sends Commands & Queries<br/>[JSON / HTTP]"| CORE
+  CORE -->|"Appends & tails tenant events<br/>[SQLite WAL / Fressian]"| ESTORE
+  CORE -->|"Reads & updates projections<br/>[Local LMDB]"| LMDB
   CORE -->|"Writes & evicts diagnostic audio<br/>[Local File I/O]"| VOL
 ```
 
 ---
 
-## 3. C3 — Component Diagram (Inside `Kipinä Core` Modular Monolith)
+## 3. C3 — Component Diagram (Inside `Kipinä Core` on ObneyAI Grain)
 
-Zooms into the single **`Kipinä Core`** container. Each of the **6 Event-Stormed Bounded Contexts** maps to a cohesive **C3 Component**, gated by the pure **Decider** and coordinated via an **In-Memory Event Bus** + atomic **Hybrid Store**.
+Zooms into the single **`Kipinä Core`** container. Each of the **6 Event-Stormed Bounded Contexts** maps to a cohesive **Grain Service Component** (`defschemas`, `defevent`, `defcommand`, `defreadmodel`, `defquery`, `defprocessor`), validated at boot by **`grain-event-model`** and coordinated via Grain's built-in **Event Bus / Pub-Sub**.
 
 ```mermaid
 flowchart TB
   CLIENT["Kipinä Client [Container]"]
 
-  subgraph CORE_BOX["Kipinä Core [Container: Clojure / Babashka]"]
-    AUTH["1. Identity & Access Boundary<br/>[Component: kipina.auth]<br/>Verifies Bearer / Tailscale-User-Login;<br/>rejects spoofed X-Owner"]
-    DEC["Pure Event Decider & In-Memory Bus<br/>[Component: kipina.decider]<br/>Validates Given-When-Then invariants;<br/>emits domain events"]
+  subgraph CORE_BOX["Kipinä Core [Container: Clojure · ObneyAI Grain Modular Monolith]"]
+    AUTH["1. Identity & Access Boundary<br/>[Component: service/auth]<br/>Verifies Tailscale-User-Login / Bearer;<br/>enforces :authorized? & single-owner :tenant-id"]
 
-    CONV["2. Conversation & Context<br/>[Component: kipina.domain]<br/>Sessions, turns, tool chips,<br/>uncertain gate & compaction hold"]
-    VOICE["3. Live Voice & Canvas<br/>[Component: kipina.domain]<br/>Explicit opt-in, mute, barge-in,<br/>multimodal canvas transforms"]
-    TASK["4. Durable Task Delegation<br/>[Component: kipina.domain]<br/>Idempotent admit, atomic single-route,<br/>progress, narration & action traces"]
-    TWIN["5. Digital Twin & Attribution<br/>[Component: kipina.domain]<br/>Proposed review, bi-temporal supersede,<br/>people/sources lineage & Catch-Me-Up"]
-    DIAG["6. Audio Diagnostics<br/>[Component: supporting]<br/>Filter preference &<br/>5-session FIFO eviction"]
+    CONV["2. Conversation & Context<br/>[Component: service/conversation]<br/>defcommand/defreadmodel:<br/>sessions, turns, uncertain gate, compaction hold"]
+    VOICE["3. Live Voice & Canvas<br/>[Component: service/voice]<br/>defcommand/defevent:<br/>opt-in, mute, barge-in (Q1), canvas transforms"]
+    TASK["4. Durable Task Delegation<br/>[Component: service/tasks]<br/>defcommand + defprocessor:<br/>idempotent admit, single-route, traces"]
+    TWIN["5. Digital Twin & Attribution<br/>[Component: service/digital_twin]<br/>defreadmodel/defquery:<br/>proposed review, bi-temporal supersede, UR-07, Catch-Me-Up"]
+    DIAG["6. Audio Diagnostics<br/>[Component: service/diagnostics]<br/>defprocessor:<br/>filter preference & 5-session FIFO eviction"]
 
-    STORE["Hybrid WAL Persistence Adapter<br/>[Component: kipina.store]<br/>Atomic normalized tables +<br/>domain_events + note_terms"]
+    GRAIN["Grain CQRS Engine & Event Bus<br/>[Component: grain-core-v2 + grain-event-model]<br/>Malli defschemas, command/query dispatch,<br/>in-process pub/sub, defprocessor & boot validation"]
   end
 
-  DB[("Kipinä Store [Container: SQLite WAL]")]
+  ESTORE[("Grain Event Store<br/>[grain-event-store-sqlite-v3]")]
+  LMDB[("Read-Model Cache<br/>[LMDB]")]
 
   CLIENT -->|"HTTP / WebMCP commands & queries"| AUTH
-  AUTH -->|"Authenticated owner command"| CONV
-  AUTH -->|"Authenticated owner command"| VOICE
-  AUTH -->|"Authenticated owner command"| TASK
-  AUTH -->|"Authenticated owner command"| TWIN
-  AUTH -->|"Authenticated owner command"| DIAG
-
-  CONV & VOICE & TASK & TWIN & DIAG -->|"Validates transition & emits events"| DEC
-  DEC -->|"Commits normalized state + domain_events"| STORE
-  STORE -->|"SQLite WAL transaction"| DB
+  AUTH --> CONV & VOICE & TASK & TWIN & DIAG
+  CONV & VOICE & TASK & TWIN & DIAG -->|"Emits defevent / runs defreadmodel"| GRAIN
+  GRAIN -->|"Appends & tails events"| ESTORE
+  GRAIN -->|"Materializes projections"| LMDB
 ```
 
 ---
 
-## 4. Topology Equivalence Perspective: Modular Monolith (`C3`) vs. Distributed (`C2`)
+## 4. Why ObneyAI Grain Fits Kipinä's Modular Monolith
 
-The **Bounded Contexts never change** when deployment topology changes — only *where* they sit in C4 and *which* event bus Technical Discovery selects:
-
-| Architectural Dimension | Kipinä Today (Modular Monolith) | Distributed Evolution (If Ever Needed) |
-|---|---|---|
-| **Where Bounded Contexts live in C4** | **C3 Components** inside 1 `Kipinä Core` Container | **C2 Containers** (one deployable service per Bounded Context) |
-| **Event Bus (Technical Discovery)** | In-Memory Bus + `domain_events` table in SQLite WAL | External broker container (**NATS**, **Kafka**, or **DynamoDB Streams**) |
-| **Data Ownership** | Logical table boundaries inside one SQLite WAL | Separate database container per Bounded Context |
-| **Domain Specs & GWT Tests** | **Identical** (`docs/wiki/`, `specs/*.feature`, `specs/*.allium`) | **Identical** (zero spec rewrite) |
-
----
-
-## 5. Explicit Assumptions & Open Technical Questions
-
-- **Assumption 1 (Audience of One):** Single-host Modular Monolith (`SQLite WAL` + in-memory bus) is optimal for Kipinä's latency (`0.56 ms` 5k-note search), zero-ops simplicity, and `<1 MB` anti-bloat ceiling.
-- **Assumption 2 (Explicit Event Intermediary):** Even in the Modular Monolith, all cross-context reactions (e.g., `VoiceSessionStopped` → `AudioDiagnosticRecorded`, `AssistantReplyRecorded` → `KnowledgeNoteCaptured`) flow through explicit domain events rather than hidden table coupling.
-- **Open Technical Spikes:** Voice transport & `<300ms` barge-in (`T3`), MCP App canvas bridge (`T4`), and durable background worker supervision (`T5`) remain tracked in `spikes/technical-discovery.md`.
+- **Zero architectural drift:** Grain constrains the expression space to Event Modeling primitives (`defschemas`, `defevent`, `defcommand`, `defreadmodel`, `defquery`, `defprocessor`, `defperiodic`) so both humans and clean-room agents follow the exact same structure.
+- **Swappable event store, same code:** Development/tests use Grain's `:in-memory` store; single-host production uses **`grain-event-store-sqlite-v3`** (WAL mode, tenant-scoped events, indexed tag filtering, Fressian serialization, atomic bounded compaction). If Kipinä ever needed multi-node scale, swapping to `grain-event-store-postgres-v3` + `grain-control-plane` is a single dependency and `:conn` map change—zero domain rewrite.
+- **Native Todo Processors (`defprocessor`):** Reactive policies surfaced in Event Storming (e.g., `VoiceSessionStopped` → `AudioDiagnosticRecorded` + 5-slot FIFO eviction, `AssistantReplyRecorded` → proposed `KnowledgeNoteCaptured`, durable task polling) map 1:1 to `defprocessor`.

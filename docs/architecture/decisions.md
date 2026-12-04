@@ -41,3 +41,10 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
 - **Context:** Infrastructure slices (`39`, `43–50`) consumed half of AWP v2's late history while v1 remained authoritative.
 - **Decision:** Deploy Kipinä with one `docker-compose.yml` behind an authenticated reverse proxy / Tailnet until Slices `01–03` retire v1.
 - **Consequences:** Deployment stays boring and verifiable; ops complexity is added only after product cutover.
+
+## ADR-007 — Modular Monolith on ObneyAI Grain (`grain-event-store-sqlite-v3`)
+- **Status:** **Accepted** (Distributed microservices & external message brokers like NATS/Kafka **Rejected** for Kipinä)
+- **Context:** Kipinä is an Audience-of-One personal system modeled via Event Storming and Event Modeling across 6 Bounded Contexts. Running distributed services or external brokers adds operational weight with zero benefit on a single private host, while hand-rolling custom event-store plumbing invites architectural drift across clean-room regenerations.
+- **Decision:** Keep Kipinä as a **Modular Monolith** in Clojure using **ObneyAI Grain** (`grain-core-v2` + `grain-event-store-sqlite-v3` + LMDB read-model cache + `grain-event-model`), with each of the 6 Bounded Contexts implemented as a cohesive C3 Component (`service/<context>/`) using Grain's constrained Event Modeling primitives (`defschemas`, `defevent`, `defcommand`, `defreadmodel`, `defquery`, `defprocessor`).
+- **Consequences:** Native SQLite WAL event store with tenant isolation, indexed tag filtering, Fressian serialization, and atomic bounded compaction; `:in-memory` store for fast tests; one-line swap to `grain-event-store-postgres-v3` if ever needed, without changing any domain specs or Bounded Context boundaries.
+

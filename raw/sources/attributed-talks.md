@@ -27,6 +27,10 @@ cited in `raw/interviews/2026-12-03-owner-*.md`.
 - **Burin Choomnuan** — *ClojureDart + Flutter Single-Atom Pattern* (Clojure/Conj 2026)
   - URL: https://youtu.be/g2BEBwlMc6A
   - *Lineage into Kipinä:* Pure `atom` + `ValueNotifier` architecture powering `impl/client/src/kipina/client/main.cljd`.
+- **Cameron Barré (ObneyAI)** — *Grain: Event-Sourced CQRS & Event Modeling in Clojure* (`ObneyAI/grain`) & *Why Lisp Thrives In The Age Of AI* (Nov 2026)
+  - URL: https://github.com/ObneyAI/grain
+  - Talk: https://zencastr.com/z/TfEQmxeI
+  - *Lineage into Kipinä:* Constrained Event Modeling DSL (`defcommand`, `defevent`, `defreadmodel`, `defquery`, `defprocessor`) and `grain-event-store-sqlite-v3` powering Kipinä's Modular Monolith (`ADR-007`).
 
 ## 3. Real-Time Voice Pipelines & Interruption Handling
 - **Pipecat** — *How the Pipecat Pipeline Works (Frames & Processors)* (Jun 2026)
