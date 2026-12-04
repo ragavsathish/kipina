@@ -62,3 +62,27 @@ Each entry links a **Person**, **Conference / Series**, **Verified YouTube URL**
 - **Pipecat** — *Pipecat in 5 Minutes: What It Is and Whether You Need It* (Nov 2026)
   - URL: https://www.youtube.com/watch?v=PsrECPq65Xc
   - *Lineage into Kipinä:* Choosing composable pipelines vs. media servers (`LiveKit`) for Spike `T3`/`T9`.
+
+## 5. C4 Architecture & Functional DDD
+- **Simon Brown** — *The C4 model: misconceptions, misuses and mistakes* (DDD Europe 2025)
+  - URL: https://www.youtube.com/watch?v=FwG3KGa9-WE
+  - *Lineage into Kipinä:* Separate C1 Context, C2 Container, and C3 Component views with explicit protocols and no mixed abstraction levels (`docs/architecture/c4-architecture.md`).
+- **Simon Brown** — *The C4 Model – Misconceptions, Misuses & Mistakes* (GOTO 2024)
+  - URL: https://www.youtube.com/watch?v=mqoU2C-USP0
+  - *Lineage into Kipinä:* Modular Monolith (`C3` Components inside one runtime) vs. Distributed System (`C2` Containers) topology equivalence across the same 6 Bounded Contexts.
+- **Simon Brown & Susanne Kaiser** — *The C4 Model: Visualizing Software Architecture* (GOTO 2026)
+  - URL: https://www.youtube.com/watch?v=sfqHggWY5Ds
+  - *Lineage into Kipinä:* Connecting DDD Bounded Contexts directly to C4 software architecture diagrams.
+- **Simon Brown** — *Visualising software architecture with the C4 model*
+  - URL: https://www.youtube.com/watch?v=x2-rSnhpw0g
+  - *Lineage into Kipinä:* Core C4 zoomable map mental model (`Context → Containers → Components → Code`).
+- **Simon Brown** — *C4 models as code* (NDC Oslo 2023)
+  - URL: https://www.youtube.com/watch?v=4HEd1EEQLR0
+  - *Lineage into Kipinä:* Treating architecture diagrams as versioned, reviewable source-controlled artifacts alongside specs.
+- **Marco Emrich** — *Functional Programming and Domain Driven Design — a match in Heaven!* (KanDDDinsky)
+  - URL: https://www.youtube.com/watch?v=56j8kLMdkyQ
+  - *Lineage into Kipinä:* Expressing domain invariants and illegal-state prevention in typed functional languages (TypeScript / ReasonML) and pure decider functions.
+- **Oskar Dudycz** — *Practical Introduction to Event Sourcing* (DDD Europe 2023 — TypeScript / C# / Java workshop)
+  - URL: https://event-driven.io/en/speed_up_your_event_sourcing_journey_with_workshops/
+  - *Lineage into Kipinä:* Transitioning from OOP aggregates to pure functional deciders (`command + state → events`), projections, and event-bus infrastructure choices.
+
