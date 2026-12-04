@@ -1,0 +1,18 @@
+{
+  "cycle": "03",
+  "mode": "clean-room",
+  "source_commit": "d167c94edb0ae2f2c1935f488117b77e15989800",
+  "controller_commit": "fd2c84c9053ad8a39a943328519d44f1d913d615",
+  "candidate_sha256": "d223176a26caca259ba5407303ee58f3080d5a37fd4ac2cd6717c2bcf39481ca",
+  "runtime_pins": {
+    "container_image": "loyly-senses:node22-alpine@sha256:df280bdf5ce282fe4a8323a0af93ef63486e6bb3eb69a93896a43bad66fe9faa",
+    "builder_model": "pro",
+    "grader_model": "flash",
+    "blind_model": "flash"
+  },
+  "total": 23,
+  "passed": 23,
+  "failed": 0,
+  "pass_rate": 1.0,
+  "acceptance_decision": "pending_operator_review"
+}

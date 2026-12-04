@@ -1,0 +1,117 @@
+[
+  {
+    "id": "01-001",
+    "verdict": "pass",
+    "evidence": "After creating conversation conv-960d00f8 (turn 'Summarize today's open tasks') and task task-97b4d45e for alice, unauthenticated calls to GET /api/workspace, POST /api/conversations, POST /api/tasks, and POST /api/conversations/conv-960d00f8/turns all returned HTTP 401 with zero owner state disclosed. Unknown bearer token 'bad-token' also returned 401. Unauthenticated Playwright loads of /, /voice, /knowledge, and /briefing disclosed none of alice's conversations, turns, tasks, notes, or attributions."
+  },
+  {
+    "id": "01-002",
+    "verdict": "pass",
+    "evidence": "Authenticated as bob (Bearer bob-token), GET /api/workspace returned HTTP 200 with zero of alice's conversations or tasks. Cross-owner calls by bob to GET /api/conversations/conv-960d00f8, POST /api/conversations/conv-960d00f8/turns, and GET /api/tasks/task-97b4d45e all returned HTTP 404. Bob submitting POST /api/tasks with requestId 'req-1' created an independent bob task task-8ad0e986 without colliding with or revealing alice's task-97b4d45e, and alice's records remained unchanged."
+  },
+  {
+    "id": "01-009",
+    "verdict": "pass",
+    "evidence": "Loopback requests with Tailscale-User-Login: alice (and alice@tailnet.ts.net) returned HTTP 200 authenticating owner 'alice' (and 'alice@tailnet.ts.net') without bearer tokens; dev tokens alice-token, bob-token, and owner-token also authenticated. Requests supplying only spoofed identity headers (X-Owner, X-Forwarded-User, X-Auth-User, X-Remote-User, X-User = alice) all returned HTTP 401. Sending X-Owner: bob alongside valid Bearer alice-token or Tailscale-User-Login: alice was also rejected with HTTP 401 ('Spoofed X-Owner header is not accepted.')."
+  },
+  {
+    "id": "01-003",
+    "verdict": "pass",
+    "evidence": "Alice started conv-960d00f8 ('Release prep') and submitted 'Summarize today's open tasks', receiving ordered owner + bounded assistant turns (2 turns, modality 'text'). Starting a second conversation conv-eeca65f6 and submitting 'Second thread message' preserved conv-960d00f8's turns. Empty/whitespace turns returned HTTP 400. Verified in Playwright on /: StartConversation auto-bound conversationId, SubmitTurn rendered aligned bubbles with TEXT pills, and clicking 'Release prep' in the conversation list switched transcripts while preserving history."
+  },
+  {
+    "id": "01-004",
+    "verdict": "pass",
+    "evidence": "After saving conv-960d00f8 turns and task-97b4d45e, issued real SIGKILL (kill -9) to server PID 1101764 and restarted ./start.sh (new PID 1101819) on grade.db. GET /api/workspace for alice returned the exact same conv-960d00f8 with both ordered turns and task-97b4d45e ('Check release notes', workspace 'main')."
+  },
+  {
+    "id": "01-005",
+    "verdict": "pass",
+    "evidence": "POST /api/tasks with requestId 'req-1', workspace 'main', instruction 'Check release notes' returned HTTP 201 with taskId 'task-97b4d45e' and message 'Accepted task task-97b4d45e for workspace main.'. Querying /api/workspace returned the task with identical instruction and workspace 'main'. Ineligible workspace 'blocked' returned HTTP 422 IneligibleWorkspace ('Workspace blocked is not eligible for task admission.'). Verified in Playwright on / with auto-generated default Request ID and card role='alert' outcome."
+  },
+  {
+    "id": "01-006",
+    "verdict": "pass",
+    "evidence": "Retrying POST /api/tasks as alice with requestId 'req-1', workspace 'main', and whitespace-padded instruction '  Check release notes  ' returned HTTP 200 with the exact same taskId 'task-97b4d45e' (reused) and /api/workspace contained only 1 task for req-1."
+  },
+  {
+    "id": "01-007",
+    "verdict": "pass",
+    "evidence": "Launched 8 simultaneous threads behind a threading.Barrier all calling POST /api/tasks with requestId 'req-race', workspace 'main', and instruction 'Run parallel release check'. Responses were [201, 200, 200, 200, 200, 200, 200, 200], every thread received the single taskId 'task-355b6d3b', and /api/workspace contained exactly 1 stored task record for req-race."
+  },
+  {
+    "id": "01-008",
+    "verdict": "pass",
+    "evidence": "Reusing requestId 'req-1' with instruction 'Deploy to staging' returned HTTP 409 ConflictingRequestId with message 'Request ID req-1 was already used with different input. Submit a fresh request ID for new work.' and offers ['AdmitTask']. Verified the same refusal appears inside a role='alert' inside the AdmitTask card in Playwright on /."
+  },
+  {
+    "id": "02-001",
+    "verdict": "pass",
+    "evidence": "In Playwright Chromium on /voice with navigator.mediaDevices.getUserMedia and window.fetch spied from page init, loading /voice produced 0 getUserMedia calls, 0 POST .../voice requests, and rendered phase READY with hydrated active conversationId. Explicitly clicking 'Start voice' called POST /api/conversations/{id}/voice, returned HTTP 201 listening session, transitioned the orb to LISTENING, and auto-bound voiceSessionId."
+  },
+  {
+    "id": "02-002",
+    "verdict": "pass",
+    "evidence": "Unauthenticated requests to POST /api/conversations/{id}/voice, POST /api/voice/{vsId}/turns, and POST /api/voice/{vsId}/stop all returned HTTP 401. Authenticated bob attempting start, spoken turn, or stop on alice's conversation/voice session vs-51ed34fe all returned HTTP 404, leaving alice's session intact."
+  },
+  {
+    "id": "02-003",
+    "verdict": "pass",
+    "evidence": "On conv-960d00f8 containing prior 'text' turns, submitting spoken transcript 'Check open release tasks' via POST /api/voice/vs-51ed34fe/turns returned HTTP 200 and appended ordered 'voice' owner + bounded reply turns into conv-960d00f8 (4 total turns, modalities ['text', 'text', 'voice', 'voice']). After SIGKILL (kill -9) and restart, all 4 turns and modalities survived intact. Verified spoken turn flow and VOICE badge rendering in Playwright on /voice."
+  },
+  {
+    "id": "02-004",
+    "verdict": "pass",
+    "evidence": "Calling POST /api/voice/vs-51ed34fe/stop with reason 'barge-in' returned HTTP 200 ('Stopped voice session vs-51ed34fe.'). Subsequent POST /api/voice/vs-51ed34fe/turns returned HTTP 409 VoiceSessionStopped ('Voice session vs-51ed34fe is stopped. Start a new voice session to continue.'). Verified in Playwright on /voice: Stop voice button is styled with danger token rgb(255, 107, 120), orb transitions to STOPPED, and post-stop turn displays the refusal alert."
+  },
+  {
+    "id": "02-005",
+    "verdict": "pass",
+    "evidence": "Submitting '' and '   \\t\\n ' to active listening session vs-51ed34fe via POST /api/voice/vs-51ed34fe/turns returned HTTP 400 ('Speak or enter a nonempty transcript before sending.') and left conversation turn count unchanged (2==2). Verified the same refusal alert in Playwright on /voice."
+  },
+  {
+    "id": "03-001",
+    "verdict": "pass",
+    "evidence": "POST /api/knowledge with title 'Release checklist', topic 'Operations', and conversationId 'conv-960d00f8' returned HTTP 201 (note-8bf170ad). Querying GET /api/knowledge returned the note with status 'proposed', topics ['Operations'], and source conversationId 'conv-960d00f8'."
+  },
+  {
+    "id": "03-002",
+    "verdict": "pass",
+    "evidence": "Unauthenticated GET /api/knowledge, POST /api/knowledge, and POST /api/knowledge/{id}/approve all returned HTTP 401. Authenticated bob calling GET /api/knowledge?q=Release returned 0 notes, and bob calling approve or reject on alice's note-8bf170ad returned HTTP 404 without modifying alice's note."
+  },
+  {
+    "id": "03-003",
+    "verdict": "pass",
+    "evidence": "Approving proposed note note-8bf170ad via POST /api/knowledge/note-8bf170ad/approve returned HTTP 200 and transitioned status to 'confirmed'; rejecting proposed note note-32cd462e returned HTTP 200 and transitioned status to 'rejected'. Blank title capture returned HTTP 400 ('Provide a nonempty title and summary to capture a knowledge note.'). In Playwright on /knowledge, proposed (warning #FFB86C), confirmed (accent #56E39F), and rejected (danger #FF6B78) badges are visually distinct, and UI Capture/Approve/Reject forms all work with role='alert' outcomes."
+  },
+  {
+    "id": "03-004",
+    "verdict": "pass",
+    "evidence": "Filtered alice's notes via GET /api/knowledge?q=journal ([note-91405b12]), ?topic=User%20experience ([note-91405b12]), ?status=confirmed ([note-91405b12, note-8bf170ad]), and ?status=proposed ([note-1049fe57]). After SIGKILL (kill -9) and restart, all captured notes remained persisted in GET /api/knowledge. Verified Search UI form on /knowledge in Playwright."
+  },
+  {
+    "id": "04-001",
+    "verdict": "pass",
+    "evidence": "Confirmed note note-21e51a53 ('Barge-in stops voice') was superseded via POST /api/knowledge/note-21e51a53/supersede with 'Barge-in keeps voice listening', returning HTTP 200 and replacement noteId note-2472a9bc. Default GET /api/knowledge excluded note-21e51a53 and included note-2472a9bc (supersedesNoteId='note-21e51a53'). Querying ?status=superseded and ?includeSuperseded=true returned note-21e51a53 with status 'superseded', non-null validTo timestamp, and supersededBy='note-2472a9bc'. Verified Supersede UI form on /knowledge in Playwright."
+  },
+  {
+    "id": "04-002",
+    "verdict": "pass",
+    "evidence": "Confirmed note note-2dd2aa37 ('Frozen specs, throwaway code') was attributed via POST /api/knowledge/note-2dd2aa37/attributions to 'Chad Fowler' with avatarUrl 'https://example.com/chad.jpg', source 'Ep. #11: Durable Systems, Disposable Code', conference 'Software Misadventures', and url 'https://www.youtube.com/watch?v=3SxrSf3W0XQ' (HTTP 200, 'Credited Chad Fowler on note note-2dd2aa37.'). Invalid attribution (javascript: URL or blank person) returned HTTP 400 InvalidSource. GET /api/knowledge?person=Chad%20Fowler returned [note-2dd2aa37]. Playwright on /knowledge rendered Chad Fowler, portrait <img src='https://example.com/chad.jpg'>, and clickable <a href='https://www.youtube.com/watch?v=3SxrSf3W0XQ'>, plus UI Credit source form worked for Rich Hickey."
+  },
+  {
+    "id": "04-003",
+    "verdict": "pass",
+    "evidence": "GET /api/briefing for alice returned HTTP 200 with 2 sessions, 2 tasks, 4 confirmedNotes, 1 supersededDecision, and 1 attribution. Time-bounded query GET /api/briefing?since=2099-01-01 returned 0 sessions and 0 tasks. Comparing GET /api/knowledge?includeSuperseded=true and GET /api/events before and after /api/briefing confirmed zero mutations. Verified /briefing UI ('Catch me up' button, alert, Chad Fowler, and Barge-in evolution) in Playwright."
+  },
+  {
+    "id": "04-004",
+    "verdict": "pass",
+    "evidence": "Unauthenticated supersede, attribution, and briefing calls all returned HTTP 401. Authenticated bob attempting supersede or attribution on alice's note-2dd2aa37 returned HTTP 404, and GET /api/briefing as bob returned HTTP 200 containing none of alice's notes, attributions, conversations, or tasks. Alice attempting to supersede proposed note note-1049fe57 returned HTTP 409 ('Only confirmed notes can be superseded.')."
+  },
+  {
+    "id": "04-005",
+    "verdict": "pass",
+    "evidence": "After superseding note-21e51a53 and crediting Chad Fowler on note-2dd2aa37, issued SIGKILL (kill -9) and restarted ./start.sh. Post-restart queries confirmed note-21e51a53 remained 'superseded' with validTo and supersededBy='note-2472a9bc', note-2472a9bc remained 'confirmed' with supersedesNoteId='note-21e51a53', Chad Fowler attribution remained intact on note-2dd2aa37 and in /api/briefing, and GET /api/events (which also enforced 401 unauth and bob isolation) persisted all atomic audit events including KnowledgeNoteSuperseded and NoteAttributionRecorded."
+  }
+]
