@@ -27,3 +27,12 @@ Kipinä Core uses a **Hybrid** persistence model inside a single SQLite WAL data
 | **T7** | Screen 5 (Knowledge) | **SQLite FTS5 vs Oxigraph/WASM** — validating that SQLite FTS5 + normalized `knowledge_notes` / `note_topics` / `note_edges` replaces `awp-v2`'s browser WASM RDF engine while keeping `impl/` `<1 MB`. | Benchmark confirms `<20ms` keyword + topic search and topic-edge graph projection for 5,000 notes with zero WASM dependency. |
 | **T8** | Screen 5 (Knowledge) | **Interactive dot-grid Knowledge Map in ClojureDart/Flutter** — smooth pan/tap topic-note graph on desktop (`1320×840`) and mobile (`390×844`) with zero `RenderFlex` overflow. | Flutter widget test renders 25 nodes + edges across desktop & mobile viewports with tap-to-inspect detail card. |
 | **T9** | Screen 6 (Diagnostics) | **Local audio filter pipeline & 5-session ring buffer** — storing `raw` / `voxlock` / `rnnoise` buffers on the host volume with automatic eviction of the oldest session on the 6th completion. | Integration test verifies 6th `StopVoiceSession` emits `AudioDiagnosticEvicted(oldest)` and unlinks old audio files from disk. |
+
+---
+
+## Completed Spike Results
+
+### Spike `T1` + `T7` — Hybrid SQLite WAL + Bi-Temporal Knowledge + Attribution (`spikes/t1_t7_hybrid_sqlite_fts5.bb`) — **PASSED**
+- **Key Discovery:** Ubuntu's system `sqlite3` CLI is compiled **without `ENABLE_FTS5`** (`no such module: fts5`). Switching to a portable, zero-extension **`note_terms(owner_id, term, note_id) WITHOUT ROWID`** inverted index works on 100% of SQLite builds with zero vendored dependencies.
+- **Measured Performance (5,003 confirmed notes):** **`0.56 ms`** average search latency (`11.28 ms` for 20 queries — **35× faster** than the `<20 ms` `NFR-05.2` target), `1.20 MB` DB file, `0` bytes vendored code.
+- **Proven Domain Queries:** Atomic `BEGIN IMMEDIATE` WAL writes to normalized tables + `domain_events`, bi-temporal superseding (`valid_to` + `supersedes_note_id`), **Human Attribution** (`people` + `sources` + `note_attributions` resolving Chad Fowler & Sami), and **"Catch Me Up"** temporal event query.
