@@ -36,3 +36,17 @@ Kipinä Core uses a **Hybrid** persistence model inside a single SQLite WAL data
 - **Key Discovery:** Ubuntu's system `sqlite3` CLI is compiled **without `ENABLE_FTS5`** (`no such module: fts5`). Switching to a portable, zero-extension **`note_terms(owner_id, term, note_id) WITHOUT ROWID`** inverted index works on 100% of SQLite builds with zero vendored dependencies.
 - **Measured Performance (5,003 confirmed notes):** **`0.56 ms`** average search latency (`11.28 ms` for 20 queries — **35× faster** than the `<20 ms` `NFR-05.2` target), `1.20 MB` DB file, `0` bytes vendored code.
 - **Proven Domain Queries:** Atomic `BEGIN IMMEDIATE` WAL writes to normalized tables + `domain_events`, bi-temporal superseding (`valid_to` + `supersedes_note_id`), **Human Attribution** (`people` + `sources` + `note_attributions` resolving Chad Fowler & Sami), and **"Catch Me Up"** temporal event query.
+
+### Spike `T10` — ObneyAI Grain Modular Monolith (`spikes/t10_grain_sqlite_spike/`) — **PASSED**
+- **Pinned Dependency:** `ObneyAI/grain` (`grain-core-v2` + `grain-event-store-sqlite-v3`) @ `ebfa6762666cd55daa85dc23400e079d9e42e41a` on OpenJDK 21 + Clojure CLI 1.12.7.
+- **Technical Discovery Findings:**
+  1. **JVM Flags for LMDB on Java 21:** `kv-store-lmdb` requires `-J--add-opens=java.base/java.nio=ALL-UNNAMED -J--add-opens=java.base/sun.nio.ch=ALL-UNNAMED`.
+  2. **Runtime Boundary:** Grain runs on **JVM Clojure** (`clojure -M`), not Babashka (`bb`), because it uses `sqlite-jdbc`, `lmdbjava`, `fressian`, and `Integrant`.
+  3. **Exact Primitives Verified:** `defevent`, `(defschemas commands ...)`, `defreadmodel`, `defcommand`, `ai.obney.grain.time.interface/now` (`OffsetDateTime` required by `:command/timestamp`), `es/start {:conn {:type :sqlite :database-file ...}}`, and `kv/start (lmdb/->KV-Store-LMDB ...)`.
+  4. **Zero-Config Alignment with Kipinä Specs:** Grain itself pairs **Allium** (`*.allium`) for observable behavior with **Event Models** for CQRS topology—matching Kipinä's existing `specs/*.allium` + `specs/discovery-requirements.feature` standard.
+- **Measured Passing Proof (`clojure ... -M -m kipina.spike.t10-grain`):**
+  - Malformed command rejected by Malli schema (`::anom/incorrect`, `0` events appended) — proves `NFR-06.3`.
+  - 7 Slice 04 Digital Twin & Attribution commands (`capture-note`, `approve-note`, `supersede-note`, `attribute-source` for Chad Fowler & Sami) committed to SQLite WAL + LMDB projected in `1124.1 ms` (cold JVM/SQLite init).
+  - **Full store shutdown + cold LMDB rebuild from SQLite WAL** matched pre-restart state 100% in **`68.0 ms`** — proves `NFR-06.1`.
+  - **Structural `:tenant-id` isolation:** second tenant observed `0` notes from Owner A — proves `NFR-06.2`.
+

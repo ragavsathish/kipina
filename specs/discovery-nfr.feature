@@ -1,7 +1,7 @@
 @discovery @nfr
-Feature: Kipinä Non-Functional Requirements (NFR-01 to NFR-05)
+Feature: Kipinä Non-Functional Requirements (NFR-01 to NFR-06)
   Measurable Non-Functional Requirements written in EARS + Gherkin format
-  and linked to Technical Discovery Spikes (T1-T9) in docs/architecture/technical-discovery.md.
+  and linked to Technical Discovery Spikes (T1-T10) in spikes/technical-discovery.md.
 
   @NFR-01 @security @spike-T6
   Rule: NFR-01 — Security, owner isolation, and zero-login Tailscale boundary
@@ -84,3 +84,24 @@ Feature: Kipinä Non-Functional Requirements (NFR-01 to NFR-05)
       Given up to 5000 confirmed knowledge notes for an owner
       When the owner runs a keyword or topic search
       Then p95 query latency shall be under 20ms
+
+  @NFR-06 @event-sourcing @spike-T10
+  Rule: NFR-06 — Event-sourced durability, deterministic cold-cache replay, and tenant isolation
+    @NFR-06.1
+    Scenario: Cold read-model cache rebuilds identically from the event store after restart
+      Given confirmed notes, bi-temporal superseding links, and human source attributions committed to the event store
+      When the service restarts with an empty read-model cache
+      Then replaying the tenant event stream shall reconstruct the exact pre-restart state with zero data loss
+
+    @NFR-06.2
+    Scenario: Event store enforces structural tenant isolation across owners
+      Given events committed under owner A's tenant boundary
+      When owner B queries or replays read models from the same event store
+      Then owner B shall observe zero events and zero projected records from owner A
+
+    @NFR-06.3
+    Scenario: Every domain command and event validates against declared schemas before commit
+      Given a command or domain event whose payload violates its declared schema
+      When the command handler processes it
+      Then the system shall reject the command and append zero events to the event store
+

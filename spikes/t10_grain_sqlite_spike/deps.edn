@@ -1,0 +1,10 @@
+{:paths ["src"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.0"}
+        obneyai/grain-core-v2
+        {:git/url "https://github.com/ObneyAI/grain.git"
+         :git/sha "ebfa6762666cd55daa85dc23400e079d9e42e41a"
+         :deps/root "projects/grain-core-v2"}
+        obneyai/grain-event-store-sqlite-v3
+        {:git/url "https://github.com/ObneyAI/grain.git"
+         :git/sha "ebfa6762666cd55daa85dc23400e079d9e42e41a"
+         :deps/root "projects/grain-event-store-sqlite-v3"}}}
