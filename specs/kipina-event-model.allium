@@ -101,9 +101,26 @@ surface KipinaEventModel {
                 implies a1.task_id = a2.task_id
 
     @guarantee ExplicitKnowledgeReviewTransition
-        -- KnowledgeNoteConfirmed and KnowledgeNoteRejected only follow an
-        -- existing KnowledgeNoteCaptured event owned by the same owner.
+        -- KnowledgeNoteConfirmed, KnowledgeNoteRejected, and KnowledgeNoteEvidenceCorrected
+        -- only follow an existing proposed KnowledgeNoteCaptured event owned by the same owner.
+        -- Once confirmed or rejected, further review or evidence edits are refused.
         for all r in KnowledgeNoteConfirmed:
             exists n in KnowledgeNoteCaptured where
                 n.note_id = r.note_id and n.owner_id = r.owner_id
+
+    @guarantee CompactionHoldSafety
+        -- Interrupted context compaction emits ContextCompactionHeld rather than
+        -- silently re-running compaction against an unverified session state.
+
+    @guarantee BargeInKeepsVoiceOpen
+        -- VoiceTurnInterrupted cancels active speech output and returns the voice
+        -- session to listening without closing it; only VoiceSessionStopped ends it.
+
+    @guarantee TerminalTaskProtection
+        -- Once TaskCompleted or TaskCanceled is recorded for a task_id, further
+        -- cancellation commands for that task are refused.
+
+    @guarantee BoundedAudioDiagnosticsRetention
+        -- Each owner retains at most 5 completed AudioDiagnosticRecorded sessions;
+        -- recording a 6th emits AudioDiagnosticEvicted for the oldest session.
 }

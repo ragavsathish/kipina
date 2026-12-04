@@ -1,0 +1,29 @@
+# Kipinä Technical Discovery & Spikes (`T1`–`T9`)
+
+This document tracks the **technical spikes and architectural unknowns** surfaced alongside our 6-screen UX Event Modeling workshop (`docs/architecture/discovery-world-simulation.md`). Stack-free domain rules remain in `docs/wiki/`; this document owns implementation tradeoffs and spike exit criteria.
+
+---
+
+## Persistence Strategy: Hybrid SQLite WAL (Approved)
+
+Kipinä Core uses a **Hybrid** persistence model inside a single SQLite WAL database:
+
+1. **Normalized state tables** (`conversations`, `turns`, `tool_activities`, `voice_sessions`, `tasks`, `task_progress`, `knowledge_notes`, `audio_diagnostics`) serve fast, indexed queries and read-model projections.
+2. **Append-only `domain_events` audit log** (`seq INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT, aggregate_id TEXT, owner_id TEXT, payload TEXT, created_at TEXT`) is written **inside the exact same SQLite transaction** as every state mutation.
+3. **Pure Decider Gate (`kipina.decider`)** validates every command against the canonical Given-When-Then rules in `specs/events.edn` before the transaction commits, guaranteeing that runtime behavior and executable Event Model specs never drift.
+
+---
+
+## Technical Spikes by Discovery Screen
+
+| Spike | Screen | Unknown / Risk | Exit Criteria |
+|---|---|---|---|
+| **T1** | Screen 1 (Conversation) | **Hybrid SQLite WAL transaction boundary** — ensuring normalized tables + `domain_events` append atomically with zero lock contention under concurrent UI polls. | Single-transaction write helper tested under concurrent readers + crash-reopen verifying `domain_events` count matches committed mutations. |
+| **T2** | Screen 1 (Conversation) | **Crash-recovery receipts for typed turns & compaction** — transitioning in-flight `turn_id` and `compaction_command_id` rows to `uncertain` / `held` after abrupt restart without duplicating work. | Restart-injection test proves in-flight turn blocks new different messages (`:PendingTurnUnresolved`) and interrupted compaction emits `ContextCompactionHeld`. |
+| **T3** | Screen 2 (Live Voice) | **Voice transport & `<300ms` barge-in** — browser mic capture to local/self-hosted STT/TTS while preserving `"Audio stays on this machine"` and immediate audio cutoff on `InterruptVoice`. | Prototype measures barge-in audio stop latency `<300ms` and verifies zero external audio egress. |
+| **T4** | Screen 2 & 4 (Canvas / Review) | **MCP App `ui://` sandbox bridge** — rendering `mermaid`, `excalidraw`, `slides`, and `journal-review` inside ClojureDart/Flutter Web + Desktop/Mobile and forwarding user actions as authenticated commands. | Working sandboxed `postMessage` / WebView bridge rendering `ui://journal-review/main.html` and dispatching `ApproveNote` / `RejectNote`. |
+| **T5** | Screen 3 (Task Board) | **Durable task worker & monotonic progress stream** — supervising background work (Clojure executor or Pi Durable subprocess) so `TaskProgressRecorded(seq)` resumes cleanly across restarts. | Kill-and-restart test confirms task status and `seq` progress resume without duplicate or lost completion events. |
+| **T6** | Screen 3 (Task Board) | **Owner-only artifact download over Tailscale HTTPS** — enforcing `https://*.ts.net` + `Tailscale-User-Login` on `/api/tasks/{id}/artifacts/{name}` with path-traversal protection. | Security test rejects `..` traversal, spoofed `X-Owner`, non-owner requests, and non-Tailscale origins. |
+| **T7** | Screen 5 (Knowledge) | **SQLite FTS5 vs Oxigraph/WASM** — validating that SQLite FTS5 + normalized `knowledge_notes` / `note_topics` / `note_edges` replaces `awp-v2`'s browser WASM RDF engine while keeping `impl/` `<1 MB`. | Benchmark confirms `<20ms` keyword + topic search and topic-edge graph projection for 5,000 notes with zero WASM dependency. |
+| **T8** | Screen 5 (Knowledge) | **Interactive dot-grid Knowledge Map in ClojureDart/Flutter** — smooth pan/tap topic-note graph on desktop (`1320×840`) and mobile (`390×844`) with zero `RenderFlex` overflow. | Flutter widget test renders 25 nodes + edges across desktop & mobile viewports with tap-to-inspect detail card. |
+| **T9** | Screen 6 (Diagnostics) | **Local audio filter pipeline & 5-session ring buffer** — storing `raw` / `voxlock` / `rnnoise` buffers on the host volume with automatic eviction of the oldest session on the 6th completion. | Integration test verifies 6th `StopVoiceSession` emits `AudioDiagnosticEvicted(oldest)` and unlinks old audio files from disk. |

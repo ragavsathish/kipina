@@ -8,19 +8,37 @@
   action — never on page open, reload, or automatic retry.
 - Voice sessions belong exclusively to the authenticated owner of the target
   conversation; another owner cannot start, speak into, or stop them.
-- An owner can stop or barge-in on an active voice session at any time,
-  cancelling any in-flight spoken response and transitioning the session to
-  stopped.
-- A stopped voice session refuses further spoken turns and guides the owner to
-  start a fresh voice session.
+- An owner can mute or unmute their microphone, or barge-in during an active
+  spoken reply to cancel speech output and return immediately to listening
+  without ending the voice session.
+- An owner can explicitly stop an active voice session at any time; a stopped
+  voice session refuses further spoken turns and guides the owner to start a
+  fresh voice session.
+- Replies may include a visual presentation rendered on the live response canvas
+  alongside spoken output without mutating the underlying conversation history.
 
-## Personal Knowledge (Slice 03)
+## Personal Knowledge and Journal Review (Slice 03 & Discovery)
 
 - Completed turns may be distilled into reviewable knowledge notes owned by the
-  same authenticated owner, preserving a link to the source conversation and turn.
+  same authenticated owner, preserving a link to the source conversation, turn,
+  evidence quote span, and confidence score.
 - Proposed knowledge notes remain distinguishable from owner-confirmed facts
-  until explicitly approved or rejected by the owner.
+  until explicitly approved or rejected by the owner; default personal search
+  and the knowledge map include confirmed notes only.
+- While a note is still proposed, the owner may correct its quoted evidence span
+  before approving or rejecting it. Already-reviewed notes refuse re-review or
+  evidence edits.
 - Knowledge notes are strictly private to their authenticated owner; another
-  owner can never read, search, approve, or reject them.
+  owner can never read, search, edit, approve, or reject them.
 - The owner can search and filter their own notes by keyword, topic tag, or
   review status, and notes persist across abrupt restarts.
+
+## Audio Diagnostics and Retention (Discovery)
+
+- Stopping a voice session automatically records a private audio diagnostic
+  summary for that owner, including duration, selected input filter, and any
+  dropped audio chunks surfaced truthfully.
+- An owner may select their preferred input filter before starting a voice
+  session and inspect recorded diagnostic metrics privately.
+- Completed audio diagnostics are bounded to the 5 most recent sessions per
+  owner; recording a 6th completed session evicts the oldest one.
