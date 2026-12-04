@@ -1,13 +1,13 @@
 # Kipinä 4-Layer Discovery Mental Model & Traceability
 
-Kipinä captures Discovery through **four correlated mental models**, all machine-verified together by `bb harness/check-requirements.bb` inside `./harness/verify.sh`:
+Kipinä captures Discovery through **four correlated mental models** using **only open standards** (**Gherkin + EARS** `.feature` files and **Allium 3** `.allium` files — zero custom EDN schemas), verified by `./harness/verify.sh` and executed directly by `kipina.event-model-test`:
 
 ```mermaid
 flowchart LR
-  UR["1. User Requirements (UR-01..06)<br/>Traditional User Stories<br/>docs/wiki/requirements.md"] --> SR["2. System Requirements (SR-*)<br/>Acceptance Criteria (AC)<br/>specs/requirements.edn"]
-  SR <--> EM["3. Event Model<br/>22 Commands / 29 Events / 6 Read Models / 18 GWT<br/>specs/events.edn + kipina-event-model.allium"]
-  NFR["4. Non-Functional Requirements (NFR-01..05)<br/>14 Measurable NFR-ACs<br/>specs/requirements.edn"] --> SP["Technical Discovery Spikes (T1–T9)<br/>Hybrid SQLite WAL + Runtime Risks<br/>docs/architecture/technical-discovery.md"]
-  EM -. "Executed by pure decider" .-> DEC["kipina.decider<br/>141 assertions (0 I/O)"]
+  UR["1. User Requirements (UR-01..06)<br/>Traditional User Stories<br/>docs/wiki/requirements.md"] --> SR["2. System Requirements (SR-*)<br/>EARS Rules + Gherkin Scenarios<br/>specs/discovery-requirements.feature"]
+  SR <--> EM["3. Event Model<br/>Commands / Events / Guarantees<br/>specs/kipina-event-model.allium"]
+  NFR["4. Non-Functional Requirements (NFR-01..05)<br/>EARS + Gherkin NFR-ACs<br/>specs/discovery-nfr.feature"] --> SP["Technical Discovery Spikes (T1–T9)<br/>Hybrid SQLite WAL + Runtime Risks<br/>docs/architecture/technical-discovery.md"]
+  SR -. "Executed directly by pure decider" .-> DEC["kipina.decider<br/>18 Gherkin GWT scenarios (0 I/O)"]
 ```
 
 ---

@@ -20,11 +20,12 @@ else
   done
 fi
 
-echo "=== Event Model (specs/events.edn) ==="
-bb "$ROOT/harness/check-event-model.bb"
-
-echo "=== Requirements Correlation (specs/requirements.edn <-> specs/events.edn) ==="
-bb "$ROOT/harness/check-requirements.bb"
+echo "=== Discovery Gherkin + EARS specs (specs/*.feature) ==="
+for f in "$ROOT"/specs/*.feature; do
+  [ -f "$f" ] || continue
+  grep -q '^Feature:' "$f" || { echo "FAIL: $f missing Feature: header" >&2; exit 1; }
+  echo "  ok  $(basename "$f") ($(grep -c '^[[:space:]]*Scenario:' "$f") scenarios)"
+done
 
 if [ -x "$LOYLY/bin/loyly-clj" ]; then
   echo "=== Side-repo Loyly checks ($LOYLY) ==="

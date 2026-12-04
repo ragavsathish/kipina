@@ -3,7 +3,8 @@
 This page captures Kipinä's traditional **User Needs** (`UR-*`, user story format)
 and **System Requirements** (`SR-*`, acceptance criteria) in stack-free language,
 grounded in [`raw/README.md`](../../raw/README.md) and correlated 1-to-1 with
-the Event Model in `specs/requirements.edn` and `specs/events.edn`.
+the Event Model in `specs/discovery-requirements.feature`, `specs/discovery-nfr.feature`,
+and `specs/kipina-event-model.allium`.
 
 ## User Requirements (`UR-01` – `UR-06`)
 
