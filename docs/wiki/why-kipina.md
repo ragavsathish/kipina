@@ -63,3 +63,17 @@ Grounded in [`raw/interviews/2026-12-03-owner-digital-twin-and-craft-interview.m
   filtering tailored to the owner's own voice, transcription, durable multi-step
   delegation, temporal knowledge graphs) is a first-class learning loop — each
   spike graduates into a controlled, enjoyable daily capability.
+
+## Human Attribution & Learning Lineage
+
+Grounded in [`raw/interviews/2026-12-03-owner-learning-and-attribution-interview.md`](../../raw/interviews/2026-12-03-owner-learning-and-attribution-interview.md):
+
+- **Knowledge is never faceless:** Much of the owner's learning comes from
+  conference talks, lectures, and shared experiences from real people. Ideas
+  carry **personification and credit** — linking each note or decision to the
+  **person** (with a recognizable face/portrait), the **talk or source**
+  (conference, event, or recording), and the **clickable external link** so the
+  owner can always return to the original inspiration and feel human connection.
+- **Inspiration-to-application lineage:** The digital twin connects *who
+  inspired an idea* → *the source talk/link* → *the owner's own conversation,
+  spike, or decision* where that idea was applied in daily life.
