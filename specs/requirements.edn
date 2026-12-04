@@ -1,0 +1,174 @@
+{:schema :kipina.requirements-model.v1
+ :project :kipina
+
+ ;; ============================================================================
+ ;; 1. USER REQUIREMENTS (Traditional User Story Format: As a / I want / So that)
+ ;; ============================================================================
+ :user-requirements
+ {:UR-01
+  {:screen :workspace-conversation
+   :title "Private durable conversation workspace"
+   :story "As an authenticated owner, I want to start, resume, and converse in durable sessions with visible tool activity and safe context compaction, so that I never lose context or accidentally corrupt in-flight work."
+   :golden ["awp-v2-workspace-conversation-desktop.png"
+            "awp-v2-workspace-conversation-mobile.png"]}
+
+  :UR-02
+  {:screen :live-voice-canvas
+   :title "Explicit hands-free voice with live visual canvas"
+   :story "As an authenticated owner, I want to explicitly start a voice session, mute or barge-in mid-reply, and see live visual presentations alongside spoken answers, so that I can collaborate naturally without unexpected microphone capture."
+   :golden ["awp-v2-client-desktop.png"
+            "awp-v2-client-mobile.png"]}
+
+  :UR-03
+  {:screen :workspace-task-board
+   :title "Idempotent durable task delegation and routing"
+   :story "As an authenticated owner, I want to delegate background tasks safely with retries, follow or listen to progress, attach one task to my active conversation, cancel active work, and retrieve outputs privately, so that long-running work is reliable and controllable."
+   :golden ["awp-v2-workspace-tasks-desktop.png"
+            "awp-v2-workspace-tasks-mobile.png"]}
+
+  :UR-04
+  {:screen :journal-review
+   :title "Human-in-the-loop review of extracted knowledge"
+   :story "As an authenticated owner, I want candidate knowledge extracted from conversations to stay in a review queue where I can inspect and correct the quoted transcript evidence before approving or rejecting it, so that unverified AI guesses never pollute my personal memory."
+   :golden ["awp-v2-journal-review-desktop.png"]}
+
+  :UR-05
+  {:screen :personal-knowledge
+   :title "Private personal knowledge search and topic map"
+   :story "As an authenticated owner, I want to search and explore my confirmed knowledge notes by keyword and topic with links back to their source conversations, so that my verified decisions stay privately recallable."
+   :golden ["awp-v2-knowledge-desktop.png"
+            "awp-v2-knowledge-mobile.png"]}
+
+  :UR-06
+  {:screen :audio-diagnostics
+   :title "Private microphone input diagnostics and bounded replays"
+   :story "As an authenticated owner, I want to choose my input audio filter and review recent local voice-session diagnostics with truthful dropped-chunk reporting, so that I can troubleshoot microphone quality without unbounded disk growth."
+   :golden ["awp-v2-diagnostics-desktop.png"
+            "awp-v2-diagnostics-mobile.png"]}}
+
+ ;; ============================================================================
+ ;; 2. SYSTEM REQUIREMENTS (Acceptance Criteria correlated to specs/events.edn)
+ ;; ============================================================================
+ :system-requirements
+ {:SR-01.1
+  {:ur :UR-01
+   :ac "The system shall allow only an authenticated owner to start a new conversation or resume an existing conversation belonging to that owner, isolating all other owners."
+   :commands [:StartConversation :ResumeSession]
+   :events [:ConversationStarted :SessionResumed]
+   :read-models [:WorkspaceView :ConversationTranscriptView]
+   :scenarios ["01-001-unauth"]}
+
+  :SR-01.2
+  {:ur :UR-01
+   :ac "The system shall record nonempty typed turns and any inline tool activity in causal order for the owning conversation, allow aborting an in-flight turn, and refuse cross-owner submissions."
+   :commands [:SubmitTurn :AbortTurn]
+   :events [:TurnRecorded :ToolActivityRecorded :TurnAborted]
+   :read-models [:WorkspaceView :ConversationTranscriptView]
+   :scenarios ["01-003-start-and-turn" "01-002-cross-owner-turn"]}
+
+  :SR-01.3
+  {:ur :UR-01
+   :ac "The system shall support idempotent context compaction and place the session into a held state if compaction is interrupted by restart rather than silently re-compacting."
+   :commands [:CompactContext]
+   :events [:ContextCompacted :ContextCompactionHeld]
+   :read-models [:WorkspaceView :ConversationTranscriptView]
+   :scenarios ["04-screen1-compaction-hold"]}
+
+  :SR-02.1
+  {:ur :UR-02
+   :ac "The system shall start a voice session only on explicit owner action for an owned conversation and allow toggling microphone mute without closing the session."
+   :commands [:StartVoiceSession :ToggleVoiceMute]
+   :events [:VoiceSessionStarted :VoiceMuteToggled]
+   :read-models [:VoiceStageView]
+   :scenarios ["02-001-explicit-voice-start"]}
+
+  :SR-02.2
+  {:ur :UR-02
+   :ac "The system shall append spoken turns to the same durable conversation transcript, render optional visual presentations on the live canvas, support barge-in interruption back to listening, and refuse spoken turns after explicit stop."
+   :commands [:SubmitSpokenTurn :InterruptVoice :StopVoiceSession]
+   :events [:SpokenTurnRecorded :VisualPresentationRendered :VoiceTurnInterrupted :VoiceSessionStopped]
+   :read-models [:WorkspaceView :ConversationTranscriptView :VoiceStageView]
+   :scenarios ["02-003-spoken-turn" "02-004-stopped-voice-refuses-turn" "04-screen2-barge-in-keeps-voice-open"]}
+
+  :SR-03.1
+  {:ur :UR-03
+   :ac "The system shall admit tasks idempotently by (owner, request-id): returning the same task on canonical retry and refusing conflicting payloads without creating duplicates."
+   :commands [:AdmitTask]
+   :events [:TaskAdmitted :TaskReused :TaskConflictRefused]
+   :read-models [:WorkspaceView]
+   :scenarios ["01-005-admit-task" "01-006-idempotent-reuse" "01-008-conflict-refusal"]}
+
+  :SR-03.2
+  {:ur :UR-03
+   :ac "The system shall allow attaching at most one task to the active conversation route (and detaching it), recording ordered progress updates, narrating progress ranges, completing with private artifacts, and refusing cancellation of terminal tasks."
+   :commands [:AttachTaskRouting :DetachTaskRouting :RecordTaskProgress :NarrateTaskProgress :CompleteTask :CancelTask]
+   :events [:TaskRoutingAttached :TaskRoutingDetached :TaskProgressRecorded :TaskProgressNarrated :TaskCompleted :TaskCanceled]
+   :read-models [:WorkspaceView]
+   :scenarios ["04-screen3-cancel-completed-task-refused"]}
+
+  :SR-04.1
+  {:ur :UR-04
+   :ac "The system shall store newly captured or extracted knowledge notes in a proposed state, allow the owner to correct quoted transcript evidence while proposed, and block cross-owner access."
+   :commands [:CaptureNote :CorrectNoteEvidence]
+   :events [:KnowledgeNoteCaptured :KnowledgeNoteEvidenceCorrected]
+   :read-models [:JournalReviewQueueView :PersonalKnowledgeView]
+   :scenarios ["03-001-capture-proposed" "04-screen4-correct-evidence-before-approval"]}
+
+  :SR-05.1
+  {:ur :UR-05
+   :ac "The system shall require explicit owner approval to promote a proposed note into confirmed personal search and knowledge graph views, permanently exclude rejected notes, and refuse re-review or cross-owner review."
+   :commands [:ApproveNote :RejectNote]
+   :events [:KnowledgeNoteConfirmed :KnowledgeNoteRejected]
+   :read-models [:JournalReviewQueueView :PersonalKnowledgeView]
+   :scenarios ["03-002-approve-note" "03-004-cross-owner-approve-refused" "04-screen4-re-review-refused"]}
+
+  :SR-06.1
+  {:ur :UR-06
+   :ac "The system shall allow selecting a preferred audio input filter, automatically record a private audio diagnostic summary when a voice session stops, surface dropped chunks truthfully, and evict the oldest diagnostic when a 6th session completes."
+   :commands [:SelectAudioFilter :StopVoiceSession]
+   :events [:AudioFilterSelected :AudioDiagnosticRecorded :AudioDiagnosticEvicted]
+   :read-models [:AudioDiagnosticsView]
+   :scenarios ["04-screen6-stop-voice-evicts-sixth-diagnostic"]}}
+
+ ;; ============================================================================
+ ;; 3. NON-FUNCTIONAL REQUIREMENTS (with measurable Acceptance Criteria & Spikes)
+ ;; ============================================================================
+ :non-functional-requirements
+ {:NFR-01
+  {:category :security-and-privacy
+   :title "Strict owner isolation and zero-login Tailscale boundary"
+   :spikes [:T6]
+   :acs [{:id :NFR-01.1 :ac "Unauthenticated requests and spoofed X-Owner headers always return 401 across all API, voice, knowledge, diagnostic, and artifact endpoints."}
+         {:id :NFR-01.2 :ac "Cross-owner reads or mutations return 404/refusal with zero existence leakage across conversations, voice sessions, tasks, notes, and diagnostics."}
+         {:id :NFR-01.3 :ac "Task artifact downloads enforce trusted Tailscale HTTPS origin (*.ts.net) and reject path traversal (.. or absolute paths)."}]}
+
+  :NFR-02
+  {:category :durability-and-recovery
+   :title "Crash-safe hybrid persistence and idempotent recovery"
+   :spikes [:T1 :T2 :T5]
+   :acs [{:id :NFR-02.1 :ac "Every committed command updates normalized SQLite WAL tables and appends its domain event(s) to domain_events inside a single atomic transaction."}
+         {:id :NFR-02.2 :ac "Conversations, turns, tasks, and knowledge notes survive abrupt SIGKILL restart with 0 lost committed records."}
+         {:id :NFR-02.3 :ac "In-flight typed turns and context compactions interrupted by restart transition to uncertain/held rather than duplicating side effects."}]}
+
+  :NFR-03
+  {:category :voice-latency-and-local-audio
+   :title "Low-latency barge-in and local-only audio retention"
+   :spikes [:T3 :T9]
+   :acs [{:id :NFR-03.1 :ac "Barge-in (InterruptVoice) stops active spoken audio playback within 300ms while keeping the voice session in :listening state."}
+         {:id :NFR-03.2 :ac "Raw and filtered diagnostic audio stays strictly on the private host volume with zero third-party egress."}
+         {:id :NFR-03.3 :ac "Completed audio diagnostic storage is bounded to at most 5 sessions per owner; the 6th completion evicts and unlinks the oldest session."}]}
+
+  :NFR-04
+  {:category :usability-and-visual-fidelity
+   :title "Responsive cross-viewport layout and design-token parity"
+   :spikes [:T4 :T8]
+   :acs [{:id :NFR-04.1 :ac "All 6 UI surfaces render with 0px horizontal overflow and zero RenderFlex overflow across 390x844 (mobile), 768x1024 (tablet), and 1320x840 (desktop)."}
+         {:id :NFR-04.2 :ac "All colors, typography, and spacing derive strictly from docs/plan/tokens.json (Pi Design System v1.2.0 dark default + light mode) with >= 4.5:1 text contrast."}]}
+
+  :NFR-05
+  {:category :performance-and-footprint
+   :title "Lean repository footprint and fast local queries"
+   :spikes [:T7]
+   :acs [{:id :NFR-05.1 :ac "Zero vendored binaries or source files > 1 MB under impl/ (verified by harness/check-docs.sh)."}
+         {:id :NFR-05.2 :ac "Owner-scoped knowledge keyword and topic search completes in < 20ms p95 for up to 5,000 confirmed notes."}
+         {:id :NFR-05.3 :ac "Event Model and Requirements referential-integrity checks complete in < 200ms in harness/verify.sh."}]}}}
