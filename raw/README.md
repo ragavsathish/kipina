@@ -13,5 +13,12 @@ Captured directly from `ragavsathish/agent-workload-platform-v2` as immutable vi
 
 - `ux-goldens/awp-v2-client-desktop.png` — Live Voice / Interactive Canvas desktop (`1320×840`): `PiAppHeader` with `[P]` mark + `READY` dot + icon nav, full-bleed `LIVE RESPONSE` canvas, and docked bottom voice bar (`Start when you are ready`, `CONTEXT`, `Compact`, `Start conversation`).
 - `ux-goldens/awp-v2-client-mobile.png` — Live Voice mobile (`390×844`): icon-only header nav, full-height `Live response · MCP APP` canvas, and bottom voice dock.
+- `ux-goldens/awp-v2-workspace-conversation-desktop.png` — Workspace Conversation desktop (`1320×840`): collapsible `Sessions` sidebar, chronological `USER` / `TOOL` / `ASSISTANT` transcript, and message composer.
+- `ux-goldens/awp-v2-workspace-conversation-mobile.png` — Workspace Conversation mobile (`390×844`): compact mobile header, single-column conversation thread, and bottom composer.
+- `ux-goldens/awp-v2-workspace-tasks-desktop.png` — Workspace Task Board desktop (`1320×840`): running/pending/completed task cards, active task-routing indicator, progress updates, artifacts, and `New task` flow.
+- `ux-goldens/awp-v2-workspace-tasks-mobile.png` — Workspace Task Board mobile (`390×844`): responsive task list and status chips.
+- `ux-goldens/awp-v2-journal-review-desktop.png` — Inline Journal Review MCP App inside Voice Canvas (`1320×840`): extracted candidate decision, highlighted transcript quote, confidence score, and review progress.
 - `ux-goldens/awp-v2-knowledge-desktop.png` — Personal Knowledge dark desktop (`Journal & knowledge`): editorial header, search + `⌘ K`, left `#` topic rail, dot-grid knowledge map, and right detail card + linked voice source capture.
 - `ux-goldens/awp-v2-knowledge-mobile.png` — Personal Knowledge light mobile: crisp light palette, topic chips, map, and note detail card.
+- `ux-goldens/awp-v2-diagnostics-desktop.png` — Audio Diagnostics dark desktop (`1320×840`): recorded voice sessions, filter variants (`raw` / `voxlock` / `rnnoise`), waveform, RMS/SNR charts, and VAD timeline.
+- `ux-goldens/awp-v2-diagnostics-mobile.png` — Audio Diagnostics mobile (`390×844`): responsive audio diagnostics summary and charts.
