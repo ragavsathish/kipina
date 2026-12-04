@@ -47,3 +47,19 @@ companion** around one continuous loop:
 - **Decisions are the bridge between understanding and action:** Understanding
   produces decisions (`Personal Knowledge`), and decisions drive delegated work
   (`Tasks`) whose execution remains visibly inspectable by the owner.
+
+## Long-Term Digital Twin, Audience of One & Craft
+
+Grounded in [`raw/interviews/2026-12-03-owner-digital-twin-and-craft-interview.md`](../../raw/interviews/2026-12-03-owner-digital-twin-and-craft-interview.md):
+
+- **Temporal personal memory ("digital twin"):** Knowledge is not a pile of
+  static notes — it tracks how understanding and decisions evolve over time so
+  the owner can return after days away and ask *"What have I been working on,
+  and what changed?"* to immediately re-onboard and continue.
+- **Built for an Audience of One:** Kipinä is intentionally tailored for one
+  owner's joy, workflow, and fine-grained control — never diluted into a generic
+  mass-market assistant or trapped inside rigid third-party ecosystems.
+- **Spikes that graduate into real features:** Technical curiosity (voice
+  filtering tailored to the owner's own voice, transcription, durable multi-step
+  delegation, temporal knowledge graphs) is a first-class learning loop — each
+  spike graduates into a controlled, enjoyable daily capability.

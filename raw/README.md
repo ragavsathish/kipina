@@ -10,6 +10,7 @@ read-only excerpt under `raw/` with a matching `SHA256SUMS` entry.
 ## Discovery Interviews (`raw/interviews/`)
 
 - `interviews/2026-12-03-owner-why-interview.md` — Verbatim owner discovery interview explaining **why** Kipinä exists: overcoming daily reading/listening fatigue through a calm, voice-first companion that transforms ideas across multiple modalities (voice, diagrams, interactive teacher slides, editable collaborative canvas, browser-action visibility, and creative transforms like PR-to-music) to reach informed decisions and delegate trusted agent actions.
+- `interviews/2026-12-03-owner-digital-twin-and-craft-interview.md` — Verbatim owner discovery interview Part 2: long-term **digital twin / temporal personal memory** ("catch me up on what I've been working on over the last few days"), **Audience of One** (built for personal joy and control, not generic mass-market software), and **learning through technical spikes** turned into real daily features.
 
 ## UX Golden Reference Screenshots (`raw/ux-goldens/`)
 
