@@ -1,0 +1,41 @@
+@slice-04
+Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch-up briefings
+  As the authenticated workspace owner
+  I want newer confirmed understanding to supersede older notes without erasing history, credit the people (with face and talk links) who inspired each idea, and request time-bounded "catch me up" briefings
+  So that my personal digital twin stays temporally accurate, human-connected, and effortless to re-onboard into after days away.
+
+  @item-04-001
+  Scenario: Confirming newer understanding supersedes an earlier confirmed note without erasing history
+    Given an authenticated owner "alice" with a confirmed note "Barge-in stops voice"
+    When "alice" supersedes that note with "Barge-in keeps voice listening"
+    Then the earlier note is marked superseded with a valid_to timestamp and excluded from default active search
+    And the new replacement note retains its supersedes link to the earlier note
+    And the full superseded history remains inspectable on demand
+
+  @item-04-002
+  Scenario: Owner attributes a note to a person with portrait and external source talk link
+    Given an authenticated owner "alice" with a confirmed note "Frozen specs, throwaway code"
+    When "alice" attributes the note to person "Chad Fowler" with portrait and source "Ep. #11: Durable Systems, Disposable Code" at "https://www.youtube.com/watch?v=3SxrSf3W0XQ"
+    Then the note displays the attributed person, portrait, talk title, and clickable source link
+    And "alice" can filter personal knowledge by person "Chad Fowler"
+
+  @item-04-003
+  Scenario: Owner requests a time-bounded catch-up briefing across recent work
+    Given an authenticated owner "alice" with recent conversations, admitted tasks, confirmed and superseded notes, and attributed sources
+    When "alice" requests a catch-up briefing for the recent time window
+    Then the system returns a private summary of recent sessions, task states, decision changes, and attributed sources
+    And requesting a briefing does not mutate any stored notes or domain events
+
+  @item-04-004
+  Scenario: Digital twin superseding, attribution, and briefings enforce authentication and strict owner isolation
+    Given owner "alice" has a confirmed note, a proposed note, and attributed sources
+    When an unauthenticated caller or owner "bob" attempts to supersede, attribute, or read "alice"'s briefing
+    Then the request is refused without disclosing any private records
+    When "alice" attempts to supersede a note that is still "proposed"
+    Then the request is refused with a clear reason
+
+  @item-04-005
+  Scenario: Bi-temporal lineage, attributions, and atomic event audit survive abrupt restart
+    Given owner "alice" has superseded a note and recorded human attribution
+    When the service is abruptly restarted
+    Then the active confirmed note, superseded history link, person and source attribution, and matching domain audit events all remain intact

@@ -1,0 +1,110 @@
+slice: 04-digital-twin-and-attribution
+version: 1
+
+audience:
+  owner: the authenticated workspace owner evolving bi-temporal knowledge, crediting teachers and talks, and reading temporal catch-up briefings
+
+actions:
+  SupersedeNote:
+    intent: Supersede an earlier confirmed knowledge note with newer understanding while preserving bi-temporal history
+    submit: Supersede note
+    audience: [owner]
+    input:
+      noteId:  {component: textbox, type: string, required: true, label: Prior note}
+      title:   {component: textbox, type: string, required: true, label: Replacement title, example: "Barge-in keeps voice listening"}
+      summary: {component: textbox, type: string, required: true, label: Replacement summary, example: "Interrupt active speech without closing the voice session."}
+    outcomes:
+      NoteSuperseded: {must: "Superseded note {noteId} with {newNoteId}."}
+    rejections:
+      Unauthenticated:  {must: "Sign in as the workspace owner to supersede knowledge notes."}
+      UnknownNote:      {must: "Knowledge note {noteId} was not found for this owner."}
+      NoteNotConfirmed: {must: "Only confirmed notes can be superseded."}
+    call: {method: POST, path: "/api/knowledge/{noteId}/supersede", body: {title: "{title}", summary: "{summary}"}}
+    tool: {name: supersedeNote}
+
+  AttributeNoteSource:
+    intent: Credit a person (with optional portrait) and external talk or source link on an owned knowledge note
+    submit: Credit source
+    audience: [owner]
+    input:
+      noteId:     {component: textbox, type: string, required: true, label: Note}
+      person:     {component: textbox, type: string, required: true, label: Person, example: "Chad Fowler"}
+      avatarUrl:  {component: textbox, type: string, required: false, label: Portrait URL}
+      source:     {component: textbox, type: string, required: true, label: Talk or source title, example: "Ep. #11: Durable Systems, Disposable Code"}
+      conference: {component: textbox, type: string, required: false, label: Conference}
+      url:        {component: textbox, type: string, required: true, label: Source URL, example: "https://www.youtube.com/watch?v=3SxrSf3W0XQ"}
+    outcomes:
+      AttributionRecorded: {must: "Credited {person} on note {noteId}."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to credit sources."}
+      UnknownNote:     {must: "Knowledge note {noteId} was not found for this owner."}
+      InvalidSource:   {must: "Provide a person name, source title, and valid external link."}
+    call: {method: POST, path: "/api/knowledge/{noteId}/attributions", body: {person: "{person}", avatarUrl: "{avatarUrl}", source: "{source}", conference: "{conference}", url: "{url}"}}
+    tool: {name: attributeNoteSource}
+
+  ReadCatchUpBriefing:
+    intent: Read a private, time-bounded catch-up briefing summarizing recent sessions, tasks, decision changes, and attributed sources
+    submit: Catch me up
+    audience: [owner]
+    readOnly: true
+    input:
+      since: {component: textbox, type: string, required: false, label: Since date, example: "2026-12-01"}
+    outcomes:
+      BriefingLoaded: {must: "Loaded catch-up briefing."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to read your catch-up briefing."}
+    call: {method: GET, path: /api/briefing}
+    tool: {name: readCatchUpBriefing}
+
+screens:
+  Workspace:
+    path: /
+    offers: []
+    links:
+      Knowledge: Knowledge
+      Briefing: Briefing
+    must:
+      heading: Kipinä
+      buttons: []
+    seen: workspace navigation links to /knowledge and /briefing
+
+  Knowledge:
+    path: /knowledge
+    offers: [SupersedeNote, AttributeNoteSource]
+    links:
+      Workspace: Workspace
+      Briefing: Briefing
+    must:
+      heading: Journal & knowledge
+      buttons: [Supersede note, Credit source]
+    seen: confirmed note detail with person face/credit, clickable talk URL, and supersede lineage
+
+  Briefing:
+    path: /briefing
+    offers: [ReadCatchUpBriefing]
+    links:
+      Workspace: Workspace
+      Knowledge: Knowledge
+    must:
+      heading: Catch me up
+      buttons: [Catch me up]
+    seen: chronological summary of recent sessions, task outcomes, superseded decisions, and credited teachers
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname is the action's tool name
+  - every control has an ARIA role and an accessible name equal to its input's label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's call, and nothing else
+  - an outcome and a refusal are shown as an alert (role alert) inside the action's card
+  - colours come only from tokens.json
+  - attributed sources display the credited person and clickable source link clearly without clutter
