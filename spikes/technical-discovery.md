@@ -87,6 +87,19 @@ All three backends sit cleanly behind `kipina.ports.event-store/EventStore` (`AD
   - **Operational gotcha caught:** `xtdb.node/start-node` replays the local log **asynchronously**; any production adapter MUST await log catch-up on boot before serving reads (otherwise immediate post-restart reads can see an incomplete projection).
 - **Takeaway for Context #5:** XTDB v2 is **ergonomically superb** for Digital Twin bi-temporality (`UR-06`/`UR-07`) and works cleanly as an opt-in adapter for Context #5 (`:xtdb-v2`), at the cost of `~450 MB` RSS, `+12 s` cold boot, and `~20 ms` query latency vs. SQLite's `<1 ms` and tiny footprint.
 
+### Spike `T12` — Oxigraph `0.5.13` (Rust + RocksDB + SPARQL HTTP) for Bounded Context #5
+- **Status:** **PASSED** (`spikes/t12_oxigraph_digital_twin_spike/run_spike.py`, `oxigraph 0.5.13` `serve` over standard W3C SPARQL 1.1 HTTP `/query`, `/update`, `/store`).
+- **Empirical measurements (head-to-head vs. Spike `T11` XTDB v2.1.0):**
+  - **Cold boot:** `221.0 ms` (vs. XTDB `12,754 ms` — **58× faster**).
+  - **Memory footprint:** **RSS `20.4–21.4 MB`** (vs. XTDB `433–487 MB` — **22× smaller**).
+  - **Bi-temporal `UR-06`:** **PASS** via Named Graphs (`validFrom`/`validTo` + `sysFrom`/`sysTo` metadata per assertion graph) — exact same `Now`, `Feb 1 (latest)`, and `Feb 1 (as of T1)` answers.
+  - **Multi-hop `PROV-O` Attribution (`UR-07`) & Catch-Me-Up:** **PASS** — `kip:g_tx4 prov:wasDerivedFrom+ ?ancestor` natively traced multi-hop lineage to `['Rich Hickey', 'Simon Brown']` with URLs; Catch-Me-Up delta returned `3` rows since `T1`.
+  - **Open-Standard Export:** **PASS** — `GET /store` exported the entire Digital Twin as `42` W3C N-Quads (`4.1 KB`, zero vendor lock-in).
+  - **Query latency (50 HTTP SPARQL runs):** **`p50 = 1.06 ms`, `p95 = 20.25 ms`** (vs. XTDB in-process `p50 = 20.0 ms`, `p95 = 40.0 ms` — **19× faster p50**).
+  - **Cold restart:** `169.8 ms` · Disk `216.2 KB` · **immediately consistent** (no async catch-up window).
+- **Takeaway for Context #5:** For an Audience-of-One private host, **Oxigraph `0.5` is the standout CQRS Read-Model / Knowledge-Graph companion** for Bounded Context #5 (materialized from SQLite/Grain `domain_events` via `EventStore`): `21 MB` RAM, `1 ms` SPARQL latency, native W3C `PROV-O` multi-hop attribution, and plain N-Quads backup. Choose XTDB v2 only if you want zero temporal modeling inside a single JVM and are happy paying `~450 MB` RSS.
+
+
 
 
 
