@@ -50,3 +50,11 @@ Kipinä Core uses a **Hybrid** persistence model inside a single SQLite WAL data
   - **Full store shutdown + cold LMDB rebuild from SQLite WAL** matched pre-restart state 100% in **`68.0 ms`** — proves `NFR-06.1`.
   - **Structural `:tenant-id` isolation:** second tenant observed `0` notes from Owner A — proves `NFR-06.2`.
 
+### Spike `T4` — Sandboxed Multimodal Canvas Bridge (`spikes/t4_multimodal_canvas_bridge.py`) — **PASSED**
+- **Proved in real Chromium (Playwright):**
+  - `iframe sandbox="allow-scripts"` (no `allow-same-origin`) blocks `window.parent.document` access (`SANDBOX_ISOLATED`).
+  - Renders **Diagram** (SVG), **Interactive Teacher Slides** (step-through), and **Editable Collaborative Canvas** inside the isolated frame.
+  - Typed `postMessage` events (`kipina.canvas.edit`, `kipina.canvas.promote`) round-trip through the host shell to authenticated owner endpoints (`POST /api/canvas/:id/edits` → version `2`, `POST /api/canvas/:id/promote` → proposed `note-1`) without exposing owner tokens to the sandbox.
+- **Graduated into:** `docs/plan/05-multimodal-canvas/{spec.feature,affordances.yaml}` (`@item-05-001`..`005`).
+
+

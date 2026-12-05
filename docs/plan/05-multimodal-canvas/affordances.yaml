@@ -1,0 +1,111 @@
+slice: 05-multimodal-canvas
+version: 1
+
+audience:
+  owner: the authenticated workspace owner transforming replies into diagrams, interactive slides, editable canvases, or creative transforms and promoting insights
+
+actions:
+  TransformReply:
+    intent: Transform a conversation reply into a requested understanding modality (diagram, slides, canvas, or audio_transform)
+    submit: Transform reply
+    audience: [owner]
+    input:
+      conversationId: {component: textbox, type: string, required: true, label: Source conversation}
+      modality:       {component: textbox, type: string, required: true, label: Modality, example: "diagram"}
+      title:          {component: textbox, type: string, required: true, label: Canvas title, example: "Discovery to C4 flow"}
+      content:        {component: textbox, type: string, required: true, label: Initial content, example: "Event Storming -> Event Modeling -> C4"}
+    outcomes:
+      CanvasCreated: {must: "Created {modality} canvas {canvasId} at version 1."}
+    rejections:
+      Unauthenticated:     {must: "Sign in as the workspace owner to transform replies."}
+      UnsupportedModality: {must: "Supported modalities are diagram, slides, canvas, and audio_transform."}
+      EmptyCanvas:         {must: "Provide a nonempty title and content to create a canvas."}
+    call: {method: POST, path: /api/canvas, body: {conversationId: "{conversationId}", modality: "{modality}", title: "{title}", content: "{content}"}}
+    tool: {name: transformReply}
+
+  SaveCanvasEdit:
+    intent: Save a new collaborative version of an owned canvas artifact without overwriting prior versions
+    submit: Save canvas edit
+    audience: [owner]
+    input:
+      canvasId: {component: textbox, type: string, required: true, label: Canvas ID}
+      content:  {component: textbox, type: string, required: true, label: Updated content}
+      summary:  {component: textbox, type: string, required: false, label: Edit note, example: "Clarified bounded context boundary"}
+    outcomes:
+      CanvasVersionSaved: {must: "Saved canvas {canvasId} version {version}."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to edit canvases."}
+      UnknownCanvas:   {must: "Canvas {canvasId} was not found for this owner."}
+      EmptyCanvas:     {must: "Provide nonempty canvas content to save a new version."}
+    call: {method: POST, path: "/api/canvas/{canvasId}/edits", body: {content: "{content}", summary: "{summary}"}}
+    tool: {name: saveCanvasEdit}
+
+  ReadCanvas:
+    intent: Read an owned canvas artifact and its chronological version history
+    submit: Load canvas
+    audience: [owner]
+    readOnly: true
+    input:
+      canvasId: {component: textbox, type: string, required: false, label: Canvas ID}
+    outcomes:
+      CanvasLoaded: {must: "Loaded canvas history."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to view canvases."}
+    call: {method: GET, path: /api/canvas}
+    tool: {name: readCanvas}
+
+  PromoteCanvasInsight:
+    intent: Capture a proposed knowledge note grounded in an owned canvas artifact
+    submit: Capture insight
+    audience: [owner]
+    input:
+      canvasId: {component: textbox, type: string, required: true, label: Canvas ID}
+      title:    {component: textbox, type: string, required: true, label: Insight title}
+      summary:  {component: textbox, type: string, required: true, label: Insight summary}
+    outcomes:
+      InsightCaptured: {must: "Captured proposed note {noteId} from canvas {canvasId}."}
+    rejections:
+      Unauthenticated: {must: "Sign in as the workspace owner to capture insights."}
+      UnknownCanvas:   {must: "Canvas {canvasId} was not found for this owner."}
+    call: {method: POST, path: "/api/canvas/{canvasId}/promote", body: {title: "{title}", summary: "{summary}"}}
+    tool: {name: promoteCanvasInsight}
+
+screens:
+  Workspace:
+    path: /
+    offers: []
+    links:
+      Canvas: Canvas
+    must:
+      heading: Kipinä
+      buttons: []
+    seen: workspace navigation link to /canvas
+
+  Canvas:
+    path: /canvas
+    offers: [TransformReply, SaveCanvasEdit, ReadCanvas, PromoteCanvasInsight]
+    links:
+      Workspace: Workspace
+    must:
+      heading: Multimodal canvas
+      buttons: [Transform reply, Save canvas edit, Load canvas, Capture insight]
+    seen: isolated canvas surface supporting diagram, slides, editable canvas, version history, and insight capture
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname is the action's tool name
+  - every control has an ARIA role and an accessible name equal to its input's label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's call, and nothing else
+  - an outcome and a refusal are shown as an alert (role alert) inside the action's card
+  - colours come only from tokens.json
+  - canvas views run inside an isolated sandbox and only mutate state via authenticated owner commands
