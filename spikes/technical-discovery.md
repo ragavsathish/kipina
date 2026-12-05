@@ -57,4 +57,24 @@ Kipinä Core uses a **Hybrid** persistence model inside a single SQLite WAL data
   - Typed `postMessage` events (`kipina.canvas.edit`, `kipina.canvas.promote`) round-trip through the host shell to authenticated owner endpoints (`POST /api/canvas/:id/edits` → version `2`, `POST /api/canvas/:id/promote` → proposed `note-1`) without exposing owner tokens to the sandbox.
 - **Graduated into:** `docs/plan/05-multimodal-canvas/{spec.feature,affordances.yaml}` (`@item-05-001`..`005`).
 
+---
+
+## Persistence Evaluation: SQLite WAL / Grain vs. Datomic vs. XTDB v2 (2026)
+
+All three backends sit cleanly behind `kipina.ports.event-store/EventStore` (`ADR-008`).
+
+| Dimension | SQLite WAL + ObneyAI Grain (Active) | Datomic (Local / Pro) | XTDB v2 (v2.2, JUXT) |
+| :--- | :--- | :--- | :--- |
+| **Bi-temporality (`UR-06`)** | Explicit (`valid_from`/`valid_to` + `domain_events`) | System-time (`d/as-of`) native; valid-time modeled by app | **First-class SQL:2011 bi-temporal** (`VALID_TIME` + `SYSTEM_TIME` automatic on every table, zero triggers/history tables) |
+| **Query & Wire Protocol** | SQL + Malli + pure Clojure reducers | Datalog + Pull | **SQL (Postgres wire protocol) + XTQL** + Arrow Flight/ADBC |
+| **License & Lock-in** | Open-source (Public Domain + MIT) | Free binary, closed source | **Open-source (MPL 2.0)**, built by JUXT (same team as Allium) |
+| **Schema Model** | Malli schemas in code (`defschemas`) | DB-enforced attribute schema | Dynamic/schemaless documents (pairs naturally with Malli) |
+| **Single-Host Footprint** | **Tiny** (~1 MB DB, zero extra daemon, `0.56 ms` 5k-note search, `--read-only` OCI works offline) | Small (`Datomic Local` single-JVM; `Pro` needs transactor + peer) | **Heavier** (Apache Arrow columnar engine + LSM/object-store design; best as a dedicated Docker container or embedded JVM node with higher RAM floor) |
+| **Fit for Kipinä** | **Best default today** (zero-ops Audience of One, 35× under latency budget) | Great if you want Datalog graph traversal across notes/attributions | **Strongest native bi-temporal fit** for *"What did my Digital Twin believe on date X, given what I knew on date Y?"* — ideal optional adapter behind `EventStore` or read-only bi-temporal mirror (XTDB 2.2 external sources) |
+
+### Recommendation
+1. **Keep SQLite WAL + ObneyAI Grain as the primary embedded store** for single-host Audience-of-One simplicity and `<1 MB` / sub-millisecond footprint.
+2. **Keep `kipina.ports.event-store/EventStore` (`ADR-008`) as the strict boundary** so either a **`DatomicEventStore`** (Datalog graph queries) or **`XtdbEventStore`** (native SQL:2011 bi-temporal `FOR VALID_TIME AS OF` / `FOR SYSTEM_TIME AS OF` over Postgres wire / `next.jdbc`) can be plugged in via a Spike `T11` without changing any domain service or spec.
+
+
 
