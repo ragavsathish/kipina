@@ -60,5 +60,12 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
 - **Decision:** Adopt established W3C and open-standard vocabularies—**W3C PROV-O** (`prov:Bundle`, `prov:Person`, `prov:wasAttributedTo`, `prov:wasDerivedFrom`, `prov:generatedAtTime`, `prov:invalidatedAtTime`), **Schema.org** (`schema:DigitalDocument`, `schema:text`, `schema:name`, `schema:url`, `schema:about`, `schema:validFrom`, `schema:validThrough`), **W3C SKOS** (`skos:Concept`, `skos:prefLabel`), and **Dublin Core Terms** (`dcterms:source`, `dcterms:replaces`)—specified in [`docs/architecture/vocabulary.md`](vocabulary.md) and [`specs/kipina-context.jsonld`](../../specs/kipina-context.jsonld).
 - **Consequences:** Zero custom predicates for Digital Twin exports; every JSON-LD or N-Quads/TriG export is immediately interoperable with Oxigraph, SPARQL 1.1/1.2 engines, and standard semantic tooling regardless of whether the backing store is SQLite WAL, Oxigraph, Datomic, or XTDB v2.
 
+## ADR-010 — Kipinä Core on `.cljc` + Squint CLJS + `@earendil-works/pi-durable` (`node:sqlite`)
+- **Status:** **Accepted** (Supersedes JVM-only runtime in `ADR-007` for Cycle 04+; verified by Spike `T13`)
+- **Context:** Kipinä's C1 architecture targets **Pi** as its LLM & tool runtime, and Löyly's `harness/pi-durable` already proves `.cljc` pure domain logic + `squint-cljs` Node ESM + `@earendil-works/pi-durable` (`openNodeSqliteStorage`). Spike `T13` demonstrated **`20–36 ms` boot**, **`45 MB` RSS**, atomic SQLite phase checkpointing (`defineTask`), automatic `SIGKILL` crash-safe resume (`267 ms`), and read-only deterministic audit replay (`readOnly: true`).
+- **Decision:** Regenerate Kipinä Core (`impl/`) for Cycle 04 on **Node 22 + Squint CLJS (`squint-cljs`) + `@earendil-works/pi-durable` (`node:sqlite`)**, keeping all 6 Event-Stormed Bounded Contexts as cohesive modules (`src/kipina/service/*`), pure domain deciders and W3C semantic serializer (`ADR-009`) in `.cljc`/`.cljs`, and optional **Oxigraph `0.5.13`** sidecar projection (`KIPINA_OXIGRAPH_URL`) for Context #5.
+- **Consequences:** Native Pi durability & atomic phase checkpoints in-process; `<70 MB` combined RAM with Oxigraph; sub-50 ms cold boot; single-file SQLite persistence; and 100% alignment with Löyly's active Pi durable driver.
+
+
 
 

@@ -70,3 +70,11 @@ Feature: Owner session and task core
       When "alice" submits request "req-1" with instruction "Deploy to staging" for workspace "main"
       Then the request is refused as a conflicting request identity
       And the refusal explains the conflict and tells the owner to use a fresh request identity
+
+    @item-01-010
+    Scenario: Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash
+      Given authenticated owner "alice" has admitted a durable task
+      When the task commits durable phase checkpoints and audit entries and the process abruptly restarts mid-execution
+      Then the task resumes from its last committed checkpoint without duplicating completed phases
+      And a read-only audit replay returns the exact ordered sequence of committed task phases
+

@@ -28,8 +28,9 @@ Feature: Personal knowledge capture, owner review, and private search
     And capturing a note with a blank title is refused with a clear message
 
   @item-03-004
-  Scenario: Owner can search and filter personal knowledge notes by keyword, topic, and status
-    Given owner "alice" has confirmed and proposed notes tagged with "Architecture" and "User experience"
-    When "alice" searches by keyword or filters by topic "User experience" or status "confirmed"
+  Scenario: Owner can search and filter personal knowledge notes by keyword, topic, person, and status
+    Given owner "alice" has confirmed and proposed notes tagged with "Architecture" and "User experience" and attributed to people
+    When "alice" searches by keyword (including attributed person names) or filters by topic "User experience", person, or status "confirmed"
     Then only matching notes owned by "alice" are returned
+    And selecting a note card populates the note review and attribution target ID
     And all notes persist across an abrupt restart

@@ -56,6 +56,7 @@ actions:
     input:
       q:      {component: textbox, type: string, required: false, label: Search notes}
       topic:  {component: textbox, type: string, required: false, label: Topic}
+      person: {component: textbox, type: string, required: false, label: Person}
       status: {component: textbox, type: string, required: false, label: Status}
     outcomes:
       KnowledgeLoaded: {must: "Loaded personal knowledge notes."}

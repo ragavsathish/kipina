@@ -56,6 +56,21 @@ actions:
     call: {method: GET, path: /api/briefing}
     tool: {name: readCatchUpBriefing}
 
+  ExportKnowledge:
+    intent: Export the authenticated owner's digital twin knowledge in open-standard W3C JSON-LD or N-Quads format
+    submit: Export knowledge
+    audience: [owner]
+    readOnly: true
+    input:
+      format: {component: textbox, type: string, required: false, label: Export format, example: "jsonld"}
+    outcomes:
+      KnowledgeExported: {must: "Exported personal knowledge."}
+    rejections:
+      Unauthenticated:     {must: "Sign in as the workspace owner to export personal knowledge."}
+      InvalidExportFormat: {must: "Supported export formats are 'jsonld' and 'nquads'."}
+    call: {method: GET, path: /api/knowledge/export}
+    tool: {name: exportKnowledge}
+
 screens:
   Workspace:
     path: /
@@ -70,14 +85,14 @@ screens:
 
   Knowledge:
     path: /knowledge
-    offers: [SupersedeNote, AttributeNoteSource]
+    offers: [SupersedeNote, AttributeNoteSource, ExportKnowledge]
     links:
       Workspace: Workspace
       Briefing: Briefing
     must:
       heading: Journal & knowledge
-      buttons: [Supersede note, Credit source]
-    seen: confirmed note detail with person face/credit, clickable talk URL, and supersede lineage
+      buttons: [Supersede note, Credit source, Export knowledge]
+    seen: confirmed note detail with person face/credit, clickable talk URL, supersede lineage, and open-standard export
 
   Briefing:
     path: /briefing

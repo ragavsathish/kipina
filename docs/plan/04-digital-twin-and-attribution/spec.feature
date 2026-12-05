@@ -39,3 +39,11 @@ Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch
     Given owner "alice" has superseded a note and recorded human attribution
     When the service is abruptly restarted
     Then the active confirmed note, superseded history link, person and source attribution, and matching domain audit events all remain intact
+
+  @item-04-006
+  Scenario: Owner exports personal digital twin using open-standard W3C vocabularies
+    Given owner "alice" has confirmed, superseded, and attributed knowledge notes and owner "bob" has private notes
+    When "alice" exports personal knowledge in JSON-LD or N-Quads format
+    Then the export contains only "alice"'s notes encoded with open-standard W3C vocabularies (PROV-O, Schema.org, SKOS, Dublin Core) and zero proprietary predicates
+    And requesting an unsupported export format is refused with a clear message
+
