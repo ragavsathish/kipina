@@ -1,0 +1,8 @@
+{
+  "cycle": "03",
+  "decision": "accepted",
+  "accepted_at": "2026-12-05T13:06:39Z",
+  "candidate_sha256": "d223176a26caca259ba5407303ee58f3080d5a37fd4ac2cd6717c2bcf39481ca",
+  "score": "23/23",
+  "note": "Explicit operator acceptance; promoted frozen Cycle 03 clean-room candidate into impl/ core while preserving impl/client/."
+}

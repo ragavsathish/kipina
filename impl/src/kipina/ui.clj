@@ -1,632 +1,942 @@
 (ns kipina.ui
-  "Hiccup SSR workspace styled strictly via DTCG tokens.json (awp-v2 Pi Design System v1.2.0)
-   with awp-v2 product UX: focused Conversation|Tasks shell, session drawer, zero visible raw IDs,
-   and 6-phase Voice stage — while preserving all affordances.yaml & WebMCP contracts."
+  "Hiccup2 SSR + DTCG token CSS + progressive WebMCP client dispatcher (ADR-003).
+   All colors derive strictly from docs/plan/tokens.json; all screens, forms, ARIA labels,
+   alert boxes, and toolname bindings follow docs/plan/*/affordances.yaml."
   (:require [cheshire.core :as json]
             [clojure.string :as str]
-            [hiccup2.core :as h]))
+            [hiccup2.core :as h]
+            [kipina.tokens :as tokens]))
 
-(defn- token-hex [tokens path]
-  (let [v (get-in tokens (conj path "$value"))]
-    (cond
-      (string? v) v
-      (and (map? v) (string? (get v "hex"))) (get v "hex")
-      :else (throw (ex-info (str "Missing color token at path " (pr-str path))
-                            {:path path})))))
+(def ^:private base-css
+  "
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; max-width: 100%; overflow-x: hidden;
+  background: var(--color-canvas); color: var(--color-text);
+  font-family: var(--font-family); font-size: var(--font-body); line-height: 1.5;
+}
+a { color: var(--color-info); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: var(--size-focus) solid var(--color-focus); outline-offset: 2px; }
 
-(defn- token-dim [tokens path]
-  (let [v (get-in tokens (conj path "$value"))]
-    (if (and (map? v) (number? (get v "value")) (string? (get v "unit")))
-      (str (get v "value") (get v "unit"))
-      (throw (ex-info (str "Missing dimension token at path " (pr-str path))
-                      {:path path})))))
+.pi-header {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  height: var(--size-header); padding: 0 var(--space-4);
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+}
+.pi-brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.pi-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: var(--radius);
+  border: 1px solid var(--color-accent-strong);
+  background: var(--color-surface-raised); color: var(--color-accent); font-weight: 700;
+  flex-shrink: 0;
+}
+.pi-title-wrap { min-width: 0; }
+.pi-title-wrap h1 { margin: 0; font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pi-subtitle { font-size: var(--font-small); color: var(--color-text-muted); }
 
-(defn- token-font [tokens path]
-  (let [v (get-in tokens (conj path "$value"))]
-    (if (sequential? v)
-      (str/join ", " (map #(if (str/includes? % " ") (str "\"" % "\"") %) v))
-      (throw (ex-info (str "Missing fontFamily token at path " (pr-str path))
-                      {:path path})))))
+.pi-nav { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.pi-nav a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-3);
+  border-radius: var(--radius-pill); border: 1px solid var(--color-border);
+  background: var(--color-surface-raised); color: var(--color-text);
+  font-size: var(--font-small); transition: border-color var(--motion-fast);
+}
+.pi-nav a[aria-current='page'] {
+  border-color: var(--color-accent); color: var(--color-accent);
+}
+.pi-meta { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.owner-badge {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: 4px var(--space-3); border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border); background: var(--color-surface-raised);
+  font-size: var(--font-small); color: var(--color-text-muted);
+}
+.status-dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--color-accent); display: inline-block; }
+.status-dot.unauth { background: var(--color-warning); }
 
-(defn- theme-vars [tokens prefix]
-  (str "--bg:" (token-hex tokens ["color" (str prefix "canvas")])
-       ";--card:" (token-hex tokens ["color" (str prefix "surface")])
-       ";--surface-raised:" (token-hex tokens ["color" (str prefix "surface-raised")])
-       ";--ink:" (token-hex tokens ["color" (str prefix "text")])
-       ";--muted:" (token-hex tokens ["color" (str prefix "text-muted")])
-       ";--border:" (token-hex tokens ["color" (str prefix "border")])
-       ";--border-strong:" (token-hex tokens ["color" (str prefix "border-strong")])
-       ";--accent:" (token-hex tokens ["color" (str prefix "accent")])
-       ";--accent-strong:" (token-hex tokens ["color" (str prefix "accent-strong")])
-       ";--accent-ink:" (token-hex tokens ["color" (str prefix "accent-text")])
-       ";--info:" (token-hex tokens ["color" (str prefix "info")])
-       ";--warning:" (token-hex tokens ["color" (str prefix "warning")])
-       ";--ring:" (token-hex tokens ["color" (str prefix "focus")])
-       ";--danger:" (token-hex tokens ["color" (str prefix "danger")]) ";"))
+.container { max-width: var(--size-content); margin: 0 auto; padding: var(--space-4); width: 100%; }
+.workspace-grid {
+  display: grid; gap: var(--space-4);
+  grid-template-columns: 280px minmax(0, 1fr) 360px;
+  align-items: start;
+}
+.pane { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.two-col-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); align-items: start; }
+.knowledge-grid { display: grid; gap: var(--space-4); grid-template-columns: 240px minmax(0, 1fr) 380px; align-items: start; }
 
-(defn css-from-tokens [tokens-path]
-  (let [tokens (json/parse-string (slurp (str tokens-path)))
-        radius-sm (token-dim tokens ["radius-sm"])
-        radius-md (token-dim tokens ["radius"])
-        radius-lg (token-dim tokens ["radius-lg"])
-        radius-pill (token-dim tokens ["radius-pill"])
-        touch (token-dim tokens ["size-touch"])
-        focus-w (token-dim tokens ["size-focus"])
-        header-h (token-dim tokens ["size-header"])
-        content-w (token-dim tokens ["size-content"])
-        font-family (token-font tokens ["font-family"])
-        font-body (token-dim tokens ["font-body"])
-        font-small (token-dim tokens ["font-small"])]
-    (str ":root,[data-theme=\"dark\"]{color-scheme:dark;" (theme-vars tokens "")
-         "--radius-sm:" radius-sm ";--radius-md:" radius-md ";--radius-lg:" radius-lg
-         ";--radius-pill:" radius-pill ";--touch:" touch ";--focus-w:" focus-w
-         ";--header-h:" header-h ";--content-w:" content-w ";--font-small:" font-small ";}"
-         "[data-theme=\"light\"]{color-scheme:light;" (theme-vars tokens "light-") "}"
-         "*{box-sizing:border-box;}"
-         "body{margin:0;background:var(--bg);color:var(--ink);font-family:" font-family ";font-size:" font-body ";line-height:1.5;min-height:100vh;display:flex;flex-direction:column;}"
+@media (max-width: 1080px) {
+  .workspace-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pane-tasks { grid-column: 1 / -1; }
+  .knowledge-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .knowledge-detail-col { grid-column: 1 / -1; }
+  .two-col-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .pi-header { height: 56px; padding: 0 var(--space-3); }
+  .owner-badge, .pi-subtitle { display: none; }
+  .pi-nav a { padding: 0 var(--space-2); min-height: 32px; font-size: 11px; }
+  .container { padding: var(--space-3); }
+  .workspace-grid, .knowledge-grid, .two-col-grid { grid-template-columns: minmax(0, 1fr); }
+  .pane-transcript { order: -1; }
+}
 
-         ;; PiAppHeader
-         ".pi-header{height:var(--header-h);border-bottom:1px solid var(--border);background:var(--card);display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:12px;position:sticky;top:0;z-index:20;}"
-         ".pi-brand{display:flex;align-items:center;gap:10px;min-width:0;}"
-         ".pi-mark{width:34px;height:34px;flex:none;border-radius:var(--radius-sm);background:var(--surface-raised);border:1px solid var(--border-strong);display:grid;place-items:center;color:var(--accent);font-weight:700;font-size:1.1rem;}"
-         ".pi-brand h1{margin:0;font-size:1.05rem;letter-spacing:0.03em;color:var(--ink);white-space:nowrap;}"
-         ".pi-sub{color:var(--muted);font-size:var(--font-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
-         ".pi-nav{display:flex;align-items:center;gap:8px;flex:none;}"
-         ".pi-tab,.pi-icon-btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 14px;border-radius:var(--radius-pill);border:1px solid var(--border);background:transparent;color:var(--muted);text-decoration:none;font-family:inherit;font-size:var(--font-small);font-weight:600;cursor:pointer;white-space:nowrap;}"
-         ".pi-tab[aria-current=\"page\"]{background:var(--surface-raised);color:var(--accent);border-color:var(--accent);}"
-         ".pi-tab:hover,.pi-icon-btn:hover{color:var(--ink);border-color:var(--border-strong);background:var(--surface-raised);}"
-         ".pi-sync-form{margin:0;display:inline-flex;align-items:center;gap:6px;}"
-         ".pi-sync-form button{margin:0;width:auto;min-height:36px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--border);background:var(--surface-raised);color:var(--muted);font-size:var(--font-small);font-weight:600;}"
-         ".pi-sync-form button:hover{color:var(--accent);border-color:var(--accent);background:var(--bg);}"
-         ".pi-sync-alert:empty{display:none;}"
-         ".pi-sync-alert{font-size:11px;color:var(--muted);}"
+.card {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg); padding: var(--space-4); min-width: 0;
+}
+.card h2, .card h3 { margin: 0 0 var(--space-2) 0; font-size: 15px; }
+.muted { color: var(--color-text-muted); font-size: var(--font-small); }
 
-         ;; Workspace shell: calm 2-column (sessions rail + focused Conversation|Tasks stage)
-         ".pi-ws-shell{width:100%;max-width:var(--content-w);margin:0 auto;padding:20px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:20px;flex:1;align-items:start;}"
-         ".pi-voice-shell{width:100%;max-width:1180px;margin:0 auto;padding:20px;display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;flex:1;align-items:start;}"
-         ".pi-stage-wrap{width:100%;max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px;}"
+.form-field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
+.form-field label { font-size: var(--font-small); color: var(--color-text-muted); font-weight: 600; }
+input[type='text'], input[type='url'], textarea, select {
+  width: 100%; max-width: 100%; min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius); border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-raised); color: var(--color-text);
+  font-family: var(--font-family); font-size: var(--font-body);
+}
+textarea { min-height: 76px; resize: vertical; }
 
-         ;; Section switcher (Conversation | Tasks)
-         ".seg-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}"
-         ".seg-group{display:inline-flex;padding:4px;border-radius:var(--radius-pill);background:var(--card);border:1px solid var(--border);gap:4px;}"
-         ".seg-btn{min-height:36px;padding:0 16px;border:none;border-radius:var(--radius-pill);background:transparent;color:var(--muted);font-family:inherit;font-size:var(--font-small);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;}"
-         ".seg-btn[aria-selected=\"true\"]{background:var(--surface-raised);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}"
-         ".seg-btn:hover:not([aria-selected=\"true\"]){color:var(--ink);}"
-         ".pane[hidden]{display:none !important;}"
+button, .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--size-touch); padding: 0 var(--space-4);
+  border-radius: var(--radius); border: 1px solid var(--color-accent-strong);
+  background: var(--color-accent); color: var(--color-accent-text);
+  font-family: var(--font-family); font-size: var(--font-body); font-weight: 700;
+  cursor: pointer; transition: opacity var(--motion-fast);
+}
+button:hover, .btn:hover { opacity: 0.92; }
+button.btn-outline {
+  background: transparent; color: var(--color-text); border-color: var(--color-border-strong);
+}
+button.btn-danger {
+  background: var(--color-danger); color: var(--color-on-danger); border-color: var(--color-danger);
+}
+button.btn-sm { min-height: 36px; padding: 0 var(--space-3); font-size: var(--font-small); }
 
-         ;; Cards & controls
-         ".stack{display:flex;flex-direction:column;gap:14px;}"
-         ".card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;}"
-         ".card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;}"
-         ".card h2{margin:0;font-size:0.85rem;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);}"
-         ".pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:var(--radius-pill);font-size:var(--font-small);font-weight:600;background:var(--surface-raised);border:1px solid var(--border);color:var(--muted);}"
-         ".pill-accent{color:var(--accent);border-color:var(--accent);}"
-         ".pill-info{color:var(--info);border-color:var(--info);}"
-         ".pill-warn{color:var(--warning);border-color:var(--warning);}"
-         ".pill-danger{color:var(--danger);border-color:var(--danger);}"
-         ".chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}"
-         ".chip{min-height:32px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--border);background:var(--bg);color:var(--muted);font-family:inherit;font-size:var(--font-small);font-weight:600;cursor:pointer;}"
-         ".chip:hover,.chip[aria-pressed=\"true\"]{border-color:var(--info);color:var(--info);background:var(--surface-raised);}"
+.action-alert {
+  margin-top: var(--space-3); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm); font-size: var(--font-small); display: none;
+}
+.action-alert.is-visible { display: block; }
+.action-alert.is-ok {
+  border: 1px solid var(--color-accent-strong); background: var(--color-surface-raised); color: var(--color-accent);
+}
+.action-alert.is-error {
+  border: 1px solid var(--color-danger); background: var(--color-surface-raised); color: var(--color-danger);
+}
 
-         "label{display:block;font-size:var(--font-small);font-weight:600;color:var(--muted);margin-top:10px;}"
-         "input{width:100%;min-height:var(--touch);padding:8px 12px;margin-top:4px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--ink);font-family:inherit;font-size:inherit;}"
-         "input:focus{outline:var(--focus-w) solid var(--ring);outline-offset:1px;border-color:var(--border-strong);}"
-         "button[type=\"submit\"]{margin-top:12px;min-height:var(--touch);padding:8px 16px;border:none;border-radius:var(--radius-sm);background:var(--accent);color:var(--accent-ink);font-family:inherit;font-weight:700;cursor:pointer;width:100%;}"
-         "button[type=\"submit\"]:hover{background:var(--accent-strong);}"
-         "button.btn-secondary{background:var(--surface-raised);color:var(--ink);border:1px solid var(--border-strong);}"
-         "button.btn-secondary:hover{border-color:var(--accent);color:var(--accent);background:var(--bg);}"
-         "button.btn-warn{background:var(--surface-raised);color:var(--warning);border:1px solid var(--warning);min-height:var(--touch);padding:8px 14px;border-radius:var(--radius-sm);font-family:inherit;font-weight:700;cursor:pointer;}"
-         "button.btn-warn[aria-pressed=\"true\"]{background:var(--warning);color:var(--accent-ink);}"
-         "button.btn-danger{background:var(--surface-raised);color:var(--danger);border:1px solid var(--danger);}"
-         "button.btn-danger:hover{background:var(--danger);color:var(--accent-ink);}"
+.conv-list, .task-list, .note-list, .topic-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.conv-item {
+  width: 100%; text-align: left; justify-content: flex-start; min-height: auto;
+  padding: var(--space-3); border-radius: var(--radius);
+  background: var(--color-surface-raised); color: var(--color-text);
+  border: 1px solid var(--color-border); font-weight: 500;
+}
+.conv-item.is-active { border-color: var(--color-accent); }
 
-         ;; Composer inline row
-         ".composer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;}"
-         ".composer-row button[type=\"submit\"]{margin-top:4px;width:auto;padding:0 20px;}"
+.transcript-box { display: flex; flex-direction: column; gap: var(--space-3); min-height: 160px; max-height: 460px; overflow-y: auto; padding: var(--space-2) 0; }
+.bubble {
+  padding: var(--space-3); border-radius: var(--radius);
+  border: 1px solid var(--color-border); background: var(--color-surface-raised);
+  max-width: 92%;
+}
+.bubble.owner { align-self: flex-end; border-color: var(--color-border-strong); }
+.bubble.assistant { align-self: flex-start; border-color: var(--color-border); }
+.bubble-meta { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); font-size: var(--font-small); color: var(--color-text-muted); }
+.pill {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: var(--radius-pill); font-size: 11px; font-weight: 700;
+  border: 1px solid var(--color-border-strong); color: var(--color-text-muted);
+  background: var(--color-surface);
+}
+.pill.text { color: var(--color-info); border-color: var(--color-info); }
+.pill.voice { color: var(--color-accent); border-color: var(--color-accent); }
+.pill.proposed { color: var(--color-warning); border-color: var(--color-warning); }
+.pill.confirmed { color: var(--color-accent); border-color: var(--color-accent); }
+.pill.rejected { color: var(--color-danger); border-color: var(--color-danger); }
+.pill.superseded { color: var(--color-text-muted); border-color: var(--color-border-strong); }
 
-         ;; Collapsible plumbing (keeps raw IDs wired & accessible without cluttering human UX)
-         "details.plumbing{margin-top:10px;border-top:1px dashed var(--border);padding-top:8px;}"
-         "details.plumbing summary{cursor:pointer;font-size:11px;color:var(--muted);user-select:none;list-style:none;}"
-         "details.plumbing summary::-webkit-details-marker{display:none;}"
-         "details.plumbing summary::before{content:'▸ ';color:var(--info);}"
-         "details.plumbing[open] summary::before{content:'▾ ';}"
+.voice-orb-wrap { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3); border-radius: var(--radius); background: var(--color-surface-raised); border: 1px solid var(--color-border); }
+.voice-orb {
+  width: 56px; height: 56px; border-radius: var(--radius-pill);
+  border: 2px solid var(--color-border-strong); background: var(--color-surface);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font-size: 11px; font-weight: 700; color: var(--color-text-muted);
+}
+.voice-orb.listening {
+  border-color: var(--color-accent); color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-border);
+}
+.voice-orb.stopped { border-color: var(--color-danger); color: var(--color-danger); }
 
-         "[role=\"alert\"]:not(:empty){margin-top:10px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-raised);font-size:var(--font-small);color:var(--ink);overflow-wrap:anywhere;}"
+.canvas-box {
+  padding: var(--space-4); border-radius: var(--radius);
+  border: 1px dashed var(--color-border-strong); background: var(--color-canvas);
+  overflow-x: auto; font-size: var(--font-small);
+}
+.dot-grid-map {
+  min-height: 220px; padding: var(--space-4); border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(var(--color-border-strong) 1px, transparent 1px);
+  background-size: 16px 16px;
+  display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: center;
+}
+.map-node {
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius);
+  border: 1px solid var(--color-accent-strong); background: var(--color-surface);
+  color: var(--color-text); font-size: var(--font-small); cursor: pointer;
+}
+.map-node.topic { border-radius: var(--radius-pill); border-color: var(--color-info); color: var(--color-info); }
+.attr-card {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3); border-radius: var(--radius);
+  border: 1px solid var(--color-border); background: var(--color-surface-raised);
+  margin-top: var(--space-2);
+}
+.avatar {
+  width: 40px; height: 40px; border-radius: var(--radius-pill);
+  border: 1px solid var(--color-accent); background: var(--color-surface);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700; color: var(--color-accent); object-fit: cover; flex-shrink: 0;
+}
+")
 
-         ;; Session rail items
-         ".list{display:flex;flex-direction:column;gap:8px;margin-top:12px;}"
-         ".list-item{padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);cursor:pointer;text-align:left;width:100%;color:var(--ink);font-family:inherit;transition:border-color 120ms ease-out;}"
-         ".list-item:hover,.list-item[aria-selected=\"true\"]{border-color:var(--accent);background:var(--surface-raised);}"
-         ".list-item[aria-selected=\"true\"]{border-left:3px solid var(--accent);}"
-         ".list-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:var(--font-small);color:var(--muted);margin-top:4px;}"
-
-         ;; Chat transcript
-         ".transcript{min-height:340px;max-height:500px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);margin-bottom:12px;}"
-         ".bubble{padding:11px 14px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--card);max-width:86%;}"
-         ".bubble.owner{align-self:flex-end;border-color:var(--border-strong);background:var(--surface-raised);}"
-         ".bubble.assistant{align-self:flex-start;border-left:3px solid var(--accent);}"
-         ".bubble-head{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;}"
-         ".empty-state{color:var(--muted);font-size:var(--font-small);margin:auto;text-align:center;padding:32px 16px;}"
-
-         ;; 6-phase Voice Stage
-         ".voice-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 16px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--bg);margin-bottom:14px;}"
-         ".voice-orb{width:104px;height:104px;border-radius:var(--radius-pill);border:2px solid var(--border-strong);background:var(--surface-raised);display:grid;place-items:center;color:var(--muted);font-weight:700;font-size:0.8rem;letter-spacing:0.06em;transition:all 180ms ease-out;}"
-         ".voice-orb[data-phase=\"starting\"],.voice-orb[data-phase=\"thinking\"]{border-color:var(--info);color:var(--info);box-shadow:0 0 0 5px var(--surface-raised),0 0 22px var(--info);}"
-         ".voice-orb[data-phase=\"listening\"],.voice-orb[data-phase=\"speaking\"]{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px var(--surface-raised),0 0 26px var(--accent);}"
-         ".voice-orb[data-phase=\"muted\"]{border-color:var(--warning);color:var(--warning);box-shadow:0 0 0 5px var(--surface-raised);}"
-         ".voice-orb[data-phase=\"stopped\"]{border-color:var(--danger);color:var(--danger);}"
-         ".voice-controls{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;}"
-         ".voice-controls form{margin:0;}"
-         ".voice-controls button{margin-top:0;}"
-         ".pi-sync-form button[type=\"submit\"]{margin:0;width:auto;min-height:36px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--border);background:var(--surface-raised);color:var(--muted);font-size:var(--font-small);font-weight:600;}"
-         ".pi-sync-form button[type=\"submit\"]:hover{color:var(--accent);border-color:var(--accent);background:var(--bg);}"
-
-         ;; Task rows
-         ".task-row{padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;gap:6px;}"
-         ".task-row strong{font-size:0.95rem;}"
-         ".mobile-only{display:none;}"
-         "code{font-size:0.85em;color:var(--info);}"
-
-         ;; Tablet (601px - 1080px)
-         "@media(max-width:1080px){"
-         ".pi-ws-shell{grid-template-columns:240px minmax(0,1fr);padding:16px;gap:14px;}"
-         ".pi-voice-shell{grid-template-columns:300px minmax(0,1fr);padding:16px;gap:14px;}}"
-
-         ;; Mobile (<= 600px) — 56px compact header, Active Conversation first, collapsible sessions
-         "@media(max-width:600px){"
-         ".pi-header{height:56px;padding:0 12px;gap:6px;}"
-         ".pi-sub,#owner-badge,.pi-sync-form{display:none;}"
-         ".pi-brand h1{font-size:0.95rem;}"
-         ".pi-mark{width:30px;height:30px;font-size:0.95rem;}"
-         ".pi-nav{gap:6px;}"
-         ".pi-tab,.pi-icon-btn{padding:0 10px;min-height:36px;font-size:11px;}"
-         ".pi-ws-shell,.pi-voice-shell{grid-template-columns:1fr;padding:12px;gap:12px;}"
-         ".pi-main-stage{order:-1;}"
-         ".mobile-only{display:inline-flex;}"
-         ".sessions-rail[data-collapsed=\"true\"]{display:none;}"
-         ".transcript{min-height:240px;max-height:360px;padding:12px;}"
-         ".composer-row{grid-template-columns:1fr;}"
-         ".composer-row button[type=\"submit\"]{width:100%;}"
-         ".voice-controls{grid-template-columns:1fr;}}")))
-
-(def client-js
-  "(() => {
-  const state = {
-    owner: null,
-    conversations: [],
-    tasks: [],
-    activeConvId: localStorage.getItem('kipina_active_conv') || null,
-    section: 'conversation',
-    voicePhase: 'ready',
-    muted: false,
-    activeVoiceId: null
-  };
-
-  function newReqId() {
-    return 'req-' + Math.random().toString(16).slice(2, 8);
-  }
-  function setActiveConv(id) {
-    state.activeConvId = id || null;
-    if (id) localStorage.setItem('kipina_active_conv', id);
-    const tc = document.getElementById('turn-conv');
-    const vc = document.getElementById('voice-conv');
-    if (tc && id) tc.value = id;
-    if (vc && id) vc.value = id;
-  }
-
-  // Auto-generate fresh request ID + workspace chips
-  const reqInput = document.getElementById('task-req');
-  if (reqInput && !reqInput.value) reqInput.value = newReqId();
-  document.querySelectorAll('[data-ws-chip]').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const ws = chip.getAttribute('data-ws-chip');
-      const wsInput = document.getElementById('task-ws');
-      if (wsInput && ws) wsInput.value = ws;
-      document.querySelectorAll('[data-ws-chip]').forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
-    });
-  });
-
-  // Conversation | Tasks section switcher
-  function setSection(sec) {
-    state.section = sec;
-    document.querySelectorAll('[data-section-tab]').forEach(btn => {
-      btn.setAttribute('aria-selected', String(btn.getAttribute('data-section-tab') === sec));
-    });
-    document.querySelectorAll('[data-section-pane]').forEach(pane => {
-      pane.hidden = pane.getAttribute('data-section-pane') !== sec;
-    });
-  }
-  document.querySelectorAll('[data-section-tab]').forEach(btn => {
-    btn.addEventListener('click', () => setSection(btn.getAttribute('data-section-tab')));
-  });
-
-  // Mobile session drawer toggle
-  const sessionsRail = document.getElementById('sessions-rail');
-  document.getElementById('sessions-toggle')?.addEventListener('click', () => {
-    if (!sessionsRail) return;
-    const collapsed = sessionsRail.getAttribute('data-collapsed') === 'true';
-    sessionsRail.setAttribute('data-collapsed', String(!collapsed));
-  });
-
-  // Dark / Light theme toggle
+(def ^:private client-js
+  "
+(function () {
+  var THEME_KEY = 'kipina-theme';
   function applyTheme(t) {
-    document.documentElement.setAttribute('data-theme', t);
-    localStorage.setItem('kipina_theme', t);
-    const btn = document.getElementById('theme-toggle');
-    if (btn) btn.textContent = t === 'light' ? 'Dark' : 'Light';
-  }
-  applyTheme(localStorage.getItem('kipina_theme') || 'dark');
-  document.getElementById('theme-toggle')?.addEventListener('click', () => {
-    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-    applyTheme(cur === 'dark' ? 'light' : 'dark');
-  });
-
-  // 6-phase voice orb + Mute toggle
-  function setVoicePhase(phase, vsId) {
-    state.voicePhase = phase;
-    if (vsId) state.activeVoiceId = vsId;
-    const display = (phase === 'listening' && state.muted) ? 'muted' : phase;
-    const orb = document.getElementById('voice-orb');
-    const lbl = document.getElementById('voice-phase-label');
-    if (orb) {
-      orb.setAttribute('data-phase', display);
-      orb.textContent = display.toUpperCase();
+    if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+    else document.documentElement.removeAttribute('data-theme');
+    var btn = document.getElementById('theme-toggle');
+    if (btn) {
+      btn.setAttribute('aria-pressed', t === 'light' ? 'true' : 'false');
+      btn.textContent = t === 'light' ? 'Dark' : 'Light';
     }
-    if (lbl) lbl.textContent = display;
   }
-  document.getElementById('mute-toggle')?.addEventListener('click', (e) => {
-    state.muted = !state.muted;
-    const btn = e.currentTarget;
-    btn.setAttribute('aria-pressed', String(state.muted));
-    btn.textContent = state.muted ? 'Unmute' : 'Mute';
-    if (state.voicePhase === 'listening') setVoicePhase('listening', state.activeVoiceId);
-  });
+  applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+  var toggleBtn = document.getElementById('theme-toggle');
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    });
+  }
+
+  function genReqId() {
+    if (window.crypto && crypto.randomUUID) return 'req-' + crypto.randomUUID().slice(0, 8);
+    return 'req-' + Math.random().toString(36).slice(2, 10);
+  }
+  var reqInput = document.querySelector('form[toolname=\"admitTask\"] input[name=\"requestId\"]');
+  if (reqInput && !reqInput.value) reqInput.value = genReqId();
 
   function esc(s) {
-    return String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
   }
 
-  function renderTurnsHtml(turns, emptyMsg) {
-    if (!turns || turns.length === 0) return '<div class=\"empty-state\">' + esc(emptyMsg) + '</div>';
-    return turns.map(t => {
-      const mod = t.modality || 'text';
-      const pillCls = mod === 'voice' ? 'pill pill-accent' : 'pill';
-      return '<div class=\"bubble ' + esc(t.author) + '\">'
-        + '<div class=\"bubble-head\"><span>' + esc(t.author) + '</span><span class=\"' + pillCls + '\">' + esc(mod.toUpperCase()) + '</span></div>'
-        + '<div>' + esc(t.message) + '</div></div>';
+  function bindConversationId(cid) {
+    if (!cid) return;
+    document.querySelectorAll('input[name=\"conversationId\"]').forEach(function (el) {
+      el.value = cid;
+    });
+    document.querySelectorAll('.conv-item').forEach(function (el) {
+      el.classList.toggle('is-active', el.getAttribute('data-conv-id') === cid);
+    });
+  }
+
+  function bindVoiceSessionId(vsid, state) {
+    if (vsid) {
+      document.querySelectorAll('input[name=\"voiceSessionId\"]').forEach(function (el) {
+        el.value = vsid;
+      });
+    }
+    var orb = document.getElementById('voice-orb');
+    if (orb && state) {
+      orb.className = 'voice-orb ' + state;
+      orb.textContent = state.toUpperCase();
+    }
+  }
+
+  function bindNoteId(nid) {
+    if (!nid) return;
+    document.querySelectorAll('form[toolname=\"approveNote\"] input[name=\"noteId\"], form[toolname=\"rejectNote\"] input[name=\"noteId\"], form[toolname=\"supersedeNote\"] input[name=\"noteId\"], form[toolname=\"attributeNoteSource\"] input[name=\"noteId\"]').forEach(function (el) {
+      el.value = nid;
+    });
+  }
+
+  function renderTranscript(turns) {
+    var box = document.getElementById('transcript-box');
+    if (!box) return;
+    if (!turns || !turns.length) {
+      box.innerHTML = '<div class=\"muted\">No turns yet. Start speaking or send a message.</div>';
+      return;
+    }
+    box.innerHTML = turns.map(function (t) {
+      var mod = (t.modality || 'text').toUpperCase();
+      var cls = t.author === 'owner' ? 'owner' : 'assistant';
+      return '<div class=\"bubble ' + cls + '\">' +
+        '<div class=\"bubble-meta\"><strong>' + esc(t.author) + '</strong>' +
+        '<span class=\"pill ' + esc(t.modality || 'text') + '\">' + esc(mod) + '</span></div>' +
+        '<div>' + esc(t.message) + '</div></div>';
     }).join('');
   }
 
-  function renderWorkspacePanels() {
-    const ownerBadge = document.getElementById('owner-badge');
-    if (ownerBadge && state.owner) ownerBadge.textContent = state.owner;
-    const convList = document.getElementById('conv-list');
-    const transcript = document.getElementById('transcript-feed');
-    const voiceTranscript = document.getElementById('voice-transcript');
-    const taskList = document.getElementById('task-list');
-    const convCount = document.getElementById('conv-count');
-    const taskCount = document.getElementById('task-count');
-    const activeTitle = document.getElementById('active-conv-title');
-    if (convCount) convCount.textContent = String(state.conversations.length);
-    if (taskCount) taskCount.textContent = String(state.tasks.length);
-
-    if ((!state.activeConvId || !state.conversations.some(c => c.id === state.activeConvId)) && state.conversations.length > 0) {
-      setActiveConv(state.conversations[0].id);
-    } else if (state.activeConvId) {
-      setActiveConv(state.activeConvId);
-    }
-
-    const active = state.conversations.find(c => c.id === state.activeConvId);
-    if (activeTitle) activeTitle.textContent = active ? active.title : 'New workspace';
-
-    if (convList) {
-      if (state.conversations.length === 0) {
-        convList.innerHTML = '<div class=\"empty-state\">No sessions yet.</div>';
-      } else {
-        convList.innerHTML = state.conversations.map(c => {
-          const sel = c.id === state.activeConvId ? 'true' : 'false';
-          const n = (c.turns || []).length;
-          return '<button type=\"button\" class=\"list-item\" data-conv-id=\"' + esc(c.id) + '\" aria-selected=\"' + sel + '\">'
-            + '<strong>' + esc(c.title) + '</strong>'
-            + '<div class=\"list-meta\"><span>' + n + (n === 1 ? ' turn' : ' turns') + '</span></div>'
-            + '</button>';
-        }).join('');
-        convList.querySelectorAll('[data-conv-id]').forEach(el => {
-          el.addEventListener('click', () => {
-            setActiveConv(el.getAttribute('data-conv-id'));
-            setSection('conversation');
-            if (sessionsRail) sessionsRail.setAttribute('data-collapsed', 'true');
-            renderWorkspacePanels();
+  function renderWorkspace(data) {
+    if (data.conversations) {
+      var clist = document.getElementById('conv-list');
+      if (clist) {
+        clist.innerHTML = data.conversations.length ? data.conversations.map(function (c) {
+          return '<button type=\"button\" class=\"conv-item\" data-conv-id=\"' + esc(c.id) + '\">' +
+            '<div><strong>' + esc(c.title) + '</strong></div>' +
+            '<div class=\"muted\">' + esc(c.id) + ' · ' + (c.turnCount || (c.turns ? c.turns.length : 0)) + ' turns</div></button>';
+        }).join('') : '<div class=\"muted\">No conversations yet.</div>';
+        clist.querySelectorAll('.conv-item').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var cid = btn.getAttribute('data-conv-id');
+            bindConversationId(cid);
+            var match = (data.conversations || []).find(function (x) { return x.id === cid; });
+            if (match) renderTranscript(match.turns || []);
           });
         });
       }
+      var active = data.conversation || data.activeConversation || data.conversations[0];
+      if (active) {
+        bindConversationId(active.id);
+        renderTranscript(active.turns || data.turns || []);
+      }
+    } else if (data.turns) {
+      renderTranscript(data.turns);
     }
-    const turns = active ? (active.turns || []) : [];
-    if (transcript) {
-      transcript.innerHTML = renderTurnsHtml(turns, 'Start a conversation or send a message below.');
-      transcript.scrollTop = transcript.scrollHeight;
-    }
-    if (voiceTranscript) {
-      voiceTranscript.innerHTML = renderTurnsHtml(turns, 'Tap Start voice to begin a spoken turn on this conversation.');
-      voiceTranscript.scrollTop = voiceTranscript.scrollHeight;
-    }
-    if (taskList) {
-      if (state.tasks.length === 0) {
-        taskList.innerHTML = '<div class=\"empty-state\">No tasks admitted yet.</div>';
-      } else {
-        taskList.innerHTML = state.tasks.map(t =>
-          '<div class=\"task-row\"><strong>' + esc(t.instruction) + '</strong>'
-          + '<div class=\"list-meta\"><span class=\"pill pill-info\">' + esc(t.workspace) + '</span><span class=\"pill pill-accent\">accepted</span></div></div>'
-        ).join('');
+    if (data.tasks) {
+      var tlist = document.getElementById('task-list');
+      if (tlist) {
+        tlist.innerHTML = data.tasks.length ? data.tasks.map(function (t) {
+          return '<div class=\"card\" style=\"padding: var(--space-3);\">' +
+            '<div style=\"display:flex;justify-content:space-between;gap:var(--space-2);align-items:center;\">' +
+            '<strong>' + esc(t.instruction) + '</strong>' +
+            '<span class=\"pill\">' + esc((t.status || 'accepted').toUpperCase()) + '</span></div>' +
+            '<div class=\"muted\">' + esc(t.id) + ' · ws=' + esc(t.workspace) + ' · req=' + esc(t.requestId) + '</div></div>';
+        }).join('') : '<div class=\"muted\">No admitted tasks yet.</div>';
       }
     }
+    if (data.voiceSessionId || (data.voiceSession && data.voiceSession.id)) {
+      var vs = data.voiceSession || {};
+      bindVoiceSessionId(data.voiceSessionId || vs.id, data.state || vs.state || 'listening');
+    }
+    if (data.canvas && data.canvas.content) {
+      var cb = document.getElementById('live-canvas-box');
+      if (cb) cb.innerHTML = '<pre style=\"margin:0;white-space:pre-wrap;\">' + esc(data.canvas.content) + '</pre>';
+    }
+    if (data.notes) {
+      var nlist = document.getElementById('note-list');
+      if (nlist) {
+        nlist.innerHTML = data.notes.length ? data.notes.map(function (n) {
+          var attrs = (n.attributions || []).map(function (a) {
+            return '<div class=\"attr-card\">' +
+              (a.avatarUrl ? '<img class=\"avatar\" src=\"' + esc(a.avatarUrl) + '\" alt=\"' + esc(a.person) + '\"/>' : '<div class=\"avatar\">' + esc((a.person || '?').slice(0,2).toUpperCase()) + '</div>') +
+              '<div><div><strong>' + esc(a.person) + '</strong></div>' +
+              '<div class=\"muted\"><a href=\"' + esc(a.url) + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + esc(a.source) + '</a></div></div></div>';
+          }).join('');
+          var lineage = (n.supersedesNoteId ? '<div class=\"muted\">Supersedes: ' + esc(n.supersedesNoteId) + '</div>' : '') +
+                        (n.supersededBy ? '<div class=\"muted\">Superseded by: ' + esc(n.supersededBy) + ' (valid_to ' + esc(n.validTo) + ')</div>' : '');
+          return '<div class=\"card note-card\" data-note-id=\"' + esc(n.id) + '\" style=\"padding: var(--space-3); cursor:pointer;\">' +
+            '<div style=\"display:flex;justify-content:space-between;gap:var(--space-2);align-items:center;\">' +
+            '<strong>' + esc(n.title) + '</strong>' +
+            '<span class=\"pill ' + esc(n.status) + '\">' + esc(n.status.toUpperCase()) + '</span></div>' +
+            '<div class=\"muted\">' + esc(n.id) + (n.conversationId ? ' · src=' + esc(n.conversationId) : '') + '</div>' +
+            '<p style=\"margin:var(--space-2) 0;\">' + esc(n.summary) + '</p>' +
+            (n.topics && n.topics.length ? '<div style=\"display:flex;gap:4px;flex-wrap:wrap;\">' + n.topics.map(function (tp) { return '<span class=\"pill\">#' + esc(tp) + '</span>'; }).join('') + '</div>' : '') +
+            lineage + attrs + '</div>';
+        }).join('') : '<div class=\"muted\">No matching notes found.</div>';
+        nlist.querySelectorAll('.note-card').forEach(function (card) {
+          card.addEventListener('click', function () {
+            bindNoteId(card.getAttribute('data-note-id'));
+          });
+        });
+      }
+      if (data.note && data.note.id) bindNoteId(data.note.id);
+    }
+    if (data.summary && document.getElementById('briefing-output')) {
+      var bo = document.getElementById('briefing-output');
+      bo.innerHTML = '<div class=\"card\"><h3>Briefing Summary</h3><p>' + esc(data.summary) + '</p>' +
+        '<div class=\"muted\">Window since: ' + esc(data.since) + '</div>' +
+        '<h4>Recent Sessions (' + (data.sessions || []).length + ')</h4>' +
+        '<ul>' + (data.sessions || []).map(function (s) { return '<li>' + esc(s.title) + ' (' + s.turnCount + ' turns)</li>'; }).join('') + '</ul>' +
+        '<h4>Tasks (' + (data.tasks || []).length + ')</h4>' +
+        '<ul>' + (data.tasks || []).map(function (t) { return '<li>[' + esc(t.status) + '] ' + esc(t.instruction) + '</li>'; }).join('') + '</ul>' +
+        '<h4>Decision Evolutions (' + (data.supersededDecisions || []).length + ')</h4>' +
+        '<ul>' + (data.supersededDecisions || []).map(function (d) { return '<li>' + esc(d.priorTitle) + ' -> ' + esc(d.newTitle) + '</li>'; }).join('') + '</ul>' +
+        '<h4>Credited Teachers & Sources (' + (data.attributions || []).length + ')</h4>' +
+        '<ul>' + (data.attributions || []).map(function (a) { return '<li><strong>' + esc(a.person) + '</strong>: <a href=\"' + esc(a.url) + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + esc(a.source) + '</a></li>'; }).join('') + '</ul>' +
+        '</div>';
+    }
   }
 
-  async function callApi(method, path, body) {
-    const token = localStorage.getItem('kipina_token') || '';
-    const headers = {'Accept': 'application/json'};
-    if (token) headers['Authorization'] = 'Bearer ' + token;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetch(path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body)});
-    return res.json();
+  function buildUrl(template, vals, method) {
+    var used = {};
+    var path = template.replace(/\\{([^}]+)\\}/g, function (_, k) {
+      used[k] = true;
+      var v = vals[k] != null ? String(vals[k]).trim() : '';
+      return encodeURIComponent(v || '_missing');
+    });
+    if (method === 'GET') {
+      var qs = Object.keys(vals).filter(function (k) { return !used[k] && vals[k] != null && String(vals[k]).trim() !== ''; })
+        .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(String(vals[k]).trim()); }).join('&');
+      return qs ? path + '?' + qs : path;
+    }
+    var body = {};
+    Object.keys(vals).forEach(function (k) { if (!used[k]) body[k] = vals[k]; });
+    return { path: path, body: body };
   }
 
-  async function refreshSilent() {
+  async function invokeFormAction(form, overrideArgs) {
+    var method = (form.getAttribute('data-method') || 'POST').toUpperCase();
+    var tpl = form.getAttribute('data-path') || form.getAttribute('action');
+    var vals = {};
+    new FormData(form).forEach(function (v, k) { vals[k] = v; });
+    if (overrideArgs && typeof overrideArgs === 'object') {
+      Object.keys(overrideArgs).forEach(function (k) { if (overrideArgs[k] !== undefined) vals[k] = overrideArgs[k]; });
+    }
+    var headers = { 'Accept': 'application/json' };
+    var savedTok = sessionStorage.getItem('kipina-bearer-token');
+    if (savedTok) headers['Authorization'] = 'Bearer ' + savedTok;
+
+    var opts = { method: method, headers: headers };
+    var targetUrl;
+    if (method === 'GET') {
+      targetUrl = buildUrl(tpl, vals, 'GET');
+    } else {
+      var built = buildUrl(tpl, vals, method);
+      targetUrl = built.path;
+      headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(built.body);
+    }
+
+    var card = form.closest('.action-card') || form.parentElement;
+    var alertEl = card ? card.querySelector('[role=\"alert\"]') : null;
     try {
-      const data = await callApi('GET', '/api/workspace');
-      if (data && data.ok) {
-        state.owner = data.owner || null;
-        state.conversations = data.conversations || [];
-        state.tasks = data.tasks || [];
-        renderWorkspacePanels();
+      var resp = await fetch(targetUrl, opts);
+      var data = await resp.json();
+      if (alertEl) {
+        alertEl.textContent = data.message || (resp.ok ? 'Done.' : 'Request refused.');
+        alertEl.className = 'action-alert is-visible ' + (resp.ok && data.ok !== false ? 'is-ok' : 'is-error');
       }
-    } catch (_) {}
-  }
-
-  async function dispatch(toolname, input, form) {
-    let data;
-    if (toolname === 'startConversation') {
-      data = await callApi('POST', '/api/conversations', {title: input.title || ''});
-      if (data && data.ok && data.conversationId) {
-        setActiveConv(data.conversationId);
-        setSection('conversation');
-        const titleInput = document.getElementById('conv-title');
-        if (titleInput) titleInput.value = '';
-        await refreshSilent();
+      if (resp.ok && data.ok !== false) {
+        renderWorkspace(data);
+        if (form.getAttribute('toolname') === 'admitTask' && reqInput) {
+          reqInput.value = genReqId();
+        }
       }
-    } else if (toolname === 'submitTurn') {
-      data = await callApi('POST', '/api/conversations/' + encodeURIComponent(input.conversationId) + '/turns', {message: input.message});
-      if (data && data.ok) {
-        setActiveConv(input.conversationId);
-        const msgInput = document.getElementById('turn-msg');
-        if (msgInput) msgInput.value = '';
-        await refreshSilent();
+      return data;
+    } catch (err) {
+      if (alertEl) {
+        alertEl.textContent = 'Request failed: ' + err.message;
+        alertEl.className = 'action-alert is-visible is-error';
       }
-    } else if (toolname === 'admitTask') {
-      data = await callApi('POST', '/api/tasks', {requestId: input.requestId, workspace: input.workspace, instruction: input.instruction});
-      if (data && data.ok) {
-        const instrInput = document.getElementById('task-instr');
-        if (instrInput) instrInput.value = '';
-        if (reqInput) reqInput.value = newReqId();
-        await refreshSilent();
-      }
-    } else if (toolname === 'readWorkspace') {
-      data = await callApi('GET', '/api/workspace');
-      if (data && data.ok) {
-        state.owner = data.owner || null;
-        state.conversations = data.conversations || [];
-        state.tasks = data.tasks || [];
-        renderWorkspacePanels();
-      }
-    } else if (toolname === 'startVoiceSession') {
-      setVoicePhase('starting');
-      data = await callApi('POST', '/api/conversations/' + encodeURIComponent(input.conversationId) + '/voice', {});
-      if (data && data.ok && data.voiceSessionId) {
-        state.muted = false;
-        setActiveConv(input.conversationId);
-        setVoicePhase('listening', data.voiceSessionId);
-        const s1 = document.getElementById('spoken-vs');
-        const s2 = document.getElementById('stop-vs');
-        if (s1) s1.value = data.voiceSessionId;
-        if (s2) s2.value = data.voiceSessionId;
-        await refreshSilent();
-      } else {
-        setVoicePhase('ready');
-      }
-    } else if (toolname === 'submitSpokenTurn') {
-      setVoicePhase('thinking', input.voiceSessionId);
-      data = await callApi('POST', '/api/voice/' + encodeURIComponent(input.voiceSessionId) + '/turns', {transcript: input.transcript});
-      if (data && data.ok) {
-        setVoicePhase('speaking', input.voiceSessionId);
-        const txInput = document.getElementById('spoken-tx');
-        if (txInput) txInput.value = '';
-        await refreshSilent();
-        setTimeout(() => { if (state.voicePhase === 'speaking') setVoicePhase('listening', input.voiceSessionId); }, 450);
-      }
-    } else if (toolname === 'stopVoiceSession') {
-      data = await callApi('POST', '/api/voice/' + encodeURIComponent(input.voiceSessionId) + '/stop', {reason: input.reason || ''});
-      if (data && data.ok) setVoicePhase('stopped', input.voiceSessionId);
+      return { ok: false, error: err.message };
     }
-    const card = form?.closest('.card') || document.querySelector('form[toolname=\"' + toolname + '\"]')?.closest('.card');
-    const alert = card?.querySelector('[role=\"alert\"]');
-    if (alert && data) alert.textContent = data.message || JSON.stringify(data);
-    return data;
   }
 
-  document.addEventListener('submit', async (e) => {
-    const form = e.target;
-    if (!(form instanceof HTMLFormElement) || !form.getAttribute('toolname')) return;
-    e.preventDefault();
-    const input = Object.fromEntries(new FormData(form).entries());
-    await dispatch(form.getAttribute('toolname'), input, form);
+  window.__kipinaTools = {};
+  document.querySelectorAll('form[toolname]').forEach(function (form) {
+    var toolName = form.getAttribute('toolname');
+    var props = {};
+    var req = [];
+    form.querySelectorAll('input[name], textarea[name], select[name]').forEach(function (inp) {
+      var n = inp.getAttribute('name');
+      props[n] = { type: 'string', description: inp.getAttribute('aria-label') || n };
+      if (inp.hasAttribute('required')) req.push(n);
+    });
+    var schema = { type: 'object', properties: props };
+    if (req.length) schema.required = req;
+    var execFn = function (args) { return invokeFormAction(form, args); };
+    window.__kipinaTools[toolName] = { name: toolName, inputSchema: schema, execute: execFn };
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      invokeFormAction(form, null);
+    });
+
+    if (navigator.modelContext && typeof navigator.modelContext.registerTool === 'function') {
+      try {
+        navigator.modelContext.registerTool({
+          name: toolName,
+          description: form.getAttribute('data-intent') || toolName,
+          inputSchema: schema,
+          execute: execFn
+        });
+      } catch (_e) {}
+    }
   });
 
-  if (navigator.modelContext && navigator.modelContext.registerTool) {
-    for (const form of document.querySelectorAll('form[toolname]')) {
-      const name = form.getAttribute('toolname');
-      navigator.modelContext.registerTool({
-        name,
-        description: name,
-        execute: async (input) => ({content: [{type: 'text', text: JSON.stringify(await dispatch(name, input || {}))}]})
-      });
-    }
+  // Initial client-side interactive bindings on SSR hydrated lists
+  var initConvsEl = document.getElementById('kipina-initial-conversations');
+  var initConvs = [];
+  if (initConvsEl) {
+    try { initConvs = JSON.parse(initConvsEl.textContent || '[]'); } catch (_e) {}
   }
-  refreshSilent();
-})();\n")
+  document.querySelectorAll('.conv-item').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var cid = btn.getAttribute('data-conv-id');
+      bindConversationId(cid);
+      var match = initConvs.find(function (x) { return x.id === cid; });
+      if (match) renderTranscript(match.turns || []);
+    });
+  });
+  document.querySelectorAll('.note-card').forEach(function (card) {
+    card.addEventListener('click', function () {
+      bindNoteId(card.getAttribute('data-note-id'));
+    });
+  });
 
-(defn- pi-header [title subtitle active-page show-sync?]
-  [:header {:class "pi-header"}
-   [:div {:class "pi-brand"}
-    [:div {:class "pi-mark" :aria-hidden "true"} "✦"]
-    [:div
-     [:h1 title]
-     [:div {:class "pi-sub" :id (when (= active-page :workspace) "active-conv-title")} subtitle]]]
-   [:nav {:class "pi-nav" :aria-label "Primary"}
-    [:span {:id "owner-badge" :class "pill pi-sub"} "Tailnet"]
-    (when show-sync?
-      [:span {:class "card" :style "padding:0;border:none;background:transparent;display:inline-flex;align-items:center;gap:6px;"}
-       [:form {:class "pi-sync-form" :toolname "readWorkspace" :method "get" :action "/api/workspace"}
-        [:button {:type "submit"} "Refresh"]]
-       [:span {:class "pi-sync-alert" :role "alert" :data-result ""}]])
-    [:a {:class "pi-tab" :href "/" :aria-current (when (= active-page :workspace) "page")} "Workspace"]
-    [:a {:class "pi-tab" :href "/voice" :aria-current (when (= active-page :voice) "page")} "Voice"]
-    [:button {:id "theme-toggle" :type "button" :class "pi-icon-btn"} "Light"]]])
+  // Non-toolname voice controls (barge-in keeping :listening open, mute toggle)
+  var bargeBtn = document.getElementById('btn-barge-in');
+  if (bargeBtn) {
+    bargeBtn.addEventListener('click', async function () {
+      var vsInp = document.querySelector('form[toolname=\"submitSpokenTurn\"] input[name=\"voiceSessionId\"]');
+      var vsid = vsInp ? vsInp.value.trim() : '';
+      var headers = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
+      var savedTok = sessionStorage.getItem('kipina-bearer-token');
+      if (savedTok) headers['Authorization'] = 'Bearer ' + savedTok;
+      var resp = await fetch('/api/voice/' + encodeURIComponent(vsid || '_missing') + '/interrupt', { method: 'POST', headers: headers, body: '{}' });
+      var data = await resp.json();
+      var st = document.getElementById('voice-stage-status');
+      if (st) st.textContent = data.message || '';
+      if (resp.ok && data.ok) bindVoiceSessionId(data.voiceSessionId, data.state || 'listening');
+    });
+  }
+  var muteBtn = document.getElementById('btn-voice-mute');
+  if (muteBtn) {
+    muteBtn.addEventListener('click', async function () {
+      var vsInp = document.querySelector('form[toolname=\"submitSpokenTurn\"] input[name=\"voiceSessionId\"]');
+      var vsid = vsInp ? vsInp.value.trim() : '';
+      var headers = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
+      var savedTok = sessionStorage.getItem('kipina-bearer-token');
+      if (savedTok) headers['Authorization'] = 'Bearer ' + savedTok;
+      var resp = await fetch('/api/voice/' + encodeURIComponent(vsid || '_missing') + '/mute', { method: 'POST', headers: headers, body: '{}' });
+      var data = await resp.json();
+      if (resp.ok && data.ok) muteBtn.textContent = data.muted ? 'Unmute' : 'Mute';
+    });
+  }
+})();
+")
 
-(defn render-home [tokens-path]
-  (str "<!doctype html>\n"
+(defn- page-shell [{:keys [title heading current-path owner-id authenticated? body]}]
+  (str "<!DOCTYPE html>\n"
        (h/html
-        [:html {:lang "en" :data-theme "dark"}
-         [:head
-          [:meta {:charset "utf-8"}]
-          [:meta {:name "viewport" :content "width=device-width,initial-scale=1"}]
-          [:title "Kipinä — Owner Workspace"]
-          [:style (h/raw (css-from-tokens tokens-path))]]
-         [:body
-          (pi-header "Kipinä" "Owner workspace" :workspace true)
-          [:main {:class "pi-ws-shell"}
-           ;; Left rail: calm session history + new conversation (collapsible on mobile)
-           [:aside {:id "sessions-rail" :class "stack sessions-rail" :data-collapsed "true"}
-            [:article {:class "card"}
-             [:div {:class "card-head"}
-              [:h2 "Sessions"]
-              [:span {:id "conv-count" :class "pill pill-accent"} "0"]]
-             [:form {:toolname "startConversation" :method "post" :action "/api/conversations"}
-              [:label {:for "conv-title"} "Conversation title"]
-              [:input {:id "conv-title" :name "title" :type "text" :placeholder "New session title"}]
-              [:button {:type "submit"} "New conversation"]]
-             [:div {:role "alert" :data-result ""}]
-             [:div {:id "conv-list" :class "list"}
-              [:div {:class "empty-state"} "No sessions yet."]]]]
+         [:html {:lang "en"}
+          [:head
+           [:meta {:charset "utf-8"}]
+           [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
+           [:title title]
+           [:style (h/raw (str (tokens/css-variables) "\n" base-css))]]
+          [:body
+           [:header.pi-header
+            [:div.pi-brand
+             [:div.pi-mark {:aria-hidden "true"} "K"]
+             [:div.pi-title-wrap
+              [:h1 heading]
+              [:div.pi-subtitle "Audio stays on your private host · Audience of One"]]]
+            [:nav.pi-nav {:aria-label "Primary"}
+             [:a {:href "/" :aria-current (when (= current-path "/") "page")} "Workspace"]
+             [:a {:href "/voice" :aria-current (when (= current-path "/voice") "page")} "Voice"]
+             [:a {:href "/knowledge" :aria-current (when (= current-path "/knowledge") "page")} "Knowledge"]
+             [:a {:href "/briefing" :aria-current (when (= current-path "/briefing") "page")} "Briefing"]]
+            [:div.pi-meta
+             [:span.owner-badge
+              [:span {:class (str "status-dot" (when-not authenticated? " unauth"))}]
+              (if authenticated? owner-id "Unauthenticated")]
+             [:button#theme-toggle.btn-outline.btn-sm {:type "button" :aria-pressed "false"} "Light"]]]
+           [:main.container
+            (when-not authenticated?
+              [:div.card {:style "margin-bottom: var(--space-4); border-color: var(--color-warning);"}
+               [:div {:role "alert"} "Sign in as the workspace owner to view this workspace."]])
+            body]
+           [:script (h/raw client-js)]]])))
 
-           ;; Main focused stage: Conversation | Tasks switcher (first on mobile)
-           [:section {:class "pi-stage-wrap pi-main-stage"}
-            [:div {:class "seg-bar"}
-             [:div {:class "seg-group" :role "tablist" :aria-label "Workspace sections"}
-              [:button {:type "button" :class "seg-btn" :role "tab" :data-section-tab "conversation" :aria-selected "true"} "Conversation"]
-              [:button {:type "button" :class "seg-btn" :role "tab" :data-section-tab "tasks" :aria-selected "false"}
-               "Tasks " [:span {:id "task-count" :class "pill"} "0"]]]
-             [:button {:id "sessions-toggle" :type "button" :class "pi-icon-btn mobile-only"} "Sessions"]]
+(defn- field [{:keys [id name label value placeholder required? type]}]
+  [:div.form-field
+   [:label {:for id} label]
+   [:input (cond-> {:id id
+                    :name name
+                    :type (or type "text")
+                    :value (or value "")
+                    :placeholder (or placeholder "")}
+             required? (assoc :required "required"))]])
 
-            ;; Pane 1: Conversation
-            [:article {:class "card pane" :data-section-pane "conversation"}
-             [:div {:class "card-head"}
-              [:h2 "Active transcript"]
-              [:span {:class "pill pill-info"} "TEXT + VOICE"]]
-             [:div {:id "transcript-feed" :class "transcript"}
-              [:div {:class "empty-state"} "Start a conversation or send a message below."]]
-             [:form {:toolname "submitTurn" :method "post" :action "/api/conversations/{conversationId}/turns"}
-              [:div {:class "composer-row"}
-               [:div
-                [:label {:for "turn-msg"} "Message"]
-                [:input {:id "turn-msg" :name "message" :type "text" :required true :placeholder "Ask or instruct Kipinä…"}]]
-               [:button {:type "submit"} "Send"]]
-              [:details {:class "plumbing"}
-               [:summary "Session ID (auto-bound)"]
-               [:label {:for "turn-conv"} "Conversation"]
-               [:input {:id "turn-conv" :name "conversationId" :type "text" :required true :placeholder "conv-..."}]]]
-             [:div {:role "alert" :data-result ""}]]
+(defn- action-card [{:keys [action toolname intent method path submit-label submit-class fields initial-alert]}]
+  [:section.card.action-card {:data-action action}
+   [:h3 action]
+   [:form {:toolname toolname
+           :data-action action
+           :data-intent intent
+           :data-method method
+           :data-path path
+           :method (if (= method "GET") "GET" "POST")
+           :action path
+           :novalidate "novalidate"}
+    (for [f fields] (field f))
+    [:button {:type "submit" :class (or submit-class "")} submit-label]]
+   [:div.action-alert {:role "alert"
+                       :class (when initial-alert "is-visible is-error")}
+    (or initial-alert "")]])
 
-            ;; Pane 2: Tasks
-            [:article {:class "card pane" :data-section-pane "tasks" :hidden true}
-             [:div {:class "card-head"}
-              [:h2 "Tasks"]
-              [:span {:class "pill"} "IDEMPOTENT"]]
-             [:form {:toolname "admitTask" :method "post" :action "/api/tasks"}
-              [:label {:for "task-ws"} "Workspace"]
-              [:input {:id "task-ws" :name "workspace" :type "text" :required true :value "main"}]
-              [:div {:class "chips" :aria-label "Eligible workspaces"}
-               [:button {:type "button" :class "chip" :data-ws-chip "main" :aria-pressed "true"} "main"]
-               [:button {:type "button" :class "chip" :data-ws-chip "docs" :aria-pressed "false"} "docs"]]
-              [:div {:class "composer-row"}
-               [:div
-                [:label {:for "task-instr"} "Instruction"]
-                [:input {:id "task-instr" :name "instruction" :type "text" :required true :placeholder "Check release notes"}]]
-               [:button {:type "submit"} "Admit task"]]
-              [:details {:class "plumbing"}
-               [:summary "Idempotency key (auto-generated)"]
-               [:label {:for "task-req"} "Request ID"]
-               [:input {:id "task-req" :name "requestId" :type "text" :required true :placeholder "req-1"}]]]
-             [:div {:role "alert" :data-result ""}]
-             [:div {:id "task-list" :class "list"}
-              [:div {:class "empty-state"} "No tasks admitted yet."]]]]]
-          [:script {:src "/client.js"}]]])))
+(defn render-workspace-page [{:keys [authenticated? owner-id conversations tasks]}]
+  (let [active-conv (first conversations)
+        active-cid (or (:id active-conv) "")]
+    (page-shell
+      {:title "Kipinä — Workspace"
+       :heading "Kipinä"
+       :current-path "/"
+       :owner-id owner-id
+       :authenticated? authenticated?
+       :body
+       [:div.workspace-grid
+        ;; Left pane: Conversations + StartConversation + ReadWorkspace
+        [:div.pane.pane-conversations
+         [:section.card
+          [:div {:style "display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2);"}
+           [:h2 {:style "margin:0;"} "Conversations"]
+           [:a.muted {:href "/voice"} "Voice"]]
+          [:div#conv-list.conv-list
+           (if (seq conversations)
+             (for [c conversations]
+               [:button.conv-item {:type "button"
+                                   :data-conv-id (:id c)
+                                   :class (when (= (:id c) active-cid) "is-active")}
+                [:div [:strong (:title c)]]
+                [:div.muted (str (:id c) " · " (:turnCount c) " turns")]])
+             [:div.muted (if authenticated? "No conversations yet." "Private conversations hidden until signed in.")])]]
+         (action-card
+           {:action "StartConversation"
+            :toolname "startConversation"
+            :intent "Start a fresh persistent conversation without losing previous history"
+            :method "POST"
+            :path "/api/conversations"
+            :submit-label "New conversation"
+            :fields [{:id "start-conv-title" :name "title" :label "Conversation title" :placeholder "Release prep"}]})
+         (action-card
+           {:action "ReadWorkspace"
+            :toolname "readWorkspace"
+            :intent "Read the authenticated owner's conversations and accepted tasks"
+            :method "GET"
+            :path "/api/workspace"
+            :submit-label "Refresh"
+            :submit-class "btn-outline"
+            :fields []})]
 
-(defn render-voice [tokens-path]
-  (str "<!doctype html>\n"
-       (h/html
-        [:html {:lang "en" :data-theme "dark"}
-         [:head
-          [:meta {:charset "utf-8"}]
-          [:meta {:name "viewport" :content "width=device-width,initial-scale=1"}]
-          [:title "Kipinä Voice — Live Voice Turn"]
-          [:style (h/raw (css-from-tokens tokens-path))]]
-         [:body
-          (pi-header "Kipinä Voice" "Explicit voice turn & barge-in" :voice false)
-          [:main {:class "pi-voice-shell"}
-           ;; Left stage: 6-phase orb + Start / Mute / Stop control bar
-           [:aside {:class "stack"}
-            [:article {:class "card"}
-             [:div {:class "card-head"}
-              [:h2 "Voice stage"]
-              [:span {:id "voice-phase-label" :class "pill pill-accent"} "ready"]]
-             [:div {:class "voice-stage"}
-              [:div {:id "voice-orb" :class "voice-orb" :data-phase "ready"} "READY"]
-              [:div {:class "pi-sub"} "Mic activates only on explicit Start voice."]]
-             [:div {:class "voice-controls"}
-              [:form {:toolname "startVoiceSession" :method "post" :action "/api/conversations/{conversationId}/voice"}
-               [:button {:type "submit"} "Start voice"]
-               [:details {:class "plumbing"}
-                [:summary "Session"]
-                [:label {:for "voice-conv"} "Conversation"]
-                [:input {:id "voice-conv" :name "conversationId" :type "text" :required true :placeholder "conv-..."}]]]
-              [:button {:id "mute-toggle" :type "button" :class "btn-warn" :aria-pressed "false"} "Mute"]
-              [:form {:toolname "stopVoiceSession" :method "post" :action "/api/voice/{voiceSessionId}/stop"}
-               [:button {:type "submit" :class "btn-danger"} "Stop voice"]
-               [:details {:class "plumbing"}
-                [:summary "Reason"]
-                [:label {:for "stop-vs"} "Voice session"]
-                [:input {:id "stop-vs" :name "voiceSessionId" :type "text" :required true}]
-                [:label {:for "stop-reason"} "Stop reason"]
-                [:input {:id "stop-reason" :name "reason" :type "text" :value "barge-in"}]]]]
-             [:div {:role "alert" :data-result ""}]]]
+        ;; Center pane: Active Transcript + SubmitTurn
+        [:div.pane.pane-transcript
+         [:section.card
+          [:h2 "Active Transcript"]
+          [:div#transcript-box.transcript-box
+           (if (and active-conv (seq (:turns active-conv)))
+             (for [t (:turns active-conv)]
+               [:div.bubble {:class (if (= "owner" (:author t)) "owner" "assistant")}
+                [:div.bubble-meta
+                 [:strong (:author t)]
+                 [:span.pill {:class (:modality t)} (str/upper-case (or (:modality t) "text"))]]
+                [:div (:message t)]])
+             [:div.muted "No turns yet. Start speaking or send a message."])]]
+         (action-card
+           {:action "SubmitTurn"
+            :toolname "submitTurn"
+            :intent "Append one owner turn to the active conversation and receive a bounded reply"
+            :method "POST"
+            :path "/api/conversations/{conversationId}/turns"
+            :submit-label "Send"
+            :fields [{:id "turn-conv-id" :name "conversationId" :label "Conversation" :value active-cid :required? true}
+                     {:id "turn-message" :name "message" :label "Message" :placeholder "Summarize today's open tasks" :required? true}]})]
 
-           ;; Right stage: shared TEXT + VOICE transcript + spoken composer
-           [:section {:class "stack pi-main-stage"}
-            [:article {:class "card"}
-             [:div {:class "card-head"}
-              [:h2 "Shared transcript"]
-              [:span {:class "pill pill-accent"} "TEXT + VOICE"]]
-             [:div {:id "voice-transcript" :class "transcript"}
-              [:div {:class "empty-state"} "Tap Start voice to begin a spoken turn on this conversation."]]
-             [:form {:toolname "submitSpokenTurn" :method "post" :action "/api/voice/{voiceSessionId}/turns"}
-              [:div {:class "composer-row"}
-               [:div
-                [:label {:for "spoken-tx"} "Spoken transcript"]
-                [:input {:id "spoken-tx" :name "transcript" :type "text" :required true :placeholder "Speak or type a voice turn…"}]]
-               [:button {:type "submit"} "Send spoken turn"]]
-              [:details {:class "plumbing"}
-               [:summary "Voice session ID (auto-bound)"]
-               [:label {:for "spoken-vs"} "Voice session"]
-               [:input {:id "spoken-vs" :name "voiceSessionId" :type "text" :required true}]]]
-             [:div {:role "alert" :data-result ""}]]]]
-          [:script {:src "/client.js"}]]])))
+        ;; Right pane: Tasks + AdmitTask + Links
+        [:div.pane.pane-tasks
+         [:section.card
+          [:div {:style "display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2);"}
+           [:h2 {:style "margin:0;"} "Tasks"]
+           [:div {:style "display:flex;gap:var(--space-2);"}
+            [:a.muted {:href "/knowledge"} "Knowledge"]
+            [:a.muted {:href "/briefing"} "Briefing"]]]
+          [:div#task-list.task-list
+           (if (seq tasks)
+             (for [t tasks]
+               [:div.card {:style "padding: var(--space-3);"}
+                [:div {:style "display:flex;justify-content:space-between;gap:var(--space-2);align-items:center;"}
+                 [:strong (:instruction t)]
+                 [:span.pill (str/upper-case (or (:status t) "accepted"))]]
+                [:div.muted (str (:id t) " · ws=" (:workspace t) " · req=" (:requestId t))]])
+             [:div.muted (if authenticated? "No admitted tasks yet." "Tasks hidden until signed in.")])]]
+         (action-card
+           {:action "AdmitTask"
+            :toolname "admitTask"
+            :intent "Submit one bounded task with a stable request identity for idempotent admission"
+            :method "POST"
+            :path "/api/tasks"
+            :submit-label "Admit task"
+            :fields [{:id "task-req-id" :name "requestId" :label "Request ID" :placeholder "req-1" :required? true}
+                     {:id "task-workspace" :name "workspace" :label "Workspace" :value "main" :required? true}
+                     {:id "task-instruction" :name "instruction" :label "Instruction" :placeholder "Check release notes" :required? true}]})
+         (when authenticated?
+           [:script#kipina-initial-conversations {:type "application/json"}
+            (h/raw (str/replace (json/generate-string (or conversations [])) "</" "<\\/"))])]]})))
+
+(defn render-voice-page [{:keys [authenticated? owner-id conversations voice-sessions]}]
+  (let [active-conv (first conversations)
+        active-cid (or (:id active-conv) "")
+        active-vs (first (filter #(= "listening" (:state %)) voice-sessions))
+        active-vsid (or (:id active-vs) "")
+        phase (or (:state active-vs) "ready")]
+    (page-shell
+      {:title "Kipinä Voice"
+       :heading "Kipinä Voice"
+       :current-path "/voice"
+       :owner-id owner-id
+       :authenticated? authenticated?
+       :body
+       [:div.two-col-grid
+        [:div.pane
+         [:section.card
+          [:div.voice-orb-wrap
+           [:div#voice-orb.voice-orb {:class phase} (str/upper-case phase)]
+           [:div
+            [:h2 {:style "margin:0;"} "Live Voice Stage"]
+            [:div#voice-stage-status.muted "Explicit start required — microphone never activates on page open."]]]
+          [:div {:style "display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-3);"}
+           [:button#btn-barge-in.btn-outline.btn-sm {:type "button"} "Barge-in (keep listening)"]
+           [:button#btn-voice-mute.btn-outline.btn-sm {:type "button"} "Mute"]
+           [:a.muted {:href "/diagnostics" :style "align-self:center;"} "Audio Diagnostics"]]]
+         [:section.card
+          [:h2 "Live Response · Interactive Canvas"]
+          [:div#live-canvas-box.canvas-box
+           [:pre {:style "margin:0;"} "Voice -> Kipinä -> Waiting for explicit voice session"]]]
+         [:section.card
+          [:h2 "Active Conversation Transcript"]
+          [:div#transcript-box.transcript-box
+           (if (and active-conv (seq (:turns active-conv)))
+             (for [t (:turns active-conv)]
+               [:div.bubble {:class (if (= "owner" (:author t)) "owner" "assistant")}
+                [:div.bubble-meta
+                 [:strong (:author t)]
+                 [:span.pill {:class (:modality t)} (str/upper-case (or (:modality t) "text"))]]
+                [:div (:message t)]])
+             [:div.muted "No turns recorded yet."])]]]
+        [:div.pane
+         (action-card
+           {:action "StartVoiceSession"
+            :toolname "startVoiceSession"
+            :intent "Explicitly open a voice listening session bound to one owned conversation"
+            :method "POST"
+            :path "/api/conversations/{conversationId}/voice"
+            :submit-label "Start voice"
+            :fields [{:id "voice-conv-id" :name "conversationId" :label "Conversation" :value active-cid :required? true}]})
+         (action-card
+           {:action "SubmitSpokenTurn"
+            :toolname "submitSpokenTurn"
+            :intent "Record a spoken transcript turn into the active voice session's conversation"
+            :method "POST"
+            :path "/api/voice/{voiceSessionId}/turns"
+            :submit-label "Send spoken turn"
+            :fields [{:id "voice-turn-session-id" :name "voiceSessionId" :label "Voice session" :value active-vsid :required? true}
+                     {:id "voice-transcript" :name "transcript" :label "Spoken transcript" :placeholder "Check open release tasks" :required? true}]})
+         (action-card
+           {:action "StopVoiceSession"
+            :toolname "stopVoiceSession"
+            :intent "Explicitly stop or barge-in on an active voice session"
+            :method "POST"
+            :path "/api/voice/{voiceSessionId}/stop"
+            :submit-label "Stop voice"
+            :submit-class "btn-danger"
+            :fields [{:id "voice-stop-session-id" :name "voiceSessionId" :label "Voice session" :value active-vsid :required? true}
+                     {:id "voice-stop-reason" :name "reason" :label "Stop reason" :placeholder "owner-stop"}]})]]})))
+
+(defn render-knowledge-page [{:keys [authenticated? owner-id notes topics]}]
+  (let [selected (first notes)
+        sel-id (or (:id selected) "")]
+    (page-shell
+      {:title "Journal & knowledge — Kipinä"
+       :heading "Journal & knowledge"
+       :current-path "/knowledge"
+       :owner-id owner-id
+       :authenticated? authenticated?
+       :body
+       [:div.knowledge-grid
+        ;; Left: Topic Rail + SearchKnowledge
+        [:div.pane
+         (action-card
+           {:action "SearchKnowledge"
+            :toolname "searchKnowledge"
+            :intent "Search and filter the authenticated owner's personal knowledge notes by keyword, topic, or status"
+            :method "GET"
+            :path "/api/knowledge"
+            :submit-label "Search"
+            :fields [{:id "kn-q" :name "q" :label "Search notes" :placeholder "Search notes, sources, topics..."}
+                     {:id "kn-topic" :name "topic" :label "Topic" :placeholder "User experience"}
+                     {:id "kn-status" :name "status" :label "Status" :placeholder "confirmed"}]})
+         [:section.card
+          [:h2 "Topics"]
+          [:div.topic-list
+           (if (seq topics)
+             (for [tp topics]
+               [:div {:style "display:flex;justify-content:space-between;"}
+                [:span (str "# " (:topic tp))]
+                [:span.pill (:count tp)]])
+             [:div.muted "No topics indexed yet."])]]]
+
+        ;; Center: Knowledge Map + Note List + CaptureNote
+        [:div.pane
+         [:section.card
+          [:h2 "Knowledge map"]
+          [:div.dot-grid-map
+           (if (seq notes)
+             (for [n (take 8 notes)]
+               [:div.map-node {:data-note-id (:id n)}
+                [:span.pill {:class (:status n)} (str/upper-case (:status n))]
+                " " (:title n)])
+             [:div.muted "Confirmed and proposed nodes will appear here."])]]
+         [:section.card
+          [:h2 "Notes & Journal Review"]
+          [:div#note-list.note-list
+           (if (seq notes)
+             (for [n notes]
+               [:div.card.note-card {:data-note-id (:id n) :style "padding:var(--space-3); cursor:pointer;"}
+                [:div {:style "display:flex;justify-content:space-between;gap:var(--space-2);align-items:center;"}
+                 [:strong (:title n)]
+                 [:span.pill {:class (:status n)} (str/upper-case (:status n))]]
+                [:div.muted (str (:id n) (when (:conversationId n) (str " · src=" (:conversationId n))))]
+                [:p {:style "margin:var(--space-2) 0;"} (:summary n)]
+                (when (seq (:topics n))
+                  [:div {:style "display:flex;gap:4px;flex-wrap:wrap;"}
+                   (for [tp (:topics n)] [:span.pill (str "#" tp)])])
+                (when (:supersedesNoteId n)
+                  [:div.muted (str "Supersedes: " (:supersedesNoteId n))])
+                (when (:supersededBy n)
+                  [:div.muted (str "Superseded by: " (:supersededBy n) " (valid_to " (:validTo n) ")")])
+                (for [a (:attributions n)]
+                  [:div.attr-card
+                   (if (:avatarUrl a)
+                     [:img.avatar {:src (:avatarUrl a) :alt (:person a)}]
+                     [:div.avatar (str/upper-case (subs (:person a) 0 (min 2 (count (:person a)))))])
+                   [:div
+                    [:div [:strong (:person a)]]
+                    [:div.muted [:a {:href (:url a) :target "_blank" :rel "noopener noreferrer"} (:source a)]]]])])
+             [:div.muted (if authenticated? "No knowledge notes captured yet." "Knowledge notes hidden until signed in.")])]]
+         (action-card
+           {:action "CaptureNote"
+            :toolname "captureNote"
+            :intent "Distill a completed turn or insight into a proposed knowledge note with topic tags and source provenance"
+            :method "POST"
+            :path "/api/knowledge"
+            :submit-label "Capture note"
+            :fields [{:id "cap-title" :name "title" :label "Note title" :placeholder "Selecting a topic keeps journal and map in sync" :required? true}
+                     {:id "cap-summary" :name "summary" :label "Summary" :placeholder "Clicking a topic filters the journal list." :required? true}
+                     {:id "cap-topics" :name "topics" :label "Topics" :placeholder "User experience, Knowledge review"}
+                     {:id "cap-conv" :name "conversationId" :label "Source conversation"}]})]
+
+        ;; Right: Review (Approve / Reject) + SupersedeNote + AttributeNoteSource
+        [:div.pane.knowledge-detail-col
+         (action-card
+           {:action "ApproveNote"
+            :toolname "approveNote"
+            :intent "Explicitly confirm a proposed knowledge note as an owner-verified fact"
+            :method "POST"
+            :path "/api/knowledge/{noteId}/approve"
+            :submit-label "Approve"
+            :fields [{:id "app-note-id" :name "noteId" :label "Note" :value sel-id :required? true}]})
+         (action-card
+           {:action "RejectNote"
+            :toolname "rejectNote"
+            :intent "Explicitly reject a proposed knowledge note"
+            :method "POST"
+            :path "/api/knowledge/{noteId}/reject"
+            :submit-label "Reject"
+            :submit-class "btn-danger"
+            :fields [{:id "rej-note-id" :name "noteId" :label "Note" :value sel-id :required? true}]})
+         (action-card
+           {:action "SupersedeNote"
+            :toolname "supersedeNote"
+            :intent "Supersede an earlier confirmed knowledge note with newer understanding while preserving bi-temporal history"
+            :method "POST"
+            :path "/api/knowledge/{noteId}/supersede"
+            :submit-label "Supersede note"
+            :fields [{:id "sup-note-id" :name "noteId" :label "Prior note" :value sel-id :required? true}
+                     {:id "sup-title" :name "title" :label "Replacement title" :placeholder "Barge-in keeps voice listening" :required? true}
+                     {:id "sup-summary" :name "summary" :label "Replacement summary" :placeholder "Interrupt active speech without closing the voice session." :required? true}]})
+         (action-card
+           {:action "AttributeNoteSource"
+            :toolname "attributeNoteSource"
+            :intent "Credit a person (with optional portrait) and external talk or source link on an owned knowledge note"
+            :method "POST"
+            :path "/api/knowledge/{noteId}/attributions"
+            :submit-label "Credit source"
+            :fields [{:id "attr-note-id" :name "noteId" :label "Note" :value sel-id :required? true}
+                     {:id "attr-person" :name "person" :label "Person" :placeholder "Chad Fowler" :required? true}
+                     {:id "attr-avatar" :name "avatarUrl" :label "Portrait URL" :placeholder "https://example.com/chad.png"}
+                     {:id "attr-source" :name "source" :label "Talk or source title" :placeholder "Ep. #11: Durable Systems, Disposable Code" :required? true}
+                     {:id "attr-conf" :name "conference" :label "Conference" :placeholder "GOTO / ClojureConj"}
+                     {:id "attr-url" :name "url" :label "Source URL" :placeholder "https://www.youtube.com/watch?v=3SxrSf3W0XQ" :required? true}]})]]})))
+
+(defn render-briefing-page [{:keys [authenticated? owner-id briefing]}]
+  (page-shell
+    {:title "Catch me up — Kipinä"
+     :heading "Catch me up"
+     :current-path "/briefing"
+     :owner-id owner-id
+     :authenticated? authenticated?
+     :body
+     [:div.two-col-grid
+      [:div.pane
+       (action-card
+         {:action "ReadCatchUpBriefing"
+          :toolname "readCatchUpBriefing"
+          :intent "Read a private, time-bounded catch-up briefing summarizing recent sessions, tasks, decision changes, and attributed sources"
+          :method "GET"
+          :path "/api/briefing"
+          :submit-label "Catch me up"
+          :fields [{:id "br-since" :name "since" :label "Since date" :placeholder "2026-12-01"}]})]
+      [:div#briefing-output.pane
+       (if (and authenticated? briefing)
+         [:section.card
+          [:h2 "Recent Briefing"]
+          [:p (:summary briefing)]
+          [:div.muted (str "Window since: " (:since briefing))]
+          [:h3 "Sessions (" (count (:sessions briefing)) ")"]
+          [:ul (for [s (:sessions briefing)] [:li (str (:title s) " (" (:turnCount s) " turns)")])]
+          [:h3 "Tasks (" (count (:tasks briefing)) ")"]
+          [:ul (for [t (:tasks briefing)] [:li (str "[" (:status t) "] " (:instruction t))])]
+          [:h3 "Decision Evolutions (" (count (:supersededDecisions briefing)) ")"]
+          [:ul (for [d (:supersededDecisions briefing)] [:li (str (:priorTitle d) " -> " (:newTitle d))])]
+          [:h3 "Credited Teachers & Sources (" (count (:attributions briefing)) ")"]
+          [:ul (for [a (:attributions briefing)]
+                 [:li [:strong (:person a)] ": " [:a {:href (:url a) :target "_blank" :rel "noopener noreferrer"} (:source a)]])]]
+         [:section.card
+          [:h2 "Catch-Me-Up Briefing"]
+          [:div.muted "Request a read-only summary across recent sessions, tasks, decision changes, and attributed sources."]])]]}))
+
+(defn render-diagnostics-page [{:keys [authenticated? owner-id filter-mode diagnostics]}]
+  (page-shell
+    {:title "Audio Diagnostics — Kipinä"
+     :heading "Audio Diagnostics"
+     :current-path "/diagnostics"
+     :owner-id owner-id
+     :authenticated? authenticated?
+     :body
+     [:div.pane
+      [:section.card
+       [:h2 "Server-side Filter & Retention"]
+       [:div.muted (str "Active filter: " (or filter-mode "voxlock") " · Bounded to 5 most recent sessions per owner · Audio stays on your private host")]]
+      (if (seq diagnostics)
+        (for [d diagnostics]
+          [:section.card
+           [:div {:style "display:flex;justify-content:space-between;"}
+            [:strong (str "Session " (:voiceSessionId d))]
+            [:span.pill (:filterMode d)]]
+           [:div.muted (str "Duration: " (:durationMs d) "ms · Dropped chunks: " (:droppedChunks d) " · SNR: " (:snrDb d) " dB")]])
+        [:section.card
+         [:div.muted "No completed voice diagnostics recorded yet."]])]}))
