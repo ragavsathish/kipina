@@ -4,6 +4,7 @@
             [clojure.string :as str]
             [kipina.db :as db]
             [kipina.service.auth :as auth]
+            [kipina.service.canvas :as canvas]
             [kipina.service.conversation :as conv]
             [kipina.service.diagnostics :as diag]
             [kipina.service.digital-twin :as twin]
@@ -296,7 +297,31 @@
                                            :aggregateId (:aggregate_id r)
                                            :payload (json/parse-string (:payload_json r) true)
                                            :createdAt (:created_at r)})
-                                        rows)}))
+                                          rows)}))
+
+        ;; Multimodal Canvas (Slice 05 / UR-03)
+        (and (= method :get) (= uri "/api/canvas"))
+        (json-resp 200 {:ok true
+                        :canvases (canvas/list-canvases ds owner-id)
+                        :message "Loaded canvas history."})
+
+        (and (= method :post) (= uri "/api/canvas"))
+        (service-result->http (canvas/transform-reply! ds owner-id body))
+
+        (and (= method :get) (re-matches #"^/api/canvas/([^/]+)$" uri))
+        (let [[_ cid] (re-matches #"^/api/canvas/([^/]+)$" uri)]
+          (if-let [c (canvas/get-canvas ds owner-id (clean-id cid))]
+            (json-resp 200 {:ok true :canvas c :versions (:versions c) :message "Loaded canvas history."})
+            (json-resp 404 {:ok false :code "UnknownCanvas" :error "UnknownCanvas"
+                            :message (str "Canvas " (clean-id cid) " was not found for this owner.")})))
+
+        (and (= method :post) (re-matches #"^/api/canvas/([^/]*)/edits$" uri))
+        (let [[_ cid] (re-matches #"^/api/canvas/([^/]*)/edits$" uri)]
+          (service-result->http (canvas/save-canvas-edit! ds owner-id (clean-id cid) body)))
+
+        (and (= method :post) (re-matches #"^/api/canvas/([^/]*)/promote$" uri))
+        (let [[_ cid] (re-matches #"^/api/canvas/([^/]*)/promote$" uri)]
+          (service-result->http (canvas/promote-canvas-insight! ds owner-id (clean-id cid) body)))
 
         :else
         (json-resp 404 {:ok false :error "NotFound" :code "NotFound" :message "Endpoint not found."})))))
@@ -342,6 +367,16 @@
                      {:authenticated? authenticated?
                       :owner-id owner-id
                       :briefing (when (:ok br) br)})))
+
+      "/canvas"
+      (let [convs (when authenticated? (conv/list-conversations ds owner-id))
+            cs (when authenticated? (canvas/list-canvases ds owner-id))]
+        (html-resp 200
+                   (ui/render-canvas-page
+                     {:authenticated? authenticated?
+                      :owner-id owner-id
+                      :conversations (or convs [])
+                      :canvases (or cs [])})))
 
       "/diagnostics"
       (let [d (when authenticated? (diag/list-diagnostics ds owner-id))]

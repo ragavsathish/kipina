@@ -111,6 +111,30 @@
       created_at TEXT NOT NULL
     );"
 
+   "CREATE TABLE IF NOT EXISTS canvases (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      owner_id TEXT NOT NULL,
+      conversation_id TEXT NOT NULL,
+      modality TEXT NOT NULL,
+      title TEXT NOT NULL,
+      current_version INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );"
+   "CREATE INDEX IF NOT EXISTS idx_canvases_owner_updated ON canvases(owner_id, updated_at DESC);"
+
+   "CREATE TABLE IF NOT EXISTS canvas_versions (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      canvas_id TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      summary TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE (canvas_id, version)
+    );"
+
    "CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
       owner_id TEXT NOT NULL,

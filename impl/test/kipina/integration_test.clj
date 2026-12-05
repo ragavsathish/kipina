@@ -385,3 +385,64 @@
           (is (< p95 20.0) (str "Expected p95 < 20ms, got " p95 "ms")))
         (finally
           (cleanup-db! db-path))))))
+
+(deftest slice-05-multimodal-canvas-test
+  (testing "Slice 05 (@item-05-001..005): transform, append-only versions, owner isolation, promote, refusal"
+    (let [db-path (temp-db-path)
+          sys (main/start-system! {:db-path db-path :port 0 :host "127.0.0.1"})
+          port (get-in sys [:kipina/http :port])
+          alice {"Authorization" "Bearer alice-token"}
+          bob {"Authorization" "Bearer bob-token"}]
+      (try
+        ;; @item-05-005: unsupported modality & blank content refused
+        (let [bad-mod (req-json port "POST" "/api/canvas" alice
+                                {:conversationId "conv-1" :modality "hologram" :title "T" :content "C"})
+              bad-empty (req-json port "POST" "/api/canvas" alice
+                                  {:conversationId "conv-1" :modality "diagram" :title "" :content ""})]
+          (is (= 400 (:status bad-mod)))
+          (is (= "UnsupportedModality" (get-in bad-mod [:body :code])))
+          (is (= 400 (:status bad-empty)))
+          (is (= "EmptyCanvas" (get-in bad-empty [:body :code]))))
+
+        ;; @item-05-001: create diagram canvas at v1 linked to an owned conversation
+        (let [conv (req-json port "POST" "/api/conversations" alice {:title "Slice 05 Discovery"})
+              conv-id (get-in conv [:body :conversationId])
+              created (req-json port "POST" "/api/canvas" alice
+                                {:conversationId conv-id :modality "diagram"
+                                 :title "Discovery to C4" :content "Event Storming -> C4"})
+              cid (get-in created [:body :canvasId])]
+          (is (= 201 (:status created)))
+          (is (= 1 (get-in created [:body :canvas :version])))
+
+          ;; @item-05-002: collaborative edit preserves v1 and appends v2
+          (let [edited (req-json port "POST" (str "/api/canvas/" cid "/edits") alice
+                                 {:content "Event Storming -> Event Modeling -> C4 -> Grain"
+                                  :summary "Added Grain"})
+                read-res (req-json port "GET" (str "/api/canvas/" cid) alice)]
+            (is (= 201 (:status edited)))
+            (is (= 2 (get-in edited [:body :version])))
+            (is (= 200 (:status read-res)))
+            (is (= [1 2] (mapv :version (get-in read-res [:body :versions])))))
+
+          ;; @item-05-003: unauthenticated 401 and cross-owner bob 404
+          (is (= 401 (:status (req-json port "GET" (str "/api/canvas/" cid) {}))))
+          (is (= 404 (:status (req-json port "GET" (str "/api/canvas/" cid) bob))))
+          (is (= 404 (:status (req-json port "POST" (str "/api/canvas/" cid "/edits") bob
+                                        {:content "Hijack"}))))
+
+          ;; @item-05-004: promote canvas insight to proposed knowledge note
+          (let [promo (req-json port "POST" (str "/api/canvas/" cid "/promote") alice
+                                {:title "Grain fits Modular Monolith"
+                                 :summary "All 6 Bounded Contexts live as C3 Components."})]
+            (is (= 201 (:status promo)))
+            (is (= "proposed" (get-in promo [:body :note :status]))))
+
+          ;; /canvas HTML page renders sandboxed iframe
+          (let [page (req-raw port "GET" "/canvas" alice)]
+            (is (= 200 (:status page)))
+            (is (str/includes? (:body page) "sandbox=\"allow-scripts\""))
+            (is (str/includes? (:body page) "toolname=\"transformReply\""))))
+        (finally
+          (main/stop-system! sys)
+          (cleanup-db! db-path))))))
+

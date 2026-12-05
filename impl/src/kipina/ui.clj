@@ -75,9 +75,11 @@ a:hover { text-decoration: underline; }
   .two-col-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-  .pi-header { height: 56px; padding: 0 var(--space-3); }
+  .pi-header { height: 56px; padding: 0 var(--space-3); gap: var(--space-2); }
   .owner-badge, .pi-subtitle { display: none; }
-  .pi-nav a { padding: 0 var(--space-2); min-height: 32px; font-size: 11px; }
+  .pi-brand { flex-shrink: 0; }
+  .pi-nav { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .pi-nav a { padding: 0 var(--space-2); min-height: 32px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
   .container { padding: var(--space-3); }
   .workspace-grid, .knowledge-grid, .two-col-grid { grid-template-columns: minmax(0, 1fr); }
   .pane-transcript { order: -1; }
@@ -548,6 +550,7 @@ button.btn-sm { min-height: 36px; padding: 0 var(--space-3); font-size: var(--fo
             [:nav.pi-nav {:aria-label "Primary"}
              [:a {:href "/" :aria-current (when (= current-path "/") "page")} "Workspace"]
              [:a {:href "/voice" :aria-current (when (= current-path "/voice") "page")} "Voice"]
+             [:a {:href "/canvas" :aria-current (when (= current-path "/canvas") "page")} "Canvas"]
              [:a {:href "/knowledge" :aria-current (when (= current-path "/knowledge") "page")} "Knowledge"]
              [:a {:href "/briefing" :aria-current (when (= current-path "/briefing") "page")} "Briefing"]]
             [:div.pi-meta
@@ -940,3 +943,82 @@ button.btn-sm { min-height: 36px; padding: 0 var(--space-3); font-size: var(--fo
            [:div.muted (str "Duration: " (:durationMs d) "ms · Dropped chunks: " (:droppedChunks d) " · SNR: " (:snrDb d) " dB")]])
         [:section.card
          [:div.muted "No completed voice diagnostics recorded yet."]])]}))
+
+(defn render-canvas-page [{:keys [authenticated? owner-id conversations canvases]}]
+  (let [active-conv (or (:id (first conversations)) "")
+        active-canvas (first canvases)
+        active-cid (or (:id active-canvas) "")
+        sandbox-doc (str "<!doctype html><html><head><meta charset='utf-8'><style>"
+                         "body{margin:12px;font-family:system-ui,sans-serif;background:#11161d;color:#e6edf3;}"
+                         ".tag{display:inline-block;padding:2px 8px;border:1px solid #2ea043;border-radius:999px;font-size:12px;color:#3fb950;}"
+                         "pre{white-space:pre-wrap;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px;}"
+                         "</style></head><body>"
+                         "<div id='sandbox-check' class='tag'>SANDBOXED VIEW</div>"
+                         "<h3>" (if active-canvas (str (:title active-canvas) " (v" (:version active-canvas) " · " (:modality active-canvas) ")") "No canvas yet") "</h3>"
+                         "<pre id='canvas-body'>" (or (:content active-canvas) "Transform a conversation reply into a diagram, slides, editable canvas, or audio transform.") "</pre>"
+                         "<script>var iso=false;try{var _=window.parent.document.cookie;}catch(e){iso=true;}document.getElementById('sandbox-check').textContent=iso?'SANDBOX_ISOLATED':'BREACH';</script>"
+                         "</body></html>")]
+    (page-shell
+      {:title "Multimodal canvas — Kipinä"
+       :heading "Multimodal canvas"
+       :current-path "/canvas"
+       :owner-id owner-id
+       :authenticated? authenticated?
+       :body
+       [:div.two-col-grid
+        [:div.pane
+         [:section.card
+          [:h2 "Sandboxed Multimodal Stage"]
+          [:div.muted "Runs inside an isolated iframe (sandbox=\"allow-scripts\", no allow-same-origin). State changes only through authenticated owner commands."]
+          [:iframe#canvas-sandbox {:sandbox "allow-scripts"
+                                   :title "Isolated Multimodal Canvas"
+                                   :srcdoc sandbox-doc
+                                   :style "width:100%;height:220px;margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-canvas);"}]]
+         [:section.card
+          [:h2 "Canvas History (" (count canvases) ")"]
+          (if (seq canvases)
+            [:div {:style "display:flex;flex-direction:column;gap:var(--space-2);"}
+             (for [c canvases]
+               [:div {:style "padding:var(--space-2);border:1px solid var(--color-border);border-radius:var(--radius);"}
+                [:div {:style "display:flex;justify-content:space-between;gap:var(--space-2);"}
+                 [:strong (:title c)]
+                 [:span.pill (str (:modality c) " · v" (:version c))]]
+                [:div.muted (str (:id c) " · " (count (:versions c)) " version(s)")]])]
+            [:div.muted "No canvases created yet."])]]
+        [:div.pane
+         (action-card
+           {:heading "TransformReply"
+            :toolname "transformReply"
+            :method "POST"
+            :path "/api/canvas"
+            :submit-label "Transform reply"
+            :fields [{:id "cv-conv" :name "conversationId" :label "Source conversation" :required true :value active-conv :placeholder "conv-..."}
+                     {:id "cv-mod" :name "modality" :label "Modality" :required true :value "diagram" :placeholder "diagram | slides | canvas | audio_transform"}
+                     {:id "cv-title" :name "title" :label "Canvas title" :required true :placeholder "Discovery to C4 flow"}
+                     {:id "cv-content" :name "content" :label "Initial content" :required true :type :textarea :placeholder "Event Storming -> Event Modeling -> C4"}]})
+         (action-card
+           {:heading "SaveCanvasEdit"
+            :toolname "saveCanvasEdit"
+            :method "POST"
+            :path "/api/canvas/{canvasId}/edits"
+            :submit-label "Save canvas edit"
+            :fields [{:id "ce-id" :name "canvasId" :label "Canvas ID" :required true :value active-cid}
+                     {:id "ce-content" :name "content" :label "Updated content" :required true :type :textarea}
+                     {:id "ce-sum" :name "summary" :label "Edit note" :placeholder "Clarified bounded context boundary"}]})
+         (action-card
+           {:heading "ReadCanvas"
+            :toolname "readCanvas"
+            :method "GET"
+            :path "/api/canvas"
+            :submit-label "Load canvas"
+            :fields [{:id "cr-id" :name "canvasId" :label "Canvas ID" :value active-cid}]})
+         (action-card
+           {:heading "PromoteCanvasInsight"
+            :toolname "promoteCanvasInsight"
+            :method "POST"
+            :path "/api/canvas/{canvasId}/promote"
+            :submit-label "Capture insight"
+            :fields [{:id "cp-id" :name "canvasId" :label "Canvas ID" :required true :value active-cid}
+                     {:id "cp-title" :name "title" :label "Insight title" :required true}
+                     {:id "cp-sum" :name "summary" :label "Insight summary" :required true :type :textarea}]})]]})))
+
