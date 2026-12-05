@@ -351,15 +351,66 @@ def run_probes(out_dir: Path):
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    allure_dir = out_dir / "allure-results"
+    if allure_dir.exists():
+        shutil.rmtree(allure_dir)
+    allure_dir.mkdir(parents=True, exist_ok=True)
+
+    cand_sha_file = out_dir.parent / "candidate.sha256"
+    cand_sha = cand_sha_file.read_text().strip() if cand_sha_file.exists() else "unsealed"
+    now_ms = int(time.time() * 1000)
+
+    import uuid
+    for idx, r in enumerate(results):
+        uid = str(uuid.uuid4())
+        dur = max(1, int(r["duration_ms"]))
+        start_ms = now_ms - dur
+        allure_res = {
+            "uuid": uid,
+            "historyId": f"kipina.probes.{r['technique']}",
+            "testCaseId": f"kipina.probes.{r['technique']}",
+            "fullName": f"kipina.probes.{r['lifecycle']}.{r['technique']}",
+            "name": r["name"],
+            "status": r["status"],
+            "stage": "finished",
+            "statusDetails": {"message": r["details"]},
+            "start": start_ms,
+            "stop": now_ms,
+            "labels": [
+                {"name": "lifecycle", "value": r["lifecycle"]},
+                {"name": "technique", "value": r["technique"]},
+                {"name": "tool", "value": "kipina-probes"},
+                {"name": "suite", "value": "kipina-hardening-ops"},
+                {"name": "candidate_sha256", "value": cand_sha},
+            ],
+            "parameters": [],
+            "steps": [
+                {
+                    "name": r["name"],
+                    "status": r["status"],
+                    "stage": "finished",
+                    "start": start_ms,
+                    "stop": now_ms,
+                    "parameters": [],
+                    "steps": [],
+                    "attachments": [],
+                }
+            ],
+            "attachments": [],
+        }
+        (allure_dir / f"{uid}-result.json").write_text(json.dumps(allure_res, indent=2) + "\n")
+
     summary = {
         "schema": "kipina.probes.v1",
+        "candidate_sha256": cand_sha,
+        "allure_results_dir": str(allure_dir.resolve().relative_to(ROOT)),
         "total": len(results),
         "passed": sum(1 for r in results if r["status"] == "passed"),
         "failed": sum(1 for r in results if r["status"] == "failed"),
         "probes": results,
     }
     (out_dir / "probe-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(f"\nProbes complete: {summary['passed']}/{summary['total']} passed -> {out_dir / 'probe-summary.json'}")
+    print(f"\nProbes complete: {summary['passed']}/{summary['total']} passed -> {out_dir / 'probe-summary.json'} + {allure_dir}")
     return 0 if summary["failed"] == 0 else 1
 
 

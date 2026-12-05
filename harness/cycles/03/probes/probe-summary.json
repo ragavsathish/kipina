@@ -1,5 +1,7 @@
 {
   "schema": "kipina.probes.v1",
+  "candidate_sha256": "d223176a26caca259ba5407303ee58f3080d5a37fd4ac2cd6717c2bcf39481ca",
+  "allure_results_dir": "harness/cycles/03/probes/allure-results",
   "total": 7,
   "passed": 7,
   "failed": 0,
@@ -9,7 +11,7 @@
       "lifecycle": "pre-production",
       "technique": "network-isolation",
       "status": "passed",
-      "duration_ms": 212.1,
+      "duration_ms": 232.3,
       "details": "63 auth/spoof/traversal checks, 0 failures"
     },
     {
@@ -17,7 +19,7 @@
       "lifecycle": "pre-production",
       "technique": "fuzz",
       "status": "passed",
-      "duration_ms": 242.2,
+      "duration_ms": 196.5,
       "details": "broken JSON, 120KB payload, SQLi & XSS HTML escaping checked; 0 failures"
     },
     {
@@ -25,7 +27,7 @@
       "lifecycle": "pre-production",
       "technique": "property-based",
       "status": "passed",
-      "duration_ms": 1250.4,
+      "duration_ms": 1167.6,
       "details": "32-thread barrier task race (1x201, 31x200, 1 id) + 12-thread multi-owner isolation; 0 failures"
     },
     {
@@ -33,7 +35,7 @@
       "lifecycle": "pre-production",
       "technique": "chaos",
       "status": "passed",
-      "duration_ms": 24264.0,
+      "duration_ms": 23674.1,
       "details": "3 consecutive kill -9 restarts, PRAGMA integrity_check=ok, 0/3 committed notes lost"
     },
     {
@@ -41,7 +43,7 @@
       "lifecycle": "pre-production",
       "technique": "restore-verification",
       "status": "passed",
-      "duration_ms": 7792.4,
+      "duration_ms": 7804.5,
       "details": "Briefing & event log 100% identical after SQLite WAL backup restore (54 events)"
     },
     {
@@ -49,15 +51,15 @@
       "lifecycle": "pre-production",
       "technique": "load",
       "status": "passed",
-      "duration_ms": 771.6,
-      "details": "259.2 req/s \u00b7 p50=34.4ms p95=60.3ms p99=74.3ms \u00b7 errors=0/200"
+      "duration_ms": 806.6,
+      "details": "247.9 req/s \u00b7 p50=36.1ms p95=59.7ms p99=70.2ms \u00b7 errors=0/200"
     },
     {
       "name": "Workload Health & Graceful SIGTERM",
       "lifecycle": "deploy",
       "technique": "workload-health",
       "status": "passed",
-      "duration_ms": 86.8,
+      "duration_ms": 45.2,
       "details": "/health=200, graceful SIGTERM clean, 0 files >1MB in impl/"
     }
   ]
