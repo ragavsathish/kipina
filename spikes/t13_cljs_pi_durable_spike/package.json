@@ -1,0 +1,15 @@
+{
+  "name": "kipina-t13-cljs-pi-durable-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "squint compile --paths cljs --output-dir dist",
+    "spike": "npm run build && node run_spike.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/chord": "1.5.1",
+    "@earendil-works/pi-ai": "1.5.1",
+    "@earendil-works/pi-durable": "1.5.1",
+    "squint-cljs": "^0.16.214"
+  }
+}

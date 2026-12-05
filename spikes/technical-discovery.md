@@ -107,6 +107,17 @@ All three backends sit cleanly behind `kipina.ports.event-store/EventStore` (`AD
   - **Crash-safe resume & artifact:** Fresh worker inspected committed traces, skipped steps 1–2 with zero duplicates, executed step 3, saved `summary.md` artifact, and completed the task in **`352.7 ms`** (`3/3` unique traces, exact artifact byte parity).
   - **Cancellation propagation:** Canceled task (`status: "canceled"`) detected before routing/execution; worker halted cleanly with `0` steps executed (**`195.0 ms`**).
 
+### Spike `T13` — Squint CLJS + `@earendil-works/pi-durable` (`node:sqlite`)
+- **Status:** **PASSED** (`spikes/t13_cljs_pi_durable_spike/`, compiling `cljs/kipina_pi_durable.cljs` via `squint-cljs` `0.16.x` against `@earendil-works/pi-durable` `1.5.1` on Node 22 `node:sqlite`).
+- **Empirical measurements:**
+  - **Boot latency:** **`20.5–36.0 ms`** (`openNodeSqliteStorage` + `Harness.open`).
+  - **Memory footprint:** **RSS `44.9–45.7 MB`** (10× smaller than XTDB v2; pairs cleanly with `21 MB` Oxigraph sidecar for ~67 MB total).
+  - **Atomic phase commit + `SIGKILL`:** Phase transition (`execute -> artifact`) + `kipina.durable.audit.v1` entry committed atomically inside one `runtime.commit` SQLite transaction before `SIGKILL`.
+  - **Automatic crash-safe resume:** Fresh Node process opened the same SQLite store, resumed directly at `phase=artifact` (zero duplicate phases), and completed in **`266.9 ms`** (including Node cold start).
+  - **Read-only audit replay:** `Harness.open(..., {:readOnly true})` replayed exact `[plan -> execute -> artifact]` (`3` atomic entries, `120.0 KB` SQLite file).
+- **Takeaway:** Squint CLJS + `@earendil-works/pi-durable` is a **proven, ultra-lightweight (`45 MB` RSS, `~30 ms` boot)** foundation for Bounded Context #4 (and optionally a full Löyly-aligned CLJS Modular Monolith paired with Oxigraph for Context #5), while keeping pure domain logic in `.cljc`.
+
+
 
 
 
