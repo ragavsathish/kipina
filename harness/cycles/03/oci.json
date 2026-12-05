@@ -1,0 +1,18 @@
+{
+  "schema": "loyly.cycle-oci.v1",
+  "cycle": "03",
+  "image": "kipina:cycle-03",
+  "image_id": "sha256:92a249a93224f236e3844c602c988d78469455277452fb0c6f90a695d06996b9",
+  "size_bytes": 906608603,
+  "source_commit": "d167c94edb0ae2f2c1935f488117b77e15989800",
+  "candidate_sha256": "d223176a26caca259ba5407303ee58f3080d5a37fd4ac2cd6717c2bcf39481ca",
+  "score": "23/23",
+  "allure_results_count": 7,
+  "offline_replay_verified": true,
+  "hardening": {
+    "read_only_root": true,
+    "network": "none",
+    "cap_drop": ["ALL"],
+    "no_new_privileges": true
+  }
+}
