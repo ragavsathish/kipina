@@ -5,6 +5,7 @@
             [kipina.db :as db]
             [kipina.decider :as decider]
             [kipina.grain :as grain]
+            [kipina.semantic.vocab :as vocab]
             [next.jdbc :as jdbc]))
 
 (defn- parse-topics [topics]
@@ -483,3 +484,30 @@
          :attributions attr-items
          :summary summary
          :message "Loaded catch-up briefing."}))))
+
+(defn export-knowledge
+  "Export all owner-scoped Digital Twin notes using W3C open-standard vocabularies
+   (PROV-O, Schema.org, SKOS, DCTERMS — ADR-009) as JSON-LD 1.1 or N-Quads."
+  [ds owner-id fmt]
+  (let [fmt-key (str/lower-case (str/trim (str (or fmt "jsonld"))))
+        rows (db/query ds ["SELECT * FROM knowledge_notes WHERE owner_id = ? ORDER BY seq ASC" owner-id])
+        notes (hydrate-notes ds owner-id rows)]
+    (case fmt-key
+      ("nquads" "nq")
+      {:ok true
+       :status 200
+       :contentType "application/n-quads; charset=utf-8"
+       :body (vocab/notes->nquads notes)}
+
+      ("jsonld" "json-ld" "")
+      {:ok true
+       :status 200
+       :contentType "application/ld+json; charset=utf-8"
+       :jsonld (vocab/notes->jsonld notes)}
+
+      {:ok false
+       :status 400
+       :code "InvalidExportFormat"
+       :error "InvalidExportFormat"
+       :message "Supported export formats are 'jsonld' and 'nquads'."})))
+

@@ -9,9 +9,11 @@ clojure -M:test -e '
   (require (quote [clojure.test :as t])
            (quote [kipina.decider-test])
            (quote [kipina.event-store-port-test])
+           (quote [kipina.semantic-vocab-test])
            (quote [kipina.integration-test]))
   (let [res (t/run-tests (quote kipina.decider-test)
                          (quote kipina.event-store-port-test)
+                         (quote kipina.semantic-vocab-test)
                          (quote kipina.integration-test))]
     (when (or (pos? (:fail res)) (pos? (:error res)))
       (System/exit 1)))

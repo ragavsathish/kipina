@@ -231,12 +231,23 @@
              :body (:body res)}
             (service-result->http res)))
 
-        ;; Knowledge & Digital Twin (Slice 03 + Slice 04)
+        ;; Knowledge & Digital Twin (Slice 03 + Slice 04 + ADR-009 W3C Export)
         (and (= method :get) (= uri "/api/knowledge"))
         (service-result->http (twin/search-knowledge ds owner-id qparams))
 
         (and (= method :post) (= uri "/api/knowledge"))
         (service-result->http (twin/capture-note! ds owner-id body))
+
+        (and (= method :get) (= uri "/api/knowledge/export"))
+        (let [res (twin/export-knowledge ds owner-id (:format qparams))]
+          (if (:ok res)
+            {:status 200
+             :headers {"Content-Type" (:contentType res)
+                       "Cache-Control" "no-store"}
+             :body (if (:jsonld res)
+                     (json/generate-string (:jsonld res))
+                     (:body res))}
+            (service-result->http res)))
 
         (and (= method :get) (re-matches #"^/api/knowledge/([^/]+)$" uri))
         (let [[_ nid] (re-matches #"^/api/knowledge/([^/]+)$" uri)]
