@@ -48,3 +48,10 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
 - **Decision:** Keep Kipinä as a **Modular Monolith** in Clojure using **ObneyAI Grain** (`grain-core-v2` + `grain-event-store-sqlite-v3` + LMDB read-model cache + `grain-event-model`), with each of the 6 Bounded Contexts implemented as a cohesive C3 Component (`service/<context>/`) using Grain's constrained Event Modeling primitives (`defschemas`, `defevent`, `defcommand`, `defreadmodel`, `defquery`, `defprocessor`).
 - **Consequences:** Native SQLite WAL event store with tenant isolation, indexed tag filtering, Fressian serialization, and atomic bounded compaction; `:in-memory` store for fast tests; one-line swap to `grain-event-store-postgres-v3` if ever needed, without changing any domain specs or Bounded Context boundaries.
 
+## ADR-008 — Persistence-Agnostic `EventStore` Port (Datomic-Ready)
+- **Status:** **Accepted**
+- **Context:** Kipinä's bi-temporal Digital Twin (`UR-06`, `UR-07`) and append-only domain event log naturally align with immutable fact stores—whether embedded **SQLite WAL**, **ObneyAI Grain**, or **Datomic** (`datomic.client.api` with `d/transact`, `d/q`, and `d/as-of`). Coupling domain logic directly to SQL would lock Kipinä out of Datomic.
+- **Decision:** Define a minimal storage-agnostic port protocol [`kipina.ports.event-store/EventStore`](../../impl/src/kipina/ports/event_store.clj) (`store-kind`, `append-event!`, `read-events`, `rebuild-projections!`) enforced by a shared adapter conformance test suite ([`kipina.event-store-port-test`](../../impl/test/kipina/event_store_port_test.clj)). Ship `SqliteWalEventStore` and `MemoryEventStore` (Datomic tx-log shape) today; a `DatomicEventStore` adapter plugs into the exact same port via Integrant config with zero changes to domain services or specs.
+- **Consequences:** Zero vendor lock-in; identical Malli schema validation, owner isolation, temporal filtering, and deterministic replay across SQLite WAL, In-Memory, Grain, and Datomic.
+
+
