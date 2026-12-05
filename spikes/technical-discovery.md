@@ -99,6 +99,15 @@ All three backends sit cleanly behind `kipina.ports.event-store/EventStore` (`AD
   - **Cold restart:** `169.8 ms` · Disk `216.2 KB` · **immediately consistent** (no async catch-up window).
 - **Takeaway for Context #5:** For an Audience-of-One private host, **Oxigraph `0.5` is the standout CQRS Read-Model / Knowledge-Graph companion** for Bounded Context #5 (materialized from SQLite/Grain `domain_events` via `EventStore`): `21 MB` RAM, `1 ms` SPARQL latency, native W3C `PROV-O` multi-hop attribution, and plain N-Quads backup. Choose XTDB v2 only if you want zero temporal modeling inside a single JVM and are happy paying `~450 MB` RSS.
 
+### Spike `T5` — Durable Background Task Worker + Live Action Traces + `SIGKILL` Resume (Bounded Context #4, `UR-04`)
+- **Status:** **PASSED** (`spikes/t5_durable_worker_spike/run_spike.py`, exercised live against `Kipinä Core` SQLite WAL HTTP API).
+- **Empirical measurements:**
+  - **Idempotent admission:** Duplicate `requestId` reused the exact same task ID.
+  - **Mid-flight `SIGKILL` (`-9`):** Worker killed after committing step 2 of 3; `2/3` action traces persisted durably in SQLite WAL.
+  - **Crash-safe resume & artifact:** Fresh worker inspected committed traces, skipped steps 1–2 with zero duplicates, executed step 3, saved `summary.md` artifact, and completed the task in **`352.7 ms`** (`3/3` unique traces, exact artifact byte parity).
+  - **Cancellation propagation:** Canceled task (`status: "canceled"`) detected before routing/execution; worker halted cleanly with `0` steps executed (**`195.0 ms`**).
+
+
 
 
 
