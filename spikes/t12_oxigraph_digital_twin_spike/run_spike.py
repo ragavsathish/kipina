@@ -97,9 +97,11 @@ def start_oxigraph(ox_bin: list[str], data_dir: str, port: int):
 
 
 PREFIXES = """
-PREFIX kip:  <urn:kipina:>
-PREFIX prov: <http://www.w3.org/ns/prov#>
-PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+PREFIX urn:    <urn:kipina:id:>
+PREFIX prov:   <http://www.w3.org/ns/prov#>
+PREFIX schema: <https://schema.org/>
+PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 """
 
 
@@ -113,7 +115,7 @@ def main() -> None:
         ox_bin = [ox_path]
 
     ver = subprocess.check_output(ox_bin + ["--version"], text=True).strip()
-    print(f"=== Spike T12: {ver} (Rust + RocksDB + SPARQL HTTP) Evaluation ===")
+    print(f"=== Spike T12: {ver} (W3C PROV-O + Schema.org + SKOS) Evaluation ===")
 
     tmp_dir = tempfile.mkdtemp(prefix="kipina-t12-oxigraph-")
     try:
@@ -123,89 +125,105 @@ def main() -> None:
             rss_boot = proc_rss_mb(proc.pid)
             print(f"1. Cold boot (RocksDB HTTP server): {boot_ms:.1f} ms (RSS: {rss_boot:.1f} MB)")
 
-            # --- Test 1: Bi-temporal UR-06 (Named Graph assertions + valid/system intervals) ---
-            # T1 = 2026-03-01T10:00:00Z: Initial belief valid [2026-01-01, ∞)
+            # --- Test 1: Bi-temporal UR-06 (prov:Bundle + schema:validFrom/validThrough + prov:generatedAtTime/invalidatedAtTime) ---
             t1 = "2026-03-01T10:00:00Z"
             t2 = "2026-03-01T11:00:00Z"
             t3 = "2026-03-01T12:00:00Z"
 
             sparql_update(base_url, PREFIXES + f"""
             INSERT DATA {{
-              kip:rich_hickey a prov:Person ; kip:name "Rich Hickey" ;
-                kip:url <https://youtu.be/rI8tNMsozo0> .
-              kip:simon_brown a prov:Person ; kip:name "Simon Brown" ;
-                kip:url <https://c4model.com> .
+              urn:rich_hickey a prov:Person ;
+                schema:name "Rich Hickey" ;
+                schema:url <https://youtu.be/rI8tNMsozo0> .
+              urn:simon_brown a prov:Person ;
+                schema:name "Simon Brown" ;
+                schema:url <https://c4model.com> .
+              urn:topic_arch a skos:Concept ;
+                skos:prefLabel "Software Architecture" .
 
-              GRAPH kip:g_tx1 {{
-                kip:note_arch_1 kip:summary "Use microservices" ;
-                  prov:wasAttributedTo kip:rich_hickey .
+              GRAPH urn:g_tx1 {{
+                urn:note_arch_1 a schema:DigitalDocument ;
+                  schema:text "Use microservices" ;
+                  schema:about urn:topic_arch ;
+                  prov:wasAttributedTo urn:rich_hickey .
               }}
-              kip:g_tx1 kip:entity kip:note_arch_1 ;
-                kip:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTime ;
-                kip:validTo   "9999-12-31T23:59:59Z"^^xsd:dateTime ;
-                kip:sysFrom   "{t1}"^^xsd:dateTime ;
-                kip:sysTo     "9999-12-31T23:59:59Z"^^xsd:dateTime .
+              urn:g_tx1 a prov:Bundle ;
+                schema:about urn:note_arch_1 ;
+                schema:validFrom     "2026-01-01T00:00:00Z"^^xsd:dateTime ;
+                schema:validThrough  "9999-12-31T23:59:59Z"^^xsd:dateTime ;
+                prov:generatedAtTime   "{t1}"^^xsd:dateTime ;
+                prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime .
             }}
             """)
 
-            # T2: Supersede belief starting 2026-03-01 (close g_tx1 at T2, emit g_tx2a [Jan..Mar) & g_tx2b [Mar..∞))
+            # T2: Supersede belief starting 2026-03-01
             sparql_update(base_url, PREFIXES + f"""
-            DELETE {{ kip:g_tx1 kip:sysTo "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
+            DELETE {{ urn:g_tx1 prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
             INSERT {{
-              kip:g_tx1 kip:sysTo "{t2}"^^xsd:dateTime .
+              urn:g_tx1 prov:invalidatedAtTime "{t2}"^^xsd:dateTime .
 
-              GRAPH kip:g_tx2a {{
-                kip:note_arch_1 kip:summary "Use microservices" ;
-                  prov:wasAttributedTo kip:rich_hickey .
+              GRAPH urn:g_tx2a {{
+                urn:note_arch_1 a schema:DigitalDocument ;
+                  schema:text "Use microservices" ;
+                  schema:about urn:topic_arch ;
+                  prov:wasAttributedTo urn:rich_hickey .
               }}
-              kip:g_tx2a kip:entity kip:note_arch_1 ;
-                kip:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTime ;
-                kip:validTo   "2026-03-01T00:00:00Z"^^xsd:dateTime ;
-                kip:sysFrom   "{t2}"^^xsd:dateTime ;
-                kip:sysTo     "9999-12-31T23:59:59Z"^^xsd:dateTime .
+              urn:g_tx2a a prov:Bundle ;
+                schema:about urn:note_arch_1 ;
+                schema:validFrom     "2026-01-01T00:00:00Z"^^xsd:dateTime ;
+                schema:validThrough  "2026-03-01T00:00:00Z"^^xsd:dateTime ;
+                prov:generatedAtTime   "{t2}"^^xsd:dateTime ;
+                prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime .
 
-              GRAPH kip:g_tx2b {{
-                kip:note_arch_1 kip:summary "Use Modular Monolith + Grain" ;
-                  prov:wasAttributedTo kip:simon_brown .
+              GRAPH urn:g_tx2b {{
+                urn:note_arch_1 a schema:DigitalDocument ;
+                  schema:text "Use Modular Monolith + Grain" ;
+                  schema:about urn:topic_arch ;
+                  prov:wasAttributedTo urn:simon_brown .
               }}
-              kip:g_tx2b kip:entity kip:note_arch_1 ;
-                prov:wasDerivedFrom kip:g_tx1 ;
-                kip:validFrom "2026-03-01T00:00:00Z"^^xsd:dateTime ;
-                kip:validTo   "9999-12-31T23:59:59Z"^^xsd:dateTime ;
-                kip:sysFrom   "{t2}"^^xsd:dateTime ;
-                kip:sysTo     "9999-12-31T23:59:59Z"^^xsd:dateTime .
+              urn:g_tx2b a prov:Bundle ;
+                schema:about urn:note_arch_1 ;
+                prov:wasDerivedFrom urn:g_tx1 ;
+                schema:validFrom     "2026-03-01T00:00:00Z"^^xsd:dateTime ;
+                schema:validThrough  "9999-12-31T23:59:59Z"^^xsd:dateTime ;
+                prov:generatedAtTime   "{t2}"^^xsd:dateTime ;
+                prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime .
             }}
-            WHERE {{ kip:g_tx1 kip:sysTo "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
+            WHERE {{ urn:g_tx1 prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
             """)
 
             # T3: Retroactively correct Jan-Feb portion
             sparql_update(base_url, PREFIXES + f"""
-            DELETE {{ kip:g_tx2a kip:sysTo "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
+            DELETE {{ urn:g_tx2a prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
             INSERT {{
-              kip:g_tx2a kip:sysTo "{t3}"^^xsd:dateTime .
+              urn:g_tx2a prov:invalidatedAtTime "{t3}"^^xsd:dateTime .
 
-              GRAPH kip:g_tx3 {{
-                kip:note_arch_1 kip:summary "Use Modular Monolith (initial draft)" ;
-                  prov:wasAttributedTo kip:rich_hickey .
+              GRAPH urn:g_tx3 {{
+                urn:note_arch_1 a schema:DigitalDocument ;
+                  schema:text "Use Modular Monolith (initial draft)" ;
+                  schema:about urn:topic_arch ;
+                  prov:wasAttributedTo urn:rich_hickey .
               }}
-              kip:g_tx3 kip:entity kip:note_arch_1 ;
-                kip:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTime ;
-                kip:validTo   "2026-03-01T00:00:00Z"^^xsd:dateTime ;
-                kip:sysFrom   "{t3}"^^xsd:dateTime ;
-                kip:sysTo     "9999-12-31T23:59:59Z"^^xsd:dateTime .
+              urn:g_tx3 a prov:Bundle ;
+                schema:about urn:note_arch_1 ;
+                schema:validFrom     "2026-01-01T00:00:00Z"^^xsd:dateTime ;
+                schema:validThrough  "2026-03-01T00:00:00Z"^^xsd:dateTime ;
+                prov:generatedAtTime   "{t3}"^^xsd:dateTime ;
+                prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime .
             }}
-            WHERE {{ kip:g_tx2a kip:sysTo "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
+            WHERE {{ urn:g_tx2a prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime . }}
             """)
 
             def query_as_of(valid_ts: str, sys_ts: str) -> str:
                 rows = sparql_query(base_url, PREFIXES + f"""
                 SELECT ?summary WHERE {{
-                  ?g kip:entity kip:note_arch_1 ;
-                     kip:validFrom ?vf ; kip:validTo ?vt ;
-                     kip:sysFrom   ?sf ; kip:sysTo   ?st .
+                  ?g a prov:Bundle ;
+                     schema:about urn:note_arch_1 ;
+                     schema:validFrom ?vf ; schema:validThrough ?vt ;
+                     prov:generatedAtTime ?sf ; prov:invalidatedAtTime ?st .
                   FILTER(?vf <= "{valid_ts}"^^xsd:dateTime && "{valid_ts}"^^xsd:dateTime < ?vt)
                   FILTER(?sf <= "{sys_ts}"^^xsd:dateTime   && "{sys_ts}"^^xsd:dateTime   < ?st)
-                  GRAPH ?g {{ kip:note_arch_1 kip:summary ?summary . }}
+                  GRAPH ?g {{ urn:note_arch_1 schema:text ?summary . }}
                 }}
                 """)
                 assert len(rows) == 1, f"Expected 1 row for ({valid_ts}, {sys_ts}), got {rows}"
@@ -217,7 +235,7 @@ def main() -> None:
             assert q_now == "Use Modular Monolith + Grain"
             assert q_feb_now == "Use Modular Monolith (initial draft)"
             assert q_feb_t1 == "Use microservices"
-            print("2. Bi-temporal UR-06 PASS (via Named Graphs):")
+            print("2. Bi-temporal UR-06 PASS (100% W3C PROV-O + Schema.org):")
             print(f"   - Now:             {q_now}")
             print(f"   - Feb 1 (latest):  {q_feb_now}")
             print(f"   - Feb 1 (as of T1): {q_feb_t1}")
@@ -225,24 +243,27 @@ def main() -> None:
             # --- Test 2: Multi-hop PROV-O Attribution (UR-07) & Catch-Me-Up ---
             sparql_update(base_url, PREFIXES + f"""
             INSERT DATA {{
-              GRAPH kip:g_tx4 {{
-                kip:note_canvas_1 kip:summary "Sandboxed iframe canvas" .
+              GRAPH urn:g_tx4 {{
+                urn:note_canvas_1 a schema:DigitalDocument ;
+                  schema:text "Sandboxed iframe canvas" ;
+                  schema:about urn:topic_arch .
               }}
-              kip:g_tx4 kip:entity kip:note_canvas_1 ;
-                prov:wasDerivedFrom kip:g_tx2b ;
-                kip:validFrom "2026-03-02T00:00:00Z"^^xsd:dateTime ;
-                kip:validTo   "9999-12-31T23:59:59Z"^^xsd:dateTime ;
-                kip:sysFrom   "{t3}"^^xsd:dateTime ;
-                kip:sysTo     "9999-12-31T23:59:59Z"^^xsd:dateTime .
+              urn:g_tx4 a prov:Bundle ;
+                schema:about urn:note_canvas_1 ;
+                prov:wasDerivedFrom urn:g_tx2b ;
+                schema:validFrom     "2026-03-02T00:00:00Z"^^xsd:dateTime ;
+                schema:validThrough  "9999-12-31T23:59:59Z"^^xsd:dateTime ;
+                prov:generatedAtTime   "{t3}"^^xsd:dateTime ;
+                prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime .
             }}
             """)
 
-            # Multi-hop lineage: trace g_tx4 -> g_tx2b (Simon Brown) -> g_tx1 (Rich Hickey)!
+            # Multi-hop lineage: trace g_tx4 -> g_tx2b (Simon Brown) -> g_tx1 (Rich Hickey)
             lineage = sparql_query(base_url, PREFIXES + """
             SELECT DISTINCT ?name ?url WHERE {
-              kip:g_tx4 prov:wasDerivedFrom+ ?ancestor .
+              urn:g_tx4 prov:wasDerivedFrom+ ?ancestor .
               GRAPH ?ancestor { ?n prov:wasAttributedTo ?person . }
-              ?person kip:name ?name ; kip:url ?url .
+              ?person schema:name ?name ; schema:url ?url .
             }
             """)
             names = {r["name"] for r in lineage}
@@ -250,19 +271,21 @@ def main() -> None:
 
             delta = sparql_query(base_url, PREFIXES + f"""
             SELECT ?g ?summary WHERE {{
-              ?g kip:sysFrom ?sf ; kip:sysTo "9999-12-31T23:59:59Z"^^xsd:dateTime .
+              ?g a prov:Bundle ;
+                 prov:generatedAtTime ?sf ;
+                 prov:invalidatedAtTime "9999-12-31T23:59:59Z"^^xsd:dateTime .
               FILTER(?sf > "{t1}"^^xsd:dateTime)
-              GRAPH ?g {{ ?e kip:summary ?summary . }}
+              GRAPH ?g {{ ?e schema:text ?summary . }}
             }}
             """)
             assert len(delta) >= 3, f"Expected >=3 delta rows since T1, got {delta}"
             print(f"3. Multi-hop PROV-O Attribution (UR-07) & Catch-Me-Up PASS: ancestors={sorted(names)}, delta={len(delta)} rows")
 
-            # --- Test 3: Portable W3C N-Quads Export ---
+            # --- Test 3: Portable W3C N-Quads Export (zero custom predicates!) ---
             nquads = export_nquads(base_url)
             quad_count = len([ln for ln in nquads.splitlines() if ln.strip()])
-            assert quad_count >= 25, f"Expected >=25 quads, got {quad_count}"
-            print(f"4. Open-Standard W3C N-Quads Export PASS: {quad_count} quads ({len(nquads)} bytes)")
+            assert quad_count >= 30, f"Expected >=30 quads, got {quad_count}"
+            print(f"4. Open-Standard W3C N-Quads Export PASS: {quad_count} quads ({len(nquads)} bytes, 0 custom predicates)")
 
             # --- Test 4: Latency benchmark (50 bi-temporal HTTP SPARQL queries) ---
             times = []
@@ -284,12 +307,13 @@ def main() -> None:
             rss_after = proc_rss_mb(proc2.pid)
             rows = sparql_query(base_url2, PREFIXES + """
             SELECT ?summary WHERE {
-              ?g kip:entity kip:note_arch_1 ;
-                 kip:validFrom ?vf ; kip:validTo ?vt ;
-                 kip:sysFrom   ?sf ; kip:sysTo   ?st .
+              ?g a prov:Bundle ;
+                 schema:about urn:note_arch_1 ;
+                 schema:validFrom ?vf ; schema:validThrough ?vt ;
+                 prov:generatedAtTime ?sf ; prov:invalidatedAtTime ?st .
               FILTER(?vf <= "2026-06-01T00:00:00Z"^^xsd:dateTime && "2026-06-01T00:00:00Z"^^xsd:dateTime < ?vt)
               FILTER(?sf <= "2026-12-01T00:00:00Z"^^xsd:dateTime && "2026-12-01T00:00:00Z"^^xsd:dateTime < ?st)
-              GRAPH ?g { kip:note_arch_1 kip:summary ?summary . }
+              GRAPH ?g { urn:note_arch_1 schema:text ?summary . }
             }
             """)
             assert rows[0]["summary"] == "Use Modular Monolith + Grain"

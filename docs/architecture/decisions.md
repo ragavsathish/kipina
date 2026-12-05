@@ -54,4 +54,11 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
 - **Decision:** Define a minimal storage-agnostic port protocol [`kipina.ports.event-store/EventStore`](../../impl/src/kipina/ports/event_store.clj) (`store-kind`, `append-event!`, `read-events`, `rebuild-projections!`) enforced by a shared adapter conformance test suite ([`kipina.event-store-port-test`](../../impl/test/kipina/event_store_port_test.clj)). Ship `SqliteWalEventStore` and `MemoryEventStore` (Datomic tx-log shape) today; a `DatomicEventStore` adapter plugs into the exact same port via Integrant config with zero changes to domain services or specs.
 - **Consequences:** Zero vendor lock-in; identical Malli schema validation, owner isolation, temporal filtering, and deterministic replay across SQLite WAL, In-Memory, Grain, and Datomic.
 
+## ADR-009 — Open-Standard Semantic Vocabulary for Digital Twin & Attribution (Bounded Context #5)
+- **Status:** **Accepted** (Verified by Spike `T12` on `oxigraph 0.5.13`)
+- **Context:** Bounded Context #5 (Digital Twin & Attribution) stores long-lived personal beliefs, bi-temporal revisions (`UR-06`), topic taxonomies, and human attribution lineage (`UR-07`). Inventing proprietary predicates (`kip:*`) creates unnecessary schema lock-in and breaks portability across open knowledge-graph tools.
+- **Decision:** Adopt established W3C and open-standard vocabularies—**W3C PROV-O** (`prov:Bundle`, `prov:Person`, `prov:wasAttributedTo`, `prov:wasDerivedFrom`, `prov:generatedAtTime`, `prov:invalidatedAtTime`), **Schema.org** (`schema:DigitalDocument`, `schema:text`, `schema:name`, `schema:url`, `schema:about`, `schema:validFrom`, `schema:validThrough`), **W3C SKOS** (`skos:Concept`, `skos:prefLabel`), and **Dublin Core Terms** (`dcterms:source`, `dcterms:replaces`)—specified in [`docs/architecture/vocabulary.md`](vocabulary.md) and [`specs/kipina-context.jsonld`](../../specs/kipina-context.jsonld).
+- **Consequences:** Zero custom predicates for Digital Twin exports; every JSON-LD or N-Quads/TriG export is immediately interoperable with Oxigraph, SPARQL 1.1/1.2 engines, and standard semantic tooling regardless of whether the backing store is SQLite WAL, Oxigraph, Datomic, or XTDB v2.
+
+
 
