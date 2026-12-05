@@ -74,7 +74,19 @@ All three backends sit cleanly behind `kipina.ports.event-store/EventStore` (`AD
 
 ### Recommendation
 1. **Keep SQLite WAL + ObneyAI Grain as the primary embedded store** for single-host Audience-of-One simplicity and `<1 MB` / sub-millisecond footprint.
-2. **Keep `kipina.ports.event-store/EventStore` (`ADR-008`) as the strict boundary** so either a **`DatomicEventStore`** (Datalog graph queries) or **`XtdbEventStore`** (native SQL:2011 bi-temporal `FOR VALID_TIME AS OF` / `FOR SYSTEM_TIME AS OF` over Postgres wire / `next.jdbc`) can be plugged in via a Spike `T11` without changing any domain service or spec.
+2. **Keep `kipina.ports.event-store/EventStore` (`ADR-008`) as the strict boundary** so either a **`DatomicEventStore`** (Datalog graph queries) or **`XtdbEventStore`** (native SQL:2011 bi-temporal `FOR VALID_TIME AS OF` / `FOR SYSTEM_TIME AS OF` over Postgres wire / `next.jdbc`) can be plugged in without changing any domain service or spec.
+
+### Spike `T11` — Embedded XTDB v2.1.0 for Bounded Context #5 (Digital Twin & Attribution)
+- **Status:** **PASSED** (`spikes/t11_xtdb_digital_twin_spike/`, pinning `com.xtdb/xtdb-core` & `com.xtdb/xtdb-api` `2.1.0` with local disk log + storage).
+- **Empirical measurements:**
+  - **Bi-temporal `UR-06`:** **PASS** — `INSERT` (`_valid_from`), supersede, and retroactive `UPDATE ... FOR PORTION OF VALID_TIME` all worked natively; `FOR SYSTEM_TIME AS OF T1 FOR VALID_TIME AS OF '2026-02-01'` returned the exact pre-correction belief (`"Use microservices"`), latest `Feb 1` returned `"Use Modular Monolith (initial draft)"`, and current returned `"Use Modular Monolith + Grain"` with zero history tables.
+  - **Attribution `UR-07` & Catch-Me-Up:** **PASS** — direct query by `attributed_person` and Catch-Me-Up delta via `_system_from > T1`.
+  - **`EventStore` port parity (`ADR-008`):** **PASS** — Malli schema rejection, monotonic `:seq`, strict owner isolation, aggregate filter, and replay all passed.
+  - **Latency:** Bi-temporal query `p50 = 20.0 ms`, `p95 = 40.0 ms` (vs. `0.56 ms` on SQLite WAL).
+  - **Footprint & Startup:** Cold JVM boot `12.8 s`; warm node restart `108.4 ms` + `71.2 ms` async log catch-up; disk `16.8 KB`; **RSS `433–487 MB`** (`heap 112–143 MB` + Arrow off-heap).
+  - **Operational gotcha caught:** `xtdb.node/start-node` replays the local log **asynchronously**; any production adapter MUST await log catch-up on boot before serving reads (otherwise immediate post-restart reads can see an incomplete projection).
+- **Takeaway for Context #5:** XTDB v2 is **ergonomically superb** for Digital Twin bi-temporality (`UR-06`/`UR-07`) and works cleanly as an opt-in adapter for Context #5 (`:xtdb-v2`), at the cost of `~450 MB` RSS, `+12 s` cold boot, and `~20 ms` query latency vs. SQLite's `<1 ms` and tiny footprint.
+
 
 
 

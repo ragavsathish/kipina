@@ -1,0 +1,11 @@
+{:paths ["src"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.0"}
+        com.xtdb/xtdb-api {:mvn/version "2.1.0"}
+        com.xtdb/xtdb-core {:mvn/version "2.1.0"}
+        metosin/malli {:mvn/version "0.16.4"}}
+ :aliases
+ {:run {:jvm-opts ["--add-opens=java.base/java.nio=ALL-UNNAMED"
+                   "--enable-native-access=ALL-UNNAMED"
+                   "-Dio.netty.tryReflectionSetAccessible=true"
+                   "-Xmx1g"]
+        :main-opts ["-m" "t11-spike"]}}}
