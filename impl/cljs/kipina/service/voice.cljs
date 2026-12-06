@@ -1,5 +1,6 @@
 (ns kipina.service.voice
-  (:require [kipina.store :as store]
+  (:require [kipina.llm :as llm]
+            [kipina.store :as store]
             [kipina.service.conversation :as conv]
             [kipina.service.diagnostics :as diag]))
 
@@ -48,7 +49,7 @@
          :voiceSession {:voiceSessionId vs-id :id vs-id :ownerId owner-id :conversationId cid :state "listening" :muted false :startedAt ts}
          :message (str "Voice session " vs-id " listening on " cid ".")}))))
 
-(defn submit-spoken-turn [store owner-id voice-session-id transcript]
+(defn ^:async submit-spoken-turn [store owner-id voice-session-id transcript]
   (let [vsid (.trim (str (or voice-session-id "")))
         txt (.trim (str (or transcript "")))
         vs (.get (.prepare (.-db store) "SELECT * FROM voice_sessions WHERE id = ? AND owner_id = ?") vsid owner-id)]
@@ -81,39 +82,42 @@
              :status 409
              :error "PendingTurnUnresolved"
              :message (str "Uncertain turn " (.-uncertain_turn_id c) " is unresolved. Retry or abort it first.")}
-            ((.-withTx store)
-             (fn [tx-db]
-               (let [ts (store/now-iso)
-                     max-seq-row (.get (.prepare tx-db "SELECT COALESCE(MAX(seq), 0) AS m FROM turns WHERE conversation_id = ? AND owner_id = ?") cid owner-id)
-                     base-seq (.-m max-seq-row)
-                     owner-turn-id (store/new-id "turn")
-                     asst-turn-id (store/new-id "turn")
-                     owner-seq (inc base-seq)
-                     asst-seq (+ base-seq 2)
-                     reply (conv/build-bounded-reply tx-db owner-id cid txt "voice")
-                     owner-turn-obj #js {:id owner-turn-id :seq owner-seq :author "owner" :modality "voice" :message txt :createdAt ts}
-                     asst-turn-obj #js {:id asst-turn-id :seq asst-seq :author "assistant" :modality "voice" :message reply :createdAt ts}]
-                 (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'owner', 'voice', ?, NULL, 0, 0, ?)")
-                       owner-turn-id cid owner-id owner-seq txt ts)
-                 (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'assistant', 'voice', ?, NULL, 0, 0, ?)")
-                       asst-turn-id cid owner-id asst-seq reply ts)
-                 (.run (.prepare tx-db "UPDATE conversations SET updated_at = ? WHERE id = ? AND owner_id = ?") ts cid owner-id)
-                 ((.-appendEvent store) owner-id "voice" vsid "SpokenTurnRecorded"
-                                        #js {:voiceSessionId vsid
-                                             :conversationId cid
-                                             :modality "voice"
-                                             :transcript txt
-                                             :ownerTurn owner-turn-obj
-                                             :assistantTurn asst-turn-obj})
-                 (let [trows (.all (.prepare tx-db "SELECT * FROM turns WHERE conversation_id = ? AND owner_id = ? ORDER BY seq ASC") cid owner-id)]
-                   {:ok true
-                    :status 201
-                    :voiceSessionId vsid
-                    :conversationId cid
-                    :turn {:turnId owner-turn-id :seq owner-seq :author "owner" :modality "voice" :message txt :createdAt ts}
-                    :assistantTurn {:turnId asst-turn-id :seq asst-seq :author "assistant" :modality "voice" :message reply :createdAt ts}
-                    :turns (.map trows conv/row->turn)
-                    :message (str "Recorded spoken turn in conversation " cid ".")}))))))))))
+            (let [llm-res (js-await (llm/generate-reply
+                                     (.-db store) owner-id cid txt "voice"
+                                     (fn [] (conv/build-bounded-reply (.-db store) owner-id cid txt "voice"))))]
+              ((.-withTx store)
+               (fn [tx-db]
+                 (let [ts (store/now-iso)
+                       max-seq-row (.get (.prepare tx-db "SELECT COALESCE(MAX(seq), 0) AS m FROM turns WHERE conversation_id = ? AND owner_id = ?") cid owner-id)
+                       base-seq (.-m max-seq-row)
+                       owner-turn-id (store/new-id "turn")
+                       asst-turn-id (store/new-id "turn")
+                       owner-seq (inc base-seq)
+                       asst-seq (+ base-seq 2)
+                       reply (:reply llm-res)
+                       owner-turn-obj #js {:id owner-turn-id :seq owner-seq :author "owner" :modality "voice" :message txt :createdAt ts}
+                       asst-turn-obj #js {:id asst-turn-id :seq asst-seq :author "assistant" :modality "voice" :message reply :createdAt ts}]
+                   (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'owner', 'voice', ?, NULL, 0, 0, ?)")
+                         owner-turn-id cid owner-id owner-seq txt ts)
+                   (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'assistant', 'voice', ?, NULL, 0, 0, ?)")
+                         asst-turn-id cid owner-id asst-seq reply ts)
+                   (.run (.prepare tx-db "UPDATE conversations SET updated_at = ? WHERE id = ? AND owner_id = ?") ts cid owner-id)
+                   ((.-appendEvent store) owner-id "voice" vsid "SpokenTurnRecorded"
+                                          #js {:voiceSessionId vsid
+                                               :conversationId cid
+                                               :modality "voice"
+                                               :transcript txt
+                                               :ownerTurn owner-turn-obj
+                                               :assistantTurn asst-turn-obj})
+                   (let [trows (.all (.prepare tx-db "SELECT * FROM turns WHERE conversation_id = ? AND owner_id = ? ORDER BY seq ASC") cid owner-id)]
+                     {:ok true
+                      :status 201
+                      :voiceSessionId vsid
+                      :conversationId cid
+                      :turn {:turnId owner-turn-id :seq owner-seq :author "owner" :modality "voice" :message txt :createdAt ts}
+                      :assistantTurn {:turnId asst-turn-id :seq asst-seq :author "assistant" :modality "voice" :message reply :createdAt ts}
+                      :turns (.map trows conv/row->turn)
+                      :message (str "Recorded spoken turn in conversation " cid ".")})))))))))))
 
 (defn interrupt-voice-session [store owner-id voice-session-id]
   (let [vsid (.trim (str (or voice-session-id "")))

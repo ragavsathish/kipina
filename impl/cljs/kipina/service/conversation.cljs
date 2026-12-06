@@ -1,5 +1,6 @@
 (ns kipina.service.conversation
-  (:require [kipina.store :as store]))
+  (:require [kipina.llm :as llm]
+            [kipina.store :as store]))
 
 (defn row->turn [r]
   {:turnId (.-id r)
@@ -78,7 +79,7 @@
                     :updatedAt ts}
      :message (str "Started conversation " conv-id ".")}))
 
-(defn submit-turn [store owner-id conversation-id message opts]
+(defn ^:async submit-turn [store owner-id conversation-id message opts]
   (let [cid (.trim (str (or conversation-id "")))
         msg (.trim (str (or message "")))
         options (or opts #js {})]
@@ -101,61 +102,68 @@
                :status 409
                :error "PendingTurnUnresolved"
                :message (str "Uncertain turn " uncertain-id " is unresolved. Retry the same message or abort it first.")}
-              ((.-withTx store)
-               (fn [tx-db]
-                 (let [ts (store/now-iso)
-                       max-seq-row (.get (.prepare tx-db "SELECT COALESCE(MAX(seq), 0) AS m FROM turns WHERE conversation_id = ? AND owner_id = ?") cid owner-id)
-                       base-seq (.-m max-seq-row)
-                       mark-uncertain? (= (.-uncertain options) true)]
-                   (if mark-uncertain?
-                     (let [turn-id (store/new-id "turn")
-                           turn-seq (inc base-seq)]
-                       (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'owner', 'text', ?, NULL, 1, 0, ?)")
-                             turn-id cid owner-id turn-seq msg ts)
-                       (.run (.prepare tx-db "UPDATE conversations SET uncertain_turn_id = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
-                             turn-id ts cid owner-id)
-                       ((.-appendEvent store) owner-id "conversation" cid "TurnMarkedUncertain"
-                                              #js {:conversationId cid :turnId turn-id :message msg})
-                       {:ok true
-                        :status 202
-                        :conversationId cid
-                        :uncertain true
-                        :turnId turn-id
-                        :message (str "Turn " turn-id " marked uncertain pending completion.")})
-                     (let [retrying? (boolean uncertain-id)
-                           owner-turn-id (if retrying? uncertain-id (store/new-id "turn"))
-                           owner-seq (if retrying?
-                                       (.-seq (.get (.prepare tx-db "SELECT seq FROM turns WHERE id = ?") owner-turn-id))
-                                       (inc base-seq))
-                           asst-turn-id (store/new-id "turn")
-                           asst-seq (if retrying? (inc base-seq) (+ base-seq 2))
-                           reply (build-bounded-reply tx-db owner-id cid msg "text")
-                           tool-act #js [#js {:tool "workspace.read" :status "completed" :summary "Read private workspace state"}]
-                           owner-turn-obj #js {:id owner-turn-id :seq owner-seq :author "owner" :modality "text" :message msg :createdAt ts}
-                           asst-turn-obj #js {:id asst-turn-id :seq asst-seq :author "assistant" :modality "text" :message reply :toolActivity tool-act :createdAt ts}]
-                       (if retrying?
-                         (do
-                           (.run (.prepare tx-db "UPDATE turns SET uncertain = 0 WHERE id = ? AND owner_id = ?") owner-turn-id owner-id)
-                           (.run (.prepare tx-db "UPDATE conversations SET uncertain_turn_id = NULL, updated_at = ? WHERE id = ? AND owner_id = ?") ts cid owner-id))
-                         (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'owner', 'text', ?, NULL, 0, 0, ?)")
-                               owner-turn-id cid owner-id owner-seq msg ts))
-                       (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'assistant', 'text', ?, ?, 0, 0, ?)")
-                             asst-turn-id cid owner-id asst-seq reply (js/JSON.stringify tool-act) ts)
-                       (.run (.prepare tx-db "UPDATE conversations SET updated_at = ? WHERE id = ? AND owner_id = ?") ts cid owner-id)
-                       ((.-appendEvent store) owner-id "conversation" cid "TurnRecorded"
-                                              #js {:conversationId cid
-                                                   :modality "text"
-                                                   :ownerTurn (when-not retrying? owner-turn-obj)
-                                                   :assistantTurn asst-turn-obj})
-                       (let [trows (.all (.prepare tx-db "SELECT * FROM turns WHERE conversation_id = ? AND owner_id = ? ORDER BY seq ASC") cid owner-id)
-                             turns (.map trows row->turn)]
+              (let [mark-uncertain? (= (.-uncertain options) true)
+                    llm-res (when-not mark-uncertain?
+                              (js-await (llm/generate-reply
+                                         (.-db store) owner-id cid msg "text"
+                                         (fn [] (build-bounded-reply (.-db store) owner-id cid msg "text")))))]
+                ((.-withTx store)
+                 (fn [tx-db]
+                   (let [ts (store/now-iso)
+                         max-seq-row (.get (.prepare tx-db "SELECT COALESCE(MAX(seq), 0) AS m FROM turns WHERE conversation_id = ? AND owner_id = ?") cid owner-id)
+                         base-seq (.-m max-seq-row)]
+                     (if mark-uncertain?
+                       (let [turn-id (store/new-id "turn")
+                             turn-seq (inc base-seq)]
+                         (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'owner', 'text', ?, NULL, 1, 0, ?)")
+                               turn-id cid owner-id turn-seq msg ts)
+                         (.run (.prepare tx-db "UPDATE conversations SET uncertain_turn_id = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
+                               turn-id ts cid owner-id)
+                         ((.-appendEvent store) owner-id "conversation" cid "TurnMarkedUncertain"
+                                                #js {:conversationId cid :turnId turn-id :message msg})
                          {:ok true
-                          :status 201
+                          :status 202
                           :conversationId cid
-                          :turn {:turnId owner-turn-id :seq owner-seq :author "owner" :modality "text" :message msg :createdAt ts}
-                          :assistantTurn {:turnId asst-turn-id :seq asst-seq :author "assistant" :modality "text" :message reply :toolActivity tool-act :createdAt ts}
-                          :turns turns
-                          :message (str "Recorded turn in conversation " cid ".")})))))))))))))
+                          :uncertain true
+                          :turnId turn-id
+                          :message (str "Turn " turn-id " marked uncertain pending completion.")})
+                       (let [retrying? (boolean uncertain-id)
+                             owner-turn-id (if retrying? uncertain-id (store/new-id "turn"))
+                             owner-seq (if retrying?
+                                         (.-seq (.get (.prepare tx-db "SELECT seq FROM turns WHERE id = ?") owner-turn-id))
+                                         (inc base-seq))
+                             asst-turn-id (store/new-id "turn")
+                             asst-seq (if retrying? (inc base-seq) (+ base-seq 2))
+                             reply (:reply llm-res)
+                             tool-act (if (:live llm-res)
+                                        #js [#js {:tool "workspace.read" :status "completed" :summary "Read private workspace state"}
+                                             #js {:tool (str "pi-ai:" (:provider llm-res)) :status "completed" :summary (str "Generated reply via " (:model llm-res))}]
+                                        #js [#js {:tool "workspace.read" :status "completed" :summary "Read private workspace state"}])
+                             owner-turn-obj #js {:id owner-turn-id :seq owner-seq :author "owner" :modality "text" :message msg :createdAt ts}
+                             asst-turn-obj #js {:id asst-turn-id :seq asst-seq :author "assistant" :modality "text" :message reply :toolActivity tool-act :createdAt ts}]
+                         (if retrying?
+                           (do
+                             (.run (.prepare tx-db "UPDATE turns SET uncertain = 0 WHERE id = ? AND owner_id = ?") owner-turn-id owner-id)
+                             (.run (.prepare tx-db "UPDATE conversations SET uncertain_turn_id = NULL, updated_at = ? WHERE id = ? AND owner_id = ?") ts cid owner-id))
+                           (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'owner', 'text', ?, NULL, 0, 0, ?)")
+                                 owner-turn-id cid owner-id owner-seq msg ts))
+                         (.run (.prepare tx-db "INSERT INTO turns (id, conversation_id, owner_id, seq, author, modality, message, tool_activity, uncertain, aborted, created_at) VALUES (?, ?, ?, ?, 'assistant', 'text', ?, ?, 0, 0, ?)")
+                               asst-turn-id cid owner-id asst-seq reply (js/JSON.stringify tool-act) ts)
+                         (.run (.prepare tx-db "UPDATE conversations SET updated_at = ? WHERE id = ? AND owner_id = ?") ts cid owner-id)
+                         ((.-appendEvent store) owner-id "conversation" cid "TurnRecorded"
+                                                #js {:conversationId cid
+                                                     :modality "text"
+                                                     :ownerTurn (when-not retrying? owner-turn-obj)
+                                                     :assistantTurn asst-turn-obj})
+                         (let [trows (.all (.prepare tx-db "SELECT * FROM turns WHERE conversation_id = ? AND owner_id = ? ORDER BY seq ASC") cid owner-id)
+                               turns (.map trows row->turn)]
+                           {:ok true
+                            :status 201
+                            :conversationId cid
+                            :turn {:turnId owner-turn-id :seq owner-seq :author "owner" :modality "text" :message msg :createdAt ts}
+                            :assistantTurn {:turnId asst-turn-id :seq asst-seq :author "assistant" :modality "text" :message reply :toolActivity tool-act :createdAt ts}
+                            :turns turns
+                            :message (str "Recorded turn in conversation " cid ".")}))))))))))))))
 
 (defn abort-turn [store owner-id conversation-id turn-id]
   (let [cid (.trim (str (or conversation-id "")))

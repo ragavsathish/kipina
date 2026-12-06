@@ -730,3 +730,64 @@ test("Slice 02, Slice 03, Slice 04 (W3C Export + Oxigraph), Slice 05 & EventStor
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("Live @earendil-works/pi-ai LLM wiring (text + voice turns via faux provider & /health status)", async () => {
+  const tmp = makeTempDir();
+  const dbPath = join(tmp, "llm.db");
+  const prevProvider = process.env.KIPINA_LLM_PROVIDER;
+  const prevModel = process.env.KIPINA_LLM_MODEL;
+  process.env.KIPINA_LLM_PROVIDER = "faux";
+  process.env.KIPINA_LLM_MODEL = "faux-kipina";
+
+  const app = await start_app({
+    port: 0,
+    dbPath,
+    tokenMap: load_token_map({ KIPINA_TOKENS: "alice=alice-token" }),
+  });
+  const baseUrl = `http://127.0.0.1:${app.port}`;
+  try {
+    const h = await jsonReq(baseUrl, "/api/llm/status");
+    assert.equal(h.status, 200);
+    assert.equal(h.json.configured, true);
+    assert.equal(h.json.mode, "pi-ai");
+    assert.equal(h.json.provider, "faux");
+
+    const c = await jsonReq(baseUrl, "/api/conversations", {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { title: "Live pi-ai test" },
+    });
+    const convId = c.json.conversationId;
+
+    const t = await jsonReq(baseUrl, `/api/conversations/${convId}/turns`, {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { message: "Summarize bi-temporal twin" },
+    });
+    assert.equal(t.status, 201);
+    assert.ok(t.json.assistantTurn.message.startsWith("[pi-ai:faux] Reply: Summarize bi-temporal twin"),
+      `Unexpected pi-ai text reply: ${t.json.assistantTurn.message}`);
+    assert.ok(t.json.assistantTurn.toolActivity.some((a) => a.tool === "pi-ai:faux"));
+
+    const vs = await jsonReq(baseUrl, `/api/conversations/${convId}/voice`, {
+      method: "POST",
+      headers: ALICE_AUTH,
+    });
+    const spk = await jsonReq(baseUrl, `/api/voice/${vs.json.voiceSessionId}/turns`, {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { transcript: "Check audio diagnostics" },
+    });
+    assert.equal(spk.status, 201);
+    assert.ok(spk.json.assistantTurn.message.startsWith("[pi-ai:faux] Heard spoken turn: Check audio diagnostics"),
+      `Unexpected pi-ai voice reply: ${spk.json.assistantTurn.message}`);
+  } finally {
+    if (prevProvider === undefined) delete process.env.KIPINA_LLM_PROVIDER;
+    else process.env.KIPINA_LLM_PROVIDER = prevProvider;
+    if (prevModel === undefined) delete process.env.KIPINA_LLM_MODEL;
+    else process.env.KIPINA_LLM_MODEL = prevModel;
+    await app.stop();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+

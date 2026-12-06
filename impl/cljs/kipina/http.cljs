@@ -1,5 +1,6 @@
 (ns kipina.http
   (:require ["node:http" :as http]
+            [kipina.llm :as llm]
             [kipina.ui :as ui]
             [kipina.service.auth :as auth]
             [kipina.service.conversation :as conv]
@@ -120,6 +121,9 @@
         (and (= method "GET") (= pathname "/health"))
         (send-json res 200 #js {:ok true :service "kipina" :runtime "squint-cljs+pi-durable"})
 
+        (and (= method "GET") (= pathname "/api/llm/status"))
+        (send-json res 200 (llm/llm-status))
+
         (and (= method "GET")
              (or (= pathname "/") (= pathname "/voice") (= pathname "/knowledge")
                  (= pathname "/briefing") (= pathname "/canvas") (= pathname "/diagnostics")))
@@ -176,7 +180,7 @@
                     (send-json res 404 #js {:ok false :error "UnknownConversation" :message (str "Conversation " (aget segs 2) " was not found for this owner.")})))
 
                 (and (= method "POST") (= n-segs 4) (= (aget segs 0) "api") (= (aget segs 1) "conversations") (= (aget segs 3) "turns"))
-                (let [r (conv/submit-turn store owner-id (aget segs 2) (.-message body) body)]
+                (let [r (js-await (conv/submit-turn store owner-id (aget segs 2) (.-message body) body))]
                   (send-json res (:status r) r))
 
                 (and (= method "POST") (= n-segs 6) (= (aget segs 0) "api") (= (aget segs 1) "conversations") (= (aget segs 3) "turns") (= (aget segs 5) "abort"))
@@ -202,7 +206,7 @@
                                         :conversations (conv/list-conversations store owner-id)})
 
                 (and (= method "POST") (= n-segs 4) (= (aget segs 0) "api") (= (aget segs 1) "voice") (= (aget segs 3) "turns"))
-                (let [r (voice/submit-spoken-turn store owner-id (aget segs 2) (.-transcript body))]
+                (let [r (js-await (voice/submit-spoken-turn store owner-id (aget segs 2) (.-transcript body)))]
                   (send-json res (:status r) r))
 
                 (and (= method "POST") (= n-segs 4) (= (aget segs 0) "api") (= (aget segs 1) "voice") (= (aget segs 3) "interrupt"))

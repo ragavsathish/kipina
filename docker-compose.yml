@@ -12,6 +12,10 @@ services:
       KIPINA_TOKENS: '${KIPINA_TOKENS:-owner=owner-token}'
       # Set KIPINA_OXIGRAPH_URL=http://oxigraph:7878 when running with --profile kg
       KIPINA_OXIGRAPH_URL: '${KIPINA_OXIGRAPH_URL:-}'
+      # Optional live @earendil-works/pi-ai provider (e.g. anthropic, openai, google; unset = offline deterministic)
+      KIPINA_LLM_PROVIDER: '${KIPINA_LLM_PROVIDER:-}'
+      KIPINA_LLM_MODEL: '${KIPINA_LLM_MODEL:-}'
+      KIPINA_LLM_API_KEY: '${KIPINA_LLM_API_KEY:-}'
     volumes:
       - kipina_data:/data
     read_only: true
