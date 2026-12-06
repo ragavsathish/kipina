@@ -1,0 +1,182 @@
+[
+  {
+    "id": "item-01-001",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "All 7 unauthenticated workspace/conversation/task requests returned HTTP 401 with zero leakage of 'conv-0aa8db867bf1' or 'task-c99a3fdb45ec'."
+  },
+  {
+    "id": "item-01-002",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "Bob GET /api/workspace isolated (200, 0 Alice records); cross-owner conv/turn/task/run/audit returned [404, 404, 404, 404, 404] without disclosing Alice's data."
+  },
+  {
+    "id": "item-01-009",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "Tailscale-User-Login=alice authenticated (HTTP 200, owner=alice); spoofed X-Owner=alice refused (HTTP 401); X-Authenticated-User=alice refused (HTTP 401); combined Tailscale+spoofed X-Owner stayed alice."
+  },
+  {
+    "id": "item-01-003",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "API turn & conv persistence ok=True; UI StartConversation alert='Started conversation conv-b0a83eac54ed.', switching to 'Alice Secret Prep' restored 'Summarize today's open tasks' with TEXT pill."
+  },
+  {
+    "id": "item-01-004",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "After abrupt SIGKILL and restart on /tmp/kipina-grade-04.db, GET /api/workspace retained conv 'conv-0aa8db867bf1' (with saved turn) and task 'task-c99a3fdb45ec'."
+  },
+  {
+    "id": "item-01-005",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "POST /api/tasks returned 201 taskId=task-c99a3fdb45ec, GET /api/tasks/task-c99a3fdb45ec returned instruction='Check release notes' workspace='main'; ineligible workspace 'forbidden' HTTP 400."
+  },
+  {
+    "id": "item-01-006",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "Retrying req-1 with whitespace-padded instruction returned HTTP 200, reused taskId=task-c99a3fdb45ec, reused=True, count=1."
+  },
+  {
+    "id": "item-01-007",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "20-thread barrier race on req-race: all 20 returned 2xx with 1 unique taskId=task-1707afc15f09; DB count=1."
+  },
+  {
+    "id": "item-01-008",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "Reusing req-1 with different instruction returned HTTP 409 with message: 'Request ID req-1 was already used with different input. Submit a fresh request ID for new work.'."
+  },
+  {
+    "id": "item-01-010",
+    "slice": "01-owner-session-task-core",
+    "verdict": "pass",
+    "evidence": "Mid-crash task task-99a919feb7ea observed status=running phases=[] after SIGKILL, resumed cleanly to completed with exact phases=['plan', 'execute', 'artifact'] (no duplicates), readOnly=True; full task task-c8f84517c72a audit survived SIGKILL with phases=['plan', 'execute', 'artifact']."
+  },
+  {
+    "id": "item-02-001",
+    "slice": "02-live-voice-turn",
+    "verdict": "pass",
+    "evidence": "Opening /voice made 0 getUserMedia calls (flags={'api': True, 'gum_0': True, 'idle_before': True, 'not_listening_before': True, 'alert_ok': True, 'listening_after': True}); clicking Start voice emitted alert 'Voice session vs-a7735165d0bf listening on conv-b0a83eac54ed.' and transitioned phase orb to LISTENING."
+  },
+  {
+    "id": "item-02-002",
+    "slice": "02-live-voice-turn",
+    "verdict": "pass",
+    "evidence": "Unauthenticated voice start/turn/stop all returned 401 without disclosure; Bob cross-owner calls returned [404, 404, 404]."
+  },
+  {
+    "id": "item-02-003",
+    "slice": "02-live-voice-turn",
+    "verdict": "pass",
+    "evidence": "Spoken turn persisted in same conversation conv-0aa8db867bf1 alongside typed turn (modalities=['text', 'text', 'voice', 'voice']) and survived SIGKILL restart."
+  },
+  {
+    "id": "item-02-004",
+    "slice": "02-live-voice-turn",
+    "verdict": "pass",
+    "evidence": "Stop with reason='barge-in' returned HTTP 200 (status=stopped); subsequent turn refused HTTP 409 ('Voice session vs-212c10ee0b5a is stopped. Start a new voice session to continue.')."
+  },
+  {
+    "id": "item-02-005",
+    "slice": "02-live-voice-turn",
+    "verdict": "pass",
+    "evidence": "Blank spoken transcript returned HTTP 400 ('Speak or enter a nonempty transcript before sending.') and kept turn count at 2."
+  },
+  {
+    "id": "item-03-001",
+    "slice": "03-personal-knowledge-capture",
+    "verdict": "pass",
+    "evidence": "Captured proposed note note-7511e5f7daf4 (status=proposed) linked to sourceConversationId=conv-0aa8db867bf1."
+  },
+  {
+    "id": "item-03-002",
+    "slice": "03-personal-knowledge-capture",
+    "verdict": "pass",
+    "evidence": "Unauthenticated knowledge calls returned 401 with zero disclosure; Bob search returned 0 of Alice's notes and Bob approve/reject returned 404/404."
+  },
+  {
+    "id": "item-03-003",
+    "slice": "03-personal-knowledge-capture",
+    "verdict": "pass",
+    "evidence": "Note note-7511e5f7daf4 transitioned proposed->confirmed; note-e31cf3b4dcf7 transitioned proposed->rejected; blank title refused HTTP 400."
+  },
+  {
+    "id": "item-03-004",
+    "slice": "03-personal-knowledge-capture",
+    "verdict": "pass",
+    "evidence": "Search/filter by q, topic, person ('Chad Fowler'), and status worked over API & UI; clicking note card populated approve/reject/supersede/attribute inputs with 'note-19f594c7e3b0'; notes survived SIGKILL restart."
+  },
+  {
+    "id": "item-04-001",
+    "slice": "04-digital-twin-and-attribution",
+    "verdict": "pass",
+    "evidence": "Superseded note-126f57796804 -> note-b87fec3c58c3; old note marked status=superseded validThrough=2026-12-06T08:34:13.906Z and excluded from default search; includeSuperseded=true returned full lineage."
+  },
+  {
+    "id": "item-04-002",
+    "slice": "04-digital-twin-and-attribution",
+    "verdict": "pass",
+    "evidence": "Attributed note-19f594c7e3b0 to Chad Fowler with portrait & YouTube URL (HTTP 201); GET /api/knowledge?person=Chad%20Fowler returned ['note-19f594c7e3b0']."
+  },
+  {
+    "id": "item-04-003",
+    "slice": "04-digital-twin-and-attribution",
+    "verdict": "pass",
+    "evidence": "GET /api/briefing?since=2026-12-01 returned 200 readOnly=True with 2 sessions, 4 tasks, 4 decisionChanges, 1 attributedSources; notes unchanged."
+  },
+  {
+    "id": "item-04-004",
+    "slice": "04-digital-twin-and-attribution",
+    "verdict": "pass",
+    "evidence": "Unauth returned 401; Bob supersede/attr returned 404/404 and Bob briefing leaked 0 Alice records; superseding proposed note refused HTTP 409; invalid URL attr refused HTTP 400."
+  },
+  {
+    "id": "item-04-005",
+    "slice": "04-digital-twin-and-attribution",
+    "verdict": "pass",
+    "evidence": "After SIGKILL restart: bi-temporal links (note-126f57796804<->note-b87fec3c58c3), Chad Fowler attribution on note-19f594c7e3b0, briefing sources, and task task-c8f84517c72a audit all intact."
+  },
+  {
+    "id": "item-04-006",
+    "slice": "04-digital-twin-and-attribution",
+    "verdict": "pass",
+    "evidence": "JSON-LD (200, graph=17 nodes, bad_ctx=[]) & N-Quads (200, 86 quads, bad_preds=[]) exported only Alice's notes with W3C PROV-O/Schema/SKOS/DC vocabularies and zero proprietary predicates; invalid format 'xml' refused HTTP 400."
+  },
+  {
+    "id": "item-05-001",
+    "slice": "05-multimodal-canvas",
+    "verdict": "pass",
+    "evidence": "Created all 4 modalities (diagram, slides, canvas, audio_transform) at version 1 linked to conv-0aa8db867bf1; primary canvasId=canvas-4c2a7de7bd53."
+  },
+  {
+    "id": "item-05-002",
+    "slice": "05-multimodal-canvas",
+    "verdict": "pass",
+    "evidence": "Saved v2 on canvas-4c2a7de7bd53; GET /api/canvas?canvasId=canvas-4c2a7de7bd53 returned chronological versions [1, 2] preserving v1 content intact."
+  },
+  {
+    "id": "item-05-003",
+    "slice": "05-multimodal-canvas",
+    "verdict": "pass",
+    "evidence": "API isolation ok (unauth=401, Bob=404); #canvas-sandbox has sandbox='allow-scripts' (no allow-same-origin); sandbox postMessage created v3 ('Edited from inside sandboxed iframe v3') and promoted insight note."
+  },
+  {
+    "id": "item-05-004",
+    "slice": "05-multimodal-canvas",
+    "verdict": "pass",
+    "evidence": "Promoted insight from canvas-4c2a7de7bd53 -> proposed note note-9330733d407d with sourceCanvasId=canvas-4c2a7de7bd53 and sourceConversationId=conv-0aa8db867bf1."
+  },
+  {
+    "id": "item-05-005",
+    "slice": "05-multimodal-canvas",
+    "verdict": "pass",
+    "evidence": "Unsupported modality 'hologram' refused HTTP 400 ('Supported modalities are diagram, slides, canvas, and audio_transform.'); blank create/edit refused HTTP 400/400 with 0 records appended."
+  }
+]
