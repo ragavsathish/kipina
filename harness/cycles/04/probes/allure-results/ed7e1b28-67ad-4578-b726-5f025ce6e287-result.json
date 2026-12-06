@@ -1,0 +1,50 @@
+{
+  "uuid": "ed7e1b28-67ad-4578-b726-5f025ce6e287",
+  "historyId": "kipina.probes.load",
+  "testCaseId": "kipina.probes.load",
+  "fullName": "kipina.probes.pre-production.load",
+  "name": "Service Latency & Load (200 reqs)",
+  "status": "passed",
+  "stage": "finished",
+  "statusDetails": {
+    "message": "651.9 req/s \u00b7 p50=12.0ms p95=24.0ms p99=32.0ms \u00b7 errors=0/200"
+  },
+  "start": 1796561816209,
+  "stop": 1796561816515,
+  "labels": [
+    {
+      "name": "lifecycle",
+      "value": "pre-production"
+    },
+    {
+      "name": "technique",
+      "value": "load"
+    },
+    {
+      "name": "tool",
+      "value": "kipina-probes"
+    },
+    {
+      "name": "suite",
+      "value": "kipina-hardening-ops"
+    },
+    {
+      "name": "candidate_sha256",
+      "value": "13a41afa4cfa21862285232afec77f7731e33b0e0bb21686c192ab4844edf56c"
+    }
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "name": "Service Latency & Load (200 reqs)",
+      "status": "passed",
+      "stage": "finished",
+      "start": 1796561816209,
+      "stop": 1796561816515,
+      "parameters": [],
+      "steps": [],
+      "attachments": []
+    }
+  ],
+  "attachments": []
+}

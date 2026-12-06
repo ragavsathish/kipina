@@ -1,0 +1,50 @@
+{
+  "uuid": "3ba8ca62-f2fa-48f9-976e-7745b408f25c",
+  "historyId": "kipina.probes.fuzz",
+  "testCaseId": "kipina.probes.fuzz",
+  "fullName": "kipina.probes.pre-production.fuzz",
+  "name": "Fuzzing, SQLi & XSS Escaping",
+  "status": "passed",
+  "stage": "finished",
+  "statusDetails": {
+    "message": "broken JSON, 120KB payload, SQLi & XSS HTML escaping checked; 0 failures"
+  },
+  "start": 1796561816450,
+  "stop": 1796561816515,
+  "labels": [
+    {
+      "name": "lifecycle",
+      "value": "pre-production"
+    },
+    {
+      "name": "technique",
+      "value": "fuzz"
+    },
+    {
+      "name": "tool",
+      "value": "kipina-probes"
+    },
+    {
+      "name": "suite",
+      "value": "kipina-hardening-ops"
+    },
+    {
+      "name": "candidate_sha256",
+      "value": "13a41afa4cfa21862285232afec77f7731e33b0e0bb21686c192ab4844edf56c"
+    }
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "name": "Fuzzing, SQLi & XSS Escaping",
+      "status": "passed",
+      "stage": "finished",
+      "start": 1796561816450,
+      "stop": 1796561816515,
+      "parameters": [],
+      "steps": [],
+      "attachments": []
+    }
+  ],
+  "attachments": []
+}

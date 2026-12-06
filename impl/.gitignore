@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.cpcache/
+*.db
+*.db-wal
+*.db-shm

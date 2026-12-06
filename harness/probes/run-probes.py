@@ -58,6 +58,7 @@ def start_server(db_path):
     env = os.environ.copy()
     env["PORT"] = str(PORT)
     env["KIPINA_DB_PATH"] = str(db_path)
+    env["KIPINA_TOKENS"] = "alice=alice-token,bob=bob-token"
     proc = subprocess.Popen(
         [str(IMPL / "start.sh")],
         cwd=str(IMPL),
@@ -335,7 +336,7 @@ def run_probes(out_dir: Path):
         st_h, h_raw, _, _ = req("GET", "/health")
         kill_server(proc, sig=signal.SIGTERM)
         proc = None
-        oversized = [str(p.relative_to(IMPL)) for p in IMPL.rglob("*") if p.is_file() and p.stat().st_size > 1_048_576 and ".cpcache" not in p.parts]
+        oversized = [str(p.relative_to(IMPL)) for p in IMPL.rglob("*") if p.is_file() and p.stat().st_size > 1_048_576 and ".cpcache" not in p.parts and "node_modules" not in p.parts]
         health_ok = (st_h == 200 and len(oversized) == 0)
         record(
             "Workload Health & Graceful SIGTERM",

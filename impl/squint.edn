@@ -1,0 +1,3 @@
+{:paths ["cljs"]
+ :output-dir "dist"
+ :extension ".mjs"}

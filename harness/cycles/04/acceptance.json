@@ -1,0 +1,11 @@
+{
+  "cycle": "04",
+  "decision": "accepted",
+  "accepted_at": "2026-12-06T12:52:44.940051Z",
+  "source_commit": "d7e65ed11d59ed74bdc24f72a6e50c058590c9f7",
+  "controller_commit": "e296fb9924f1ba2ea3643e0fad8cc6de868bc293",
+  "candidate_sha256": "13a41afa4cfa21862285232afec77f7731e33b0e0bb21686c192ab4844edf56c",
+  "score": "30/30",
+  "regen_scope": "C2-container (Kipin\u00e4 Core on Squint CLJS + @earendil-works/pi-durable)",
+  "ratification_scope": "whole-system (30/30 black-box + 7 hardening probes + sealed OCI)"
+}
