@@ -1,0 +1,47 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart LR
+  subgraph UI["1. Client Surfaces (ClojureDart / WebMCP)"]
+    U1["Workspace / Tailnet Entry"]
+    U2["Chat Composer"]
+    U3["Tasks Composer"]
+    U4["Voice Stage (Explicit Start / Barge-in)"]
+    U5["Journal & Knowledge Review"]
+  end
+
+  subgraph CMD["2. Commands (Blue)"]
+    C1["StartConversation"]
+    C2["SubmitTurn"]
+    C3["AdmitTask"]
+    C4["StartVoiceSession"]
+    C5["SubmitSpokenTurn"]
+    C6["StopVoiceSession"]
+    C7["CaptureNote"]
+    C8["ApproveNote / RejectNote"]
+  end
+
+  subgraph EVT["3. Immutable Domain Events (Orange · events.edn)"]
+    E1["ConversationStarted"]
+    E2["TurnRecorded (text)"]
+    E3["TaskAdmitted / TaskReused / TaskConflictRefused"]
+    E4["VoiceSessionStarted"]
+    E5["SpokenTurnRecorded (voice)"]
+    E6["VoiceSessionStopped"]
+    E7["KnowledgeNoteCaptured (proposed)"]
+    E8["KnowledgeNoteConfirmed / KnowledgeNoteRejected"]
+  end
+
+  subgraph RM["4. Read Models / Projections (Green)"]
+    R1["WorkspaceView (sessions + tasks)"]
+    R2["ConversationTranscriptView (TEXT + VOICE)"]
+    R3["VoiceStageView (phase + active session)"]
+    R4["PersonalKnowledgeView (notes + topics + search)"]
+  end
+
+  U1 --> C1 --> E1 --> R1
+  U2 --> C2 --> E2 --> R2
+  U3 --> C3 --> E3 --> R1
+  U4 --> C4 --> E4 --> R3
+  U4 --> C5 --> E5 --> R2
+  U4 --> C6 --> E6 --> R3
+  U5 --> C7 --> E7 --> R4
+  U5 --> C8 --> E8 --> R4

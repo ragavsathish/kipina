@@ -1,0 +1,32 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart LR
+  subgraph S1["1. Workspace Conversation"]
+    C1["StartConversation"]:::cmd --> E1["ConversationStarted"]:::ev
+    C2["SubmitTurn"]:::cmd --> E2["TurnRecorded + ToolActivityRecorded"]:::ev
+    C18["CompactContext"]:::cmd --> E18["ContextCompacted"]:::ev
+  end
+
+  subgraph S2["2. Live Voice Canvas"]
+    C5["StartVoiceSession"]:::cmd --> E5["VoiceSessionStarted"]:::ev
+    C6["SubmitSpokenTurn"]:::cmd --> E6["SpokenTurnRecorded + VisualPresentationRendered"]:::ev
+    C7["InterruptVoice (Barge-in)"]:::cmd --> E7["VoiceTurnInterrupted"]:::ev
+    C19["StopVoiceSession"]:::cmd --> E19["VoiceSessionStopped"]:::ev
+  end
+
+  subgraph S3["3. Workspace Task Board"]
+    C8["AdmitTask (idempotent)"]:::cmd --> E8["TaskAdmitted / TaskReused / TaskConflictRefused"]:::ev
+    C11["AttachTaskRouting"]:::cmd --> E11["TaskRoutingAttached"]:::ev
+    C12["RecordTaskProgress -> CompleteTask"]:::cmd --> E12["TaskProgressRecorded -> TaskCompleted"]:::ev
+  end
+
+  subgraph S45["4 & 5. Journal Review & Knowledge"]
+    C14["CaptureNote"]:::cmd --> E14["KnowledgeNoteCaptured (:proposed)"]:::ev
+    C15["ApproveNote / RejectNote"]:::cmd --> E15["KnowledgeNoteConfirmed / Rejected"]:::ev
+  end
+
+  subgraph S6["6. Audio Diagnostics"]
+    E19 -. "Automation" .-> E20["AudioDiagnosticRecorded"]:::ev
+  end
+
+  classDef cmd fill:#1d4ed8,stroke:#60a5fa,color:#fff
+  classDef ev fill:#c2410c,stroke:#fb923c,color:#fff

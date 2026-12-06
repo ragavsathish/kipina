@@ -24,7 +24,13 @@ bb harness/simulate-world.bb
 
 ## 2. Simulated Owner Day (`t=0 → t=19`, `20` Immutable Events)
 
+![Discovery World Simulation](diagrams/discovery-world-simulation.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/architecture/diagrams/discovery-world-simulation.mmd</code>, rendered to SVG)</summary>
+
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
 flowchart LR
   subgraph S1["1. Workspace Conversation"]
     C1["StartConversation"]:::cmd --> E1["ConversationStarted"]:::ev
@@ -57,6 +63,8 @@ flowchart LR
   classDef cmd fill:#1d4ed8,stroke:#60a5fa,color:#fff
   classDef ev fill:#c2410c,stroke:#fb923c,color:#fff
 ```
+
+</details>
 
 ---
 

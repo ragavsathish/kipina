@@ -11,7 +11,13 @@
 
 Shows who uses Kipinä and every external system outside Kipinä's boundary.
 
+![C4 C1 Context](diagrams/c4-c1-context.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/architecture/diagrams/c4-c1-context.mmd</code>, rendered to SVG)</summary>
+
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
 flowchart TB
   OWNER["Authenticated Owner<br/>[Person]<br/>Thinks out loud, reviews knowledge,<br/>delegates & inspects tasks"]
 
@@ -31,13 +37,21 @@ flowchart TB
   LOYLY -->|"Runs black-box checks<br/>[HTTP / CLI]"| KIPINA
 ```
 
+</details>
+
 ---
 
 ## 2. C2 — Container Diagram (Modular Monolith + ObneyAI Grain)
 
 Zooms into **Kipinä**. Every box is an independently runnable application or storage container on the single private host.
 
+![C4 C2 Containers](diagrams/c4-c2-containers.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/architecture/diagrams/c4-c2-containers.mmd</code>, rendered to SVG)</summary>
+
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
 flowchart LR
   OWNER["Authenticated Owner<br/>[Person]"]
   TS["Tailscale Serve<br/>[External System]"]
@@ -58,13 +72,21 @@ flowchart LR
   CORE -->|"Writes & evicts diagnostic audio<br/>[Local File I/O]"| VOL
 ```
 
+</details>
+
 ---
 
 ## 3. C3 — Component Diagram (Inside `Kipinä Core` on ObneyAI Grain)
 
 Zooms into the single **`Kipinä Core`** container. Each of the **6 Event-Stormed Bounded Contexts** maps to a cohesive **Grain Service Component** (`defschemas`, `defevent`, `defcommand`, `defreadmodel`, `defquery`, `defprocessor`), validated at boot by **`grain-event-model`** and coordinated via Grain's built-in **Event Bus / Pub-Sub**.
 
+![C4 C3 Components](diagrams/c4-c3-components.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/architecture/diagrams/c4-c3-components.mmd</code>, rendered to SVG)</summary>
+
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
 flowchart TB
   CLIENT["Kipinä Client [Container]"]
 
@@ -89,6 +111,8 @@ flowchart TB
   GRAIN -->|"Appends & tails events"| ESTORE
   GRAIN -->|"Materializes projections"| LMDB
 ```
+
+</details>
 
 ---
 

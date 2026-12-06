@@ -1,0 +1,19 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart LR
+  OWNER["Authenticated Owner<br/>[Person]"]
+  TS["Tailscale Serve<br/>[External System]"]
+
+  subgraph KIPINA_SYS["Kipinä [Software System — Single Private Host · Modular Monolith]"]
+    CLIENT["Kipinä Client<br/>[Container: ClojureDart / Flutter]<br/>Unified Voice, Chat, Tasks,<br/>Knowledge & Catch-Me-Up UI"]
+    CORE["Kipinä Core<br/>[Container: Clojure · ObneyAI Grain]<br/>Modular Monolith (Integrant):<br/>grain-core-v2, HTTP + WebMCP API,<br/>Pub/Sub, Todo Processors & 6 Contexts"]
+    ESTORE[("Grain Event Store<br/>[Container: grain-event-store-sqlite-v3]<br/>Embedded SQLite WAL, tenant-scoped events,<br/>indexed tags, Fressian & bounded compaction")]
+    LMDB[("Grain Read-Model Cache<br/>[Container: LMDB KV Store]<br/>Fast local projections &<br/>note_terms search index")]
+    VOL[("Local Audio Volume<br/>[Container: Host Filesystem]<br/>Private bounded 5-session<br/>diagnostic audio ring buffer")]
+  end
+
+  OWNER -->|"Uses unified UI<br/>[HTTPS]"| TS
+  TS -->|"Proxies authenticated requests<br/>[HTTP + Tailscale-User-Login]"| CLIENT
+  CLIENT -->|"Sends Commands & Queries<br/>[JSON / HTTP]"| CORE
+  CORE -->|"Appends & tails tenant events<br/>[SQLite WAL / Fressian]"| ESTORE
+  CORE -->|"Reads & updates projections<br/>[Local LMDB]"| LMDB
+  CORE -->|"Writes & evicts diagnostic audio<br/>[Local File I/O]"| VOL

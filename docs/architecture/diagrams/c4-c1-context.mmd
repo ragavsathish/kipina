@@ -1,0 +1,18 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart TB
+  OWNER["Authenticated Owner<br/>[Person]<br/>Thinks out loud, reviews knowledge,<br/>delegates & inspects tasks"]
+
+  KIPINA["Kipinä<br/>[Software System]<br/>Voice-first thinking companion,<br/>bi-temporal digital twin & durable workspace"]
+
+  TS["Tailscale Serve<br/>[External System]<br/>Private-network HTTPS proxy &<br/>zero-login owner identity edge"]
+  VOICE_EXT["Voice & Audio Pipeline<br/>[External System]<br/>Local STT, TTS, VAD &<br/>VoxLock / RNNoise filtering"]
+  LLM["LLM & Tool Runtime (Pi)<br/>[External System]<br/>Conversational turns, multimodal canvas<br/>generation & browser action traces"]
+  SOURCES["External Learning Sources<br/>[External System]<br/>YouTube talks, conferences &<br/>attributed teacher links (UR-07)"]
+  LOYLY["Löyly Verification Harness<br/>[External System]<br/>Side-repo affordances check,<br/>clean-room grading & probes"]
+
+  OWNER -->|"Talks, reviews & inspects<br/>[HTTPS via Tailnet]"| TS
+  TS -->|"Forwards verified identity<br/>[HTTP + Tailscale-User-Login]"| KIPINA
+  KIPINA -->|"Streams local audio & TTS<br/>[Local PCM / WebRTC]"| VOICE_EXT
+  KIPINA -->|"Dispatches turns & durable tasks<br/>[JSON / Subprocess]"| LLM
+  KIPINA -.->|"Stores clickable attribution links<br/>[HTTPS URLs]"| SOURCES
+  LOYLY -->|"Runs black-box checks<br/>[HTTP / CLI]"| KIPINA

@@ -1,0 +1,24 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart TB
+  CLIENT["Kipinä Client [Container]"]
+
+  subgraph CORE_BOX["Kipinä Core [Container: Clojure · ObneyAI Grain Modular Monolith]"]
+    AUTH["1. Identity & Access Boundary<br/>[Component: service/auth]<br/>Verifies Tailscale-User-Login / Bearer;<br/>enforces :authorized? & single-owner :tenant-id"]
+
+    CONV["2. Conversation & Context<br/>[Component: service/conversation]<br/>defcommand/defreadmodel:<br/>sessions, turns, uncertain gate, compaction hold"]
+    VOICE["3. Live Voice & Canvas<br/>[Component: service/voice]<br/>defcommand/defevent:<br/>opt-in, mute, barge-in (Q1), canvas transforms"]
+    TASK["4. Durable Task Delegation<br/>[Component: service/tasks]<br/>defcommand + defprocessor:<br/>idempotent admit, single-route, traces"]
+    TWIN["5. Digital Twin & Attribution<br/>[Component: service/digital_twin]<br/>defreadmodel/defquery:<br/>proposed review, bi-temporal supersede, UR-07, Catch-Me-Up"]
+    DIAG["6. Audio Diagnostics<br/>[Component: service/diagnostics]<br/>defprocessor:<br/>filter preference & 5-session FIFO eviction"]
+
+    GRAIN["Grain CQRS Engine & Event Bus<br/>[Component: grain-core-v2 + grain-event-model]<br/>Malli defschemas, command/query dispatch,<br/>in-process pub/sub, defprocessor & boot validation"]
+  end
+
+  ESTORE[("Grain Event Store<br/>[grain-event-store-sqlite-v3]")]
+  LMDB[("Read-Model Cache<br/>[LMDB]")]
+
+  CLIENT -->|"HTTP / WebMCP commands & queries"| AUTH
+  AUTH --> CONV & VOICE & TASK & TWIN & DIAG
+  CONV & VOICE & TASK & TWIN & DIAG -->|"Emits defevent / runs defreadmodel"| GRAIN
+  GRAIN -->|"Appends & tails events"| ESTORE
+  GRAIN -->|"Materializes projections"| LMDB

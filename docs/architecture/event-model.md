@@ -11,7 +11,13 @@ Behavioral invariants: [`specs/kipina-event-model.allium`](../../specs/kipina-ev
 
 ## 1. End-to-End Timeline (Left → Right)
 
+![Event Model](diagrams/event-model.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/architecture/diagrams/event-model.mmd</code>, rendered to SVG)</summary>
+
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
 flowchart LR
   subgraph UI["1. Client Surfaces (ClojureDart / WebMCP)"]
     U1["Workspace / Tailnet Entry"]
@@ -59,6 +65,8 @@ flowchart LR
   U5 --> C7 --> E7 --> R4
   U5 --> C8 --> E8 --> R4
 ```
+
+</details>
 
 ## 2. Slice Matrix (Given / When / Then)
 

@@ -2,13 +2,21 @@
 
 Kipinä captures Discovery through **four correlated mental models** using **only open standards** (**Gherkin + EARS** `.feature` files and **Allium 3** `.allium` files — zero custom EDN schemas), verified by `./harness/verify.sh` and executed directly by `kipina.event-model-test`:
 
+![Requirements Correlation](diagrams/requirements-correlation.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/architecture/diagrams/requirements-correlation.mmd</code>, rendered to SVG)</summary>
+
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 32, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
 flowchart LR
   UR["1. User Requirements (UR-01..06)<br/>Traditional User Stories<br/>docs/wiki/requirements.md"] --> SR["2. System Requirements (SR-*)<br/>EARS Rules + Gherkin Scenarios<br/>specs/discovery-requirements.feature"]
   SR <--> EM["3. Event Model<br/>Commands / Events / Guarantees<br/>specs/kipina-event-model.allium"]
   NFR["4. Non-Functional Requirements (NFR-01..05)<br/>EARS + Gherkin NFR-ACs<br/>specs/discovery-nfr.feature"] --> SP["Technical Discovery Spikes (T1–T9)<br/>Hybrid SQLite WAL + Runtime Risks<br/>docs/architecture/technical-discovery.md"]
   SR -. "Executed directly by pure decider" .-> DEC["kipina.decider<br/>18 Gherkin GWT scenarios (0 I/O)"]
 ```
+
+</details>
 
 ---
 
