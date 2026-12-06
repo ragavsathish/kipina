@@ -791,3 +791,57 @@ test("Live @earendil-works/pi-ai LLM wiring (text + voice turns via faux provide
   }
 });
 
+test("Agent Client Protocol (ACP) JSON-RPC 2.0 delegation in Bounded Context #4 (@earendil-works/pi-durable + KIPINA_ACP_CMD)", async () => {
+  const tmp = makeTempDir();
+  const dbPath = join(tmp, "acp.db");
+  const prevAcp = process.env.KIPINA_ACP_CMD;
+  process.env.KIPINA_ACP_CMD = `${process.execPath} test/mock-acp-agent.mjs`;
+
+  const app = await start_app({
+    port: 0,
+    dbPath,
+    tokenMap: load_token_map({ KIPINA_TOKENS: "alice=alice-token" }),
+  });
+  const baseUrl = `http://127.0.0.1:${app.port}`;
+  try {
+    const adm = await jsonReq(baseUrl, "/api/tasks", {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { requestId: "req-acp-1", workspace: "main", instruction: "Audit bounded context #4 via ACP" },
+    });
+    assert.equal(adm.status, 201);
+    const taskId = adm.json.taskId;
+
+    const runRes = await jsonReq(baseUrl, `/api/tasks/${taskId}/run`, {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: {},
+    });
+    assert.equal(runRes.status, 200);
+    assert.equal(runRes.json.task.status, "completed");
+
+    // Verify streamed ACP tool_call trace was persisted durably
+    assert.ok(
+      runRes.json.task.traces.some((tr) => tr.summary.includes("[acp:tool_call] inspect_workspace (completed)")),
+      `Expected ACP tool_call trace in ${JSON.stringify(runRes.json.task.traces)}`
+    );
+
+    // Verify execution artifact captured the ACP agent summary
+    const art = await jsonReq(baseUrl, `/api/tasks/${taskId}/artifacts/execution-report.json`, { headers: ALICE_AUTH });
+    assert.equal(art.status, 200);
+    assert.equal(art.json.executionSummary, "[acp:mock-pi-acp] Executed: Audit bounded context #4 via ACP");
+
+    // Verify read-only pi-durable audit replay recorded acpAgent
+    const audit = await jsonReq(baseUrl, `/api/tasks/${taskId}/audit`, { headers: ALICE_AUTH });
+    assert.equal(audit.status, 200);
+    assert.deepEqual(audit.json.phases, ["plan", "execute", "artifact"]);
+    assert.ok(audit.json.entries.some((e) => e.data.phase === "execute" && e.data.acpAgent === "mock-pi-acp"));
+  } finally {
+    if (prevAcp === undefined) delete process.env.KIPINA_ACP_CMD;
+    else process.env.KIPINA_ACP_CMD = prevAcp;
+    await app.stop();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+

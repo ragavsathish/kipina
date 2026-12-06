@@ -1,5 +1,6 @@
 (ns kipina.service.tasks
-  (:require [kipina.store :as store]
+  (:require [kipina.acp :as acp]
+            [kipina.store :as store]
             [kipina.service.conversation :as conv]
             ["@earendil-works/pi-durable" :refer [Harness defineTask defineEntry createRegistry defineExtension]]
             ["@earendil-works/pi-durable/storage/sqlite/node" :refer [openNodeSqliteStorage]]
@@ -140,35 +141,53 @@
                                 (js-await (abortable-sleep delay-ms (.-signal runtime)))
                                 (not (and (.-signal runtime) (.-aborted (.-signal runtime)))))]
                  (when proceed?
-                   (js-await
-                    (.commit runtime
-                             (^:async fn [tx current]
-                               (let [ccp (.-checkpoint (.-state current))
-                                     ts (store/now-iso)
-                                     audit-data #js {:phase "execute"
-                                                     :taskId (.-taskId ccp)
-                                                     :ownerId (.-ownerId ccp)
-                                                     :workspace (.-workspace ccp)
-                                                     :instruction (.-instruction ccp)
-                                                     :status "completed"
-                                                     :restarts (or (.-restarts current) 0)
-                                                     :at ts}]
-                                 (js-await (.appendEntry tx AuditEntry (.-conversationId current) #js {:data audit-data}))
-                                 #js {:status "running"
-                                      :checkpoint #js {:phase "artifact"
+                   (let [acp-cmd (acp/configured-cmd)
+                         acp-res (when acp-cmd
+                                   (js-await (acp/run-acp-prompt acp-cmd (js/process.cwd) (.-instruction cp) 15000)))
+                         exec-summary (if (and acp-res (:ok acp-res))
+                                        (:summary acp-res)
+                                        (str "Executed: " (.-instruction cp)))]
+                     (when (and acp-res (:traces acp-res) (> (.-length (:traces acp-res)) 0))
+                       ((.-withTx store)
+                        (fn [tx-db]
+                          (let [ts (store/now-iso)
+                                seq-atom (atom (.-m (.get (.prepare tx-db "SELECT COALESCE(MAX(seq), 0) AS m FROM task_traces WHERE task_id = ? AND owner_id = ?") tid oid)))]
+                            (doseq [tr (:traces acp-res)]
+                              (let [next-seq (swap! seq-atom inc)]
+                                (.run (.prepare tx-db "INSERT INTO task_traces (id, task_id, owner_id, seq, action, summary, url, screenshot_ref, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?)")
+                                      (store/new-id "trace") tid oid next-seq "acp" tr ts)))))))
+                     (js-await
+                      (.commit runtime
+                               (^:async fn [tx current]
+                                 (let [ccp (.-checkpoint (.-state current))
+                                       ts (store/now-iso)
+                                       audit-data #js {:phase "execute"
                                                        :taskId (.-taskId ccp)
                                                        :ownerId (.-ownerId ccp)
                                                        :workspace (.-workspace ccp)
                                                        :instruction (.-instruction ccp)
-                                                       :stepDelayMs (or (.-stepDelayMs ccp) 0)
-                                                       :planSummary (.-planSummary ccp)
-                                                       :executionSummary (str "Executed: " (.-instruction ccp))
-                                                       :completedPhases #js ["plan" "execute"]}}))
-                             context))
-                   (sync-phase-to-store! store oid tid "artifact"
-                                         #js {:restarts restarts
-                                              :progressSummary "Execute phase committed"
-                                              :percent 67}))))
+                                                       :status "completed"
+                                                       :acpAgent (when (and acp-res (:ok acp-res)) (:agent acp-res))
+                                                       :restarts (or (.-restarts current) 0)
+                                                       :at ts}]
+                                   (js-await (.appendEntry tx AuditEntry (.-conversationId current) #js {:data audit-data}))
+                                   #js {:status "running"
+                                        :checkpoint #js {:phase "artifact"
+                                                         :taskId (.-taskId ccp)
+                                                         :ownerId (.-ownerId ccp)
+                                                         :workspace (.-workspace ccp)
+                                                         :instruction (.-instruction ccp)
+                                                         :stepDelayMs (or (.-stepDelayMs ccp) 0)
+                                                         :planSummary (.-planSummary ccp)
+                                                         :executionSummary exec-summary
+                                                         :completedPhases #js ["plan" "execute"]}}))
+                               context))
+                     (sync-phase-to-store! store oid tid "artifact"
+                                           #js {:restarts restarts
+                                                :progressSummary (if (and acp-res (:ok acp-res))
+                                                                   (str "ACP execute committed (" (:agent acp-res) "): " exec-summary)
+                                                                   "Execute phase committed")
+                                                :percent 67})))))
 
              "artifact"
              (^:async fn [task runtime context]
@@ -181,6 +200,7 @@
                                      :instruction (.-instruction cp)
                                      :phases #js ["plan" "execute" "artifact"]
                                      :restarts restarts
+                                     :executionSummary (or (.-executionSummary cp) "")
                                      :summary (str "Completed durable task " tid " for workspace " (.-workspace cp))}]
                  (js-await
                   (.commit runtime

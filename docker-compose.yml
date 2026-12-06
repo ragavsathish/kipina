@@ -16,6 +16,8 @@ services:
       KIPINA_LLM_PROVIDER: '${KIPINA_LLM_PROVIDER:-}'
       KIPINA_LLM_MODEL: '${KIPINA_LLM_MODEL:-}'
       KIPINA_LLM_API_KEY: '${KIPINA_LLM_API_KEY:-}'
+      # Optional Agent Client Protocol (ACP) stdio agent for Context #4 tasks (e.g. pi-acp)
+      KIPINA_ACP_CMD: '${KIPINA_ACP_CMD:-}'
     volumes:
       - kipina_data:/data
     read_only: true
