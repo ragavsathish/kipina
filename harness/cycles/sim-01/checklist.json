@@ -1,0 +1,36 @@
+{
+  "cycle": "sim-01",
+  "total": 6,
+  "items": [
+    {
+      "id": "item-sim-001",
+      "slice": "simulators-world",
+      "title": "LLM simulator serves realistic OpenAI and Anthropic responses including SSE streaming, tool calls, and rate-limit headers"
+    },
+    {
+      "id": "item-sim-002",
+      "slice": "simulators-world",
+      "title": "LLM simulator injects realistic upstream faults and latency via its control plane"
+    },
+    {
+      "id": "item-sim-003",
+      "slice": "simulators-world",
+      "title": "ACP JSON-RPC 2.0 simulator models realistic multi-step tool execution, cancellation, failure, and crash modes"
+    },
+    {
+      "id": "item-sim-004",
+      "slice": "simulators-world",
+      "title": "Tailscale Serve proxy simulator forwards realistic Tailscale identity headers and supports spoof-header attack injection"
+    },
+    {
+      "id": "item-sim-005",
+      "slice": "simulators-world",
+      "title": "Air-gapped Compose topology passes L\u00f6yly sandbox validation with zero internet egress"
+    },
+    {
+      "id": "item-sim-006",
+      "slice": "simulators-world",
+      "title": "Simulators World is zero-dependency, self-contained, and strictly under anti-bloat limits"
+    }
+  ]
+}

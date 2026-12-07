@@ -1,0 +1,21 @@
+{
+  "cycle": "sim-01",
+  "approved": true,
+  "regen_scope": "simulators-world",
+  "regenerated_files": [
+    "harness/simulators/llm-sim.mjs",
+    "harness/simulators/acp-sim.mjs",
+    "harness/simulators/tailscale-sim.mjs",
+    "harness/simulators/compose.yml"
+  ],
+  "ratification_scope": "whole-simulators-world",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "72fc6ec8840e3e43c534bee2da22059a00132b36",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "6cc0859a092764bbbaaacd4f7d9c5c0bf78c7e95",
+  "item_count": 6,
+  "models": {
+    "builder": "pro",
+    "grader": "flash"
+  }
+}

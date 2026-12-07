@@ -1,0 +1,32 @@
+[
+  {
+    "id": "item-sim-001",
+    "verdict": "pass",
+    "evidence": "Verified llm-sim.mjs live over HTTP on ephemeral local port: GET /health returned {ok:true, simulator:'llm-sim'}; GET /v1/models returned OpenAI and Anthropic model objects (sim-gpt-4o, gpt-4o, gpt-4o-mini, sim-claude-sonnet, claude-sonnet-4-20250514); POST /v1/chat/completions and POST /v1/messages returned HTTP 200 with x-request-id and decrementing x-ratelimit-remaining-requests headers, token usage counts, and deterministic replies; stream:true returned text/event-stream SSE chunks ending in 'data: [DONE]'; tools declaration returned valid protocol-conformant tool_calls referencing get_weather with finish_reason 'tool_calls'; GET /_sim/state reported all 4 recorded requests in order."
+  },
+  {
+    "id": "item-sim-002",
+    "verdict": "pass",
+    "evidence": "Verified llm-sim.mjs fault injection via POST /_sim/control: mode='rate_limit_429' returned HTTP 429 with retry-after:'1' and rate_limit_error payload; mode='error_503' returned HTTP 503 with overloaded_error payload; mode='malformed' returned HTTP 200 with truncated invalid JSON; mode='ok', delayMs:120, reset:true cleared GET /_sim/state request log (0 requests), enforced latency (145ms elapsed), and restored deterministic HTTP 200 completions."
+  },
+  {
+    "id": "item-sim-003",
+    "verdict": "pass",
+    "evidence": "Verified acp-sim.mjs over stdio JSON-RPC 2.0: default ok mode handled initialize -> session/new -> session/prompt, streaming session/update notifications (tool_call in_progress -> completed -> agent_message_chunk) before returning stopReason:'end_turn'; ACP_SIM_MODE=slow with session/cancel finished in-flight prompt with stopReason:'cancelled'; ACP_SIM_MODE=fail returned JSON-RPC error code -32000; ACP_SIM_MODE=crash terminated with exit code 137."
+  },
+  {
+    "id": "item-sim-004",
+    "verdict": "pass",
+    "evidence": "Verified tailscale-sim.mjs against both an HTTP echo backend and live Kipinä server: forwarded Tailscale-User-Login ('alice'), Tailscale-User-Name ('Alice Tailscale'), Tailscale-User-Profile-Pic, and X-Forwarded-Proto ('https'); live Kipinä GET /api/workspace through proxy returned HTTP 200 for owner 'alice'; POST /_sim/control with spoofHeader:{'X-Owner':'bob'} caused live Kipinä GET /api/workspace to refuse with HTTP 401."
+  },
+  {
+    "id": "item-sim-005",
+    "verdict": "pass",
+    "evidence": "Verified /home/antigravity/ragavsathish/loyly/bin/loyly-clj sandbox validate-compose /tmp/kipina-sim-01/grading-room/harness/simulators/compose.yml app exited 0 with services app:'kipina:cycle-06' and oxigraph:'ghcr.io/oxigraph/oxigraph:v0.5.13'; manifest defines internal:true default network, read_only:true, cap_drop ALL, no host port bindings, and no host bind mounts."
+  },
+  {
+    "id": "item-sim-006",
+    "verdict": "pass",
+    "evidence": "Verified zero external npm dependencies (no node_modules or package.json under /tmp/kipina-sim-01/grading-room/), all 4 candidate files well under 1 MB (acp-sim.mjs 6055 B, compose.yml 890 B, llm-sim.mjs 21090 B, tailscale-sim.mjs 10131 B), and smoke-simulators.mjs ran cleanly against the extracted candidate on Node v22.23.5 returning {ok:true, simulators:['llm-sim','tailscale-sim','acp-sim'], checks:'all_passed'}."
+  }
+]
