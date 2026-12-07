@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync, execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -843,5 +843,125 @@ test("Agent Client Protocol (ACP) JSON-RPC 2.0 delegation in Bounded Context #4 
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("Repo-agnostic Raw Discovery Export (GET /api/raw/export + bin/kipina-pull-raw)", async () => {
+  const tmp = makeTempDir();
+  const dbPath = join(tmp, "raw-export.db");
+  const targetRawDir = join(tmp, "external-repo", "raw");
+  const app = await start_app({
+    port: 0,
+    dbPath,
+    tokenMap: load_token_map({ KIPINA_TOKENS: "alice=alice-token,bob=bob-token" }),
+  });
+  const baseUrl = `http://127.0.0.1:${app.port}`;
+  try {
+    // 401 when unauthenticated, 400 when topic missing
+    const unauth = await jsonReq(baseUrl, "/api/raw/export?topic=my-new-repo");
+    assert.equal(unauth.status, 401);
+    const missing = await jsonReq(baseUrl, "/api/raw/export", { headers: ALICE_AUTH });
+    assert.equal(missing.status, 400);
+
+    // 1. Capture a tagged discovery conversation + voice turn
+    const conv = await jsonReq(baseUrl, "/api/conversations", {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { title: "Discovery Interview #my-new-repo" },
+    });
+    assert.equal(conv.status, 201);
+    const convId = conv.json.conversationId;
+
+    const vs = await jsonReq(baseUrl, `/api/conversations/${convId}/voice`, {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: {},
+    });
+    assert.equal(vs.status, 201);
+    const spoken = await jsonReq(baseUrl, `/api/voice/${vs.json.voiceSessionId}/turns`, {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { transcript: "We want immutable raw capture from Kipina into any repo." },
+    });
+    assert.equal(spoken.status, 201);
+
+    // 2. Capture a tagged Digital Twin note + attribution
+    const note = await jsonReq(baseUrl, "/api/knowledge", {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: {
+        title: "Universal Raw Inbox",
+        summary: "Tag voice/chat turns by project slug and pull into any repo raw/.",
+        topics: ["my-new-repo", "discovery"],
+        conversationId: convId,
+        evidenceQuote: "immutable raw capture from Kipina into any repo",
+      },
+    });
+    assert.equal(note.status, 201);
+    const attr = await jsonReq(baseUrl, `/api/knowledge/${note.json.noteId}/attributions`, {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: {
+        person: "Alberto Brandolini",
+        source: "Event Storming",
+        conference: "DDD Europe 2019",
+        url: "https://www.youtube.com/watch?v=mLXQIYEwK24",
+      },
+    });
+    assert.equal(attr.status, 201);
+
+    // 3. Export bundle via HTTP and verify schema + owner isolation
+    const bundle = await jsonReq(baseUrl, "/api/raw/export?topic=my-new-repo", { headers: ALICE_AUTH });
+    assert.equal(bundle.status, 200);
+    assert.equal(bundle.json.schema, "kipina.raw-bundle.v1");
+    assert.equal(bundle.json.noteCount, 1);
+    assert.equal(bundle.json.conversationCount, 1);
+    assert.ok(bundle.json.files.some((f) => f.path.startsWith("interviews/")));
+    assert.ok(bundle.json.files.some((f) => f.path.startsWith("notes/")));
+    assert.ok(bundle.json.files.some((f) => f.path.startsWith("sources/")));
+    assert.ok(bundle.json.files.some((f) => f.path === "provenance.jsonld"));
+
+    const bobBundle = await jsonReq(baseUrl, "/api/raw/export?topic=my-new-repo", { headers: BOB_AUTH });
+    assert.equal(bobBundle.status, 200);
+    assert.equal(bobBundle.json.noteCount, 0);
+    assert.equal(bobBundle.json.conversationCount, 0);
+
+    // 4. Pull into an arbitrary external repo directory via bin/kipina-pull-raw (async execFile so server event loop stays free)
+    const cliPath = join(process.cwd(), "..", "bin", "kipina-pull-raw");
+    const runCli = (args) =>
+      new Promise((resolve) => {
+        execFile(process.execPath, [cliPath, ...args], { encoding: "utf8" }, (err, stdout, stderr) => {
+          resolve({ status: err ? err.code || 1 : 0, stdout: stdout || "", stderr: stderr || "" });
+        });
+      });
+
+    const pull1 = await runCli(["--url", baseUrl, "--token", "alice-token", "--topic", "my-new-repo", "--out", targetRawDir]);
+    assert.equal(pull1.status, 0, pull1.stderr);
+    const res1 = JSON.parse(pull1.stdout);
+    assert.equal(res1.ok, true);
+    assert.equal(res1.written.length, 4);
+    assert.equal(res1.totalFiles, 4);
+
+    // Verify SHA256SUMS passes standard sha256sum -c
+    const chk = spawnSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: targetRawDir, encoding: "utf8" });
+    assert.equal(chk.status, 0, chk.stderr + chk.stdout);
+
+    // 5. Idempotent re-pull -> 0 written, 4 unchanged
+    const pull2 = await runCli(["--url", baseUrl, "--token", "alice-token", "--topic", "my-new-repo", "--out", targetRawDir]);
+    assert.equal(pull2.status, 0, pull2.stderr);
+    const res2 = JSON.parse(pull2.stdout);
+    assert.equal(res2.written.length, 0);
+    assert.equal(res2.unchanged.length, 4);
+
+    // 6. Tamper an immutable raw file -> CLI MUST refuse to overwrite
+    const firstInterview = res1.written.find((p) => p.startsWith("interviews/"));
+    writeFileSync(join(targetRawDir, firstInterview), "TAMPERED\n", "utf8");
+    const pull3 = await runCli(["--url", baseUrl, "--token", "alice-token", "--topic", "my-new-repo", "--out", targetRawDir]);
+    assert.notEqual(pull3.status, 0);
+    assert.match(pull3.stderr, /Refusing to overwrite immutable raw file/);
+  } finally {
+    await app.stop();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 
 

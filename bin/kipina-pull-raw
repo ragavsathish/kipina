@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * kipina-pull-raw — Repo-agnostic pull CLI for Löyly Discovery `raw/` capture.
+ *
+ * Pulls a topic-filtered immutable raw bundle (`kipina.raw-bundle.v1`) from any
+ * Kipinä instance into `<out>` (typically `<any-repo>/raw/`), verifying every
+ * file's SHA-256, refusing to overwrite existing immutable files whose bytes
+ * differ, and writing a verified `SHA256SUMS` manifest.
+ *
+ * Usage:
+ *   kipina-pull-raw --topic <slug> --out <dir> [--url http://127.0.0.1:8921] [--token <bearer>]
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+function usage() {
+  console.error(
+    "Usage: kipina-pull-raw --topic <project-slug> --out <target-raw-dir> [--url http://127.0.0.1:8921] [--token <bearer>]"
+  );
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const opts = {
+    url: process.env.KIPINA_URL || "http://127.0.0.1:8921",
+    token: process.env.KIPINA_TOKEN || "",
+    topic: "",
+    out: "",
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--url" && argv[i + 1]) opts.url = argv[++i];
+    else if (a === "--token" && argv[i + 1]) opts.token = argv[++i];
+    else if (a === "--topic" && argv[i + 1]) opts.topic = argv[++i];
+    else if (a === "--out" && argv[i + 1]) opts.out = argv[++i];
+    else if (a === "-h" || a === "--help") usage();
+    else {
+      console.error(`Unknown argument: ${a}`);
+      usage();
+    }
+  }
+  if (!opts.topic.trim() || !opts.out.trim()) usage();
+  return opts;
+}
+
+function sha256Text(s) {
+  return crypto.createHash("sha256").update(s, "utf8").digest("hex");
+}
+
+function sha256File(p) {
+  return crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+}
+
+function walkFiles(dir, base = dir, acc = []) {
+  if (!fs.existsSync(dir)) return acc;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    const rel = path.relative(base, full).split(path.sep).join("/");
+    if (entry.isDirectory()) {
+      walkFiles(full, base, acc);
+    } else if (entry.isFile() && rel !== "SHA256SUMS") {
+      acc.push({ rel, full });
+    }
+  }
+  return acc;
+}
+
+function assertSafeRelPath(rel) {
+  if (!rel || path.isAbsolute(rel) || rel.includes("..") || rel.includes("\\")) {
+    throw new Error(`Unsafe relative path in bundle: ${rel}`);
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const baseUrl = opts.url.replace(/\/+$/, "");
+  const endpoint = `${baseUrl}/api/raw/export?topic=${encodeURIComponent(opts.topic.trim())}`;
+  const headers = { Accept: "application/json" };
+  if (opts.token) headers["Authorization"] = `Bearer ${opts.token}`;
+
+  const res = await fetch(endpoint, { headers });
+  const data = await res.json().catch(() => ({ ok: false, message: `HTTP ${res.status}` }));
+  if (!res.ok || !data.ok) {
+    console.error(`kipina-pull-raw failed (${res.status}): ${data.message || data.error || "unknown error"}`);
+    process.exit(1);
+  }
+  if (data.schema !== "kipina.raw-bundle.v1" || !Array.isArray(data.files)) {
+    console.error(`Unexpected bundle schema: ${data.schema}`);
+    process.exit(1);
+  }
+
+  const outDir = path.resolve(opts.out);
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const written = [];
+  const unchanged = [];
+  const updated = [];
+
+  for (const f of data.files) {
+    assertSafeRelPath(f.path);
+    const actualSha = sha256Text(f.content);
+    if (actualSha !== f.sha256) {
+      console.error(`Checksum mismatch in bundle for ${f.path}: expected ${f.sha256}, got ${actualSha}`);
+      process.exit(1);
+    }
+    const target = path.join(outDir, f.path);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    if (fs.existsSync(target)) {
+      const existingSha = sha256File(target);
+      if (existingSha === f.sha256) {
+        unchanged.push(f.path);
+        continue;
+      }
+      if (f.path === "provenance.jsonld") {
+        fs.writeFileSync(target, f.content, "utf8");
+        updated.push(f.path);
+        continue;
+      }
+      console.error(
+        `Refusing to overwrite immutable raw file ${target} (existing sha256=${existingSha}, incoming=${f.sha256}).`
+      );
+      process.exit(1);
+    }
+    fs.writeFileSync(target, f.content, "utf8");
+    written.push(f.path);
+  }
+
+  // Recompute sorted SHA256SUMS across all files in outDir
+  const allFiles = walkFiles(outDir).sort((a, b) => a.rel.localeCompare(b.rel));
+  const sumsText = allFiles.map((x) => `${sha256File(x.full)}  ${x.rel}`).join("\n") + (allFiles.length ? "\n" : "");
+  const sumsPath = path.join(outDir, "SHA256SUMS");
+  fs.writeFileSync(sumsPath, sumsText, "utf8");
+
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        schema: data.schema,
+        topic: data.topic,
+        outDir,
+        noteCount: data.noteCount,
+        conversationCount: data.conversationCount,
+        written,
+        updated,
+        unchanged,
+        totalFiles: allFiles.length,
+        sha256sumsPath: sumsPath,
+      },
+      null,
+      2
+    )
+  );
+}
+
+main().catch((err) => {
+  console.error(err?.stack || String(err));
+  process.exit(1);
+});

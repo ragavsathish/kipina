@@ -1,5 +1,6 @@
 (ns kipina.service.digital-twin
-  (:require [kipina.store :as store]
+  (:require ["node:crypto" :as crypto]
+            [kipina.store :as store]
             [kipina.vocab :as vocab]
             [kipina.oxigraph :as oxigraph]
             [kipina.service.conversation :as conv]))
@@ -493,3 +494,155 @@
              :noteCount (.-length notes)
              :body nq
              :message "Exported personal knowledge."}))))))
+
+(defn- sha256-utf8 [text]
+  (.digest (.update (crypto/createHash "sha256") (str text) "utf8") "hex"))
+
+(defn- iso-date-prefix [iso]
+  (let [s (str (or iso ""))]
+    (if (>= (.-length s) 10) (.slice s 0 10) "undated")))
+
+(defn- yaml-str [v]
+  (js/JSON.stringify (str (or v ""))))
+
+(defn- render-note-markdown [topic note]
+  (let [lines ["---"
+               (str "urn: " (yaml-str (str "urn:kipina:note:" (:noteId note))))
+               (str "topic: " (yaml-str topic))
+               (str "title: " (yaml-str (:title note)))
+               (str "status: " (yaml-str (:status note)))
+               (str "created_at: " (yaml-str (:createdAt note)))
+               (str "system_from: " (yaml-str (:systemFrom note)))]]
+    (when (:validFrom note)
+      (.push lines (str "valid_from: " (yaml-str (:validFrom note)))))
+    (when (:validThrough note)
+      (.push lines (str "valid_through: " (yaml-str (:validThrough note)))))
+    (when (:supersedesNoteId note)
+      (.push lines (str "supersedes: " (yaml-str (str "urn:kipina:note:" (:supersedesNoteId note))))))
+    (when (:sourceConversationId note)
+      (.push lines (str "source_conversation: " (yaml-str (str "urn:kipina:conversation:" (:sourceConversationId note))))))
+    (.push lines (str "topics: " (js/JSON.stringify (:topics note))))
+    (.push lines "---")
+    (.push lines "")
+    (.push lines (str "# " (:title note)))
+    (.push lines "")
+    (.push lines (str (:summary note)))
+    (when (:evidenceQuote note)
+      (.push lines "")
+      (.push lines "## Verbatim Evidence")
+      (.push lines "")
+      (.push lines (str "> " (:evidenceQuote note))))
+    (when (pos? (.-length (:attributions note)))
+      (.push lines "")
+      (.push lines "## Attributions")
+      (.push lines "")
+      (doseq [a (:attributions note)]
+        (.push lines (str "- **" (:person a) "**"
+                          (when (:source a) (str " — *" (:source a) "*"))
+                          (when (:conference a) (str " (" (:conference a) ")"))
+                          (when (:url a) (str " — " (:url a)))))))
+    (.push lines "")
+    (.join lines "\n")))
+
+(defn- render-conversation-markdown [topic conv-row turns]
+  (let [lines ["---"
+               (str "urn: " (yaml-str (str "urn:kipina:conversation:" (.-id conv-row))))
+               (str "topic: " (yaml-str topic))
+               (str "title: " (yaml-str (.-title conv-row)))
+               (str "created_at: " (yaml-str (.-created_at conv-row)))
+               (str "turn_count: " (.-length turns))
+               "---"
+               ""
+               (str "# " (.-title conv-row))
+               ""]]
+    (doseq [t turns]
+      (.push lines (str "### [" (.-seq t) "] " (.-author t) " (" (.-modality t) " · " (.-created_at t) ")"))
+      (.push lines "")
+      (.push lines (str (.-message t)))
+      (.push lines ""))
+    (.join lines "\n")))
+
+(defn- render-sources-markdown [topic note]
+  (let [lines ["---"
+               (str "urn: " (yaml-str (str "urn:kipina:sources:" (:noteId note))))
+               (str "note_urn: " (yaml-str (str "urn:kipina:note:" (:noteId note))))
+               (str "topic: " (yaml-str topic))
+               "---"
+               ""
+               (str "# Attributed Sources — " (:title note))
+               ""]]
+    (doseq [a (:attributions note)]
+      (.push lines (str "- **Person:** " (:person a)))
+      (when (:source a) (.push lines (str "  - **Work:** " (:source a))))
+      (when (:conference a) (.push lines (str "  - **Venue:** " (:conference a))))
+      (when (:url a) (.push lines (str "  - **URL:** " (:url a))))
+      (.push lines (str "  - **Captured:** " (:createdAt a)))
+      (.push lines ""))
+    (.join lines "\n")))
+
+(defn- title-matches-topic? [title topic-lc]
+  (let [t (.toLowerCase (str (or title "")))]
+    (or (.includes t (str "#" topic-lc))
+        (.includes t (str "[" topic-lc "]")))))
+
+(defn export-raw-bundle [store owner-id topic-raw]
+  (let [topic (.trim (str (or topic-raw "")))
+        topic-lc (.toLowerCase topic)]
+    (if (= topic "")
+      {:ok false
+       :status 400
+       :error "MissingTopic"
+       :message "Provide a nonempty ?topic=<project-slug> query parameter to export a raw discovery bundle."}
+      (let [db (.-db store)
+            all-note-rows (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? AND status != 'rejected' ORDER BY created_at ASC, rowid ASC") owner-id)
+            matched-notes []
+            conv-ids (js/Set.)]
+        (doseq [r all-note-rows]
+          (let [note (row->note db owner-id r)
+                has-topic? (.some (:topics note) (fn [t] (= (.toLowerCase (str t)) topic-lc)))]
+            (when has-topic?
+              (.push matched-notes note)
+              (when (:sourceConversationId note)
+                (.add conv-ids (:sourceConversationId note))))))
+        ;; Also include owner conversations explicitly tagged with #topic or [topic] in their title
+        (let [all-convs (.all (.prepare db "SELECT * FROM conversations WHERE owner_id = ? ORDER BY created_at ASC, rowid ASC") owner-id)
+              matched-convs []]
+          (doseq [c all-convs]
+            (when (or (.has conv-ids (.-id c)) (title-matches-topic? (.-title c) topic-lc))
+              (.push matched-convs c)))
+          (let [files []
+                push-file! (fn [rel-path kind content]
+                             (.push files {:path rel-path
+                                           :kind kind
+                                           :sha256 (sha256-utf8 content)
+                                           :content content}))]
+            ;; Verbatim conversations / voice transcripts -> interviews/
+            (doseq [c matched-convs]
+              (let [turns (.all (.prepare db "SELECT * FROM turns WHERE owner_id = ? AND conversation_id = ? ORDER BY seq ASC") owner-id (.-id c))
+                    rel (str "interviews/" (iso-date-prefix (.-created_at c)) "-" (.-id c) ".md")]
+                (push-file! rel "interview" (render-conversation-markdown topic c turns))))
+            ;; Captured Digital Twin notes -> notes/ and optional sources/
+            (doseq [n matched-notes]
+              (let [rel (str "notes/" (iso-date-prefix (:createdAt n)) "-" (:noteId n) ".md")]
+                (push-file! rel "note" (render-note-markdown topic n)))
+              (when (pos? (.-length (:attributions n)))
+                (push-file! (str "sources/" (:noteId n) "-sources.md") "sources" (render-sources-markdown topic n))))
+            ;; W3C PROV-O + Schema.org + SKOS + DCTERMS provenance graph
+            (let [prov-doc (vocab/export-jsonld matched-notes)
+                  prov-text (str (js/JSON.stringify prov-doc nil 2) "\n")]
+              (push-file! "provenance.jsonld" "provenance" prov-text))
+            (.sort files (fn [a b] (.localeCompare (:path a) (:path b))))
+            (let [sums (.join (.map files (fn [f] (str (:sha256 f) "  " (:path f)))) "\n")]
+              {:ok true
+               :status 200
+               :schema "kipina.raw-bundle.v1"
+               :topic topic
+               :ownerId owner-id
+               :exportedAt (store/now-iso)
+               :noteCount (.-length matched-notes)
+               :conversationCount (.-length matched-convs)
+               :fileCount (.-length files)
+               :files files
+               :sha256sums (str sums "\n")
+               :message (str "Exported raw discovery bundle for topic '" topic "' (" (.-length files) " file(s)).")})))))))
+

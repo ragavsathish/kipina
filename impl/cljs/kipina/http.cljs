@@ -58,6 +58,7 @@
     (and (= method "POST") (.endsWith path "/voice")) "Sign in as the workspace owner to start a voice session."
     (and (= method "POST") (= path "/api/knowledge")) "Sign in as the workspace owner to capture knowledge notes."
     (and (= method "GET") (= path "/api/knowledge/export")) "Sign in as the workspace owner to export personal knowledge."
+    (and (= method "GET") (= path "/api/raw/export")) "Sign in as the workspace owner to export raw discovery captures."
     (and (= method "GET") (= path "/api/knowledge")) "Sign in as the workspace owner to search knowledge notes."
     (and (= method "POST") (.endsWith path "/supersede")) "Sign in as the workspace owner to supersede knowledge notes."
     (and (= method "POST") (.endsWith path "/attributions")) "Sign in as the workspace owner to credit sources."
@@ -281,6 +282,10 @@
                   (if (:ok r)
                     (send-text res 200 (:contentType r) (:body r))
                     (send-json res (:status r) r)))
+
+                (and (= method "GET") (= pathname "/api/raw/export"))
+                (let [r (dt/export-raw-bundle store owner-id (.get sp "topic"))]
+                  (send-json res (:status r) r))
 
                 (and (= method "GET") (= pathname "/api/knowledge"))
                 (let [r (dt/search-knowledge store owner-id #js {:q (.get sp "q")
