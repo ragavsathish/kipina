@@ -1,0 +1,226 @@
+{
+  "cycle": "05",
+  "gradedAt": "2026-12-07T05:41:59.572402+00:00",
+  "total": 31,
+  "passed": 31,
+  "failed": 0,
+  "items": [
+    {
+      "id": "item-01-001",
+      "slice": "01-owner-session-task-core",
+      "title": "Unauthenticated request is refused without exposing owner state",
+      "status": "passed",
+      "detail": "All unauthenticated HTTP & UI requests refused (401) with zero owner state disclosed."
+    },
+    {
+      "id": "item-01-002",
+      "slice": "01-owner-session-task-core",
+      "title": "Owners cannot cross session or task boundaries",
+      "status": "passed",
+      "detail": "Bob refused (404) on Alice's conversation/task/audit; Bob workspace clean; Alice records unchanged."
+    },
+    {
+      "id": "item-01-009",
+      "slice": "01-owner-session-task-core",
+      "title": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers",
+      "status": "passed",
+      "detail": "Tailscale-User-Login authenticates owner without bearer token; all spoofed owner headers refused (401)."
+    },
+    {
+      "id": "item-01-003",
+      "slice": "01-owner-session-task-core",
+      "title": "Owner starts a conversation, submits a turn, and reads it back",
+      "status": "passed",
+      "detail": "Playwright UI started conv-64570e1b65d8, submitted turn + bounded reply, switched conversations, preserved history."
+    },
+    {
+      "id": "item-01-004",
+      "slice": "01-owner-session-task-core",
+      "title": "Committed conversations and tasks survive abrupt restart",
+      "status": "passed",
+      "detail": "Conversations, turns, and admitted tasks survived abrupt SIGKILL restart intact."
+    },
+    {
+      "id": "item-01-005",
+      "slice": "01-owner-session-task-core",
+      "title": "Eligible task request is accepted with one durable task identity",
+      "status": "passed",
+      "detail": "Admitted task task-00a73174494f for req-1, verified GET readback and ineligible workspace refusal (400)."
+    },
+    {
+      "id": "item-01-006",
+      "slice": "01-owner-session-task-core",
+      "title": "Repeating the same request identity with identical canonical input reuses the task",
+      "status": "passed",
+      "detail": "Canonical whitespace retry reused task-00a73174494f with zero duplicates."
+    },
+    {
+      "id": "item-01-007",
+      "slice": "01-owner-session-task-core",
+      "title": "Concurrent identical task admissions create exactly one task",
+      "status": "passed",
+      "detail": "20-thread barrier race converged to single taskId task-0149a8f5f2f2 with 1 DB record."
+    },
+    {
+      "id": "item-01-008",
+      "slice": "01-owner-session-task-core",
+      "title": "Reusing a request identity with different input produces a usable refusal",
+      "status": "passed",
+      "detail": "Conflicting requestId refused (409) with actionable fresh-ID message in HTTP and UI alert."
+    },
+    {
+      "id": "item-01-010",
+      "slice": "01-owner-session-task-core",
+      "title": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash",
+      "status": "passed",
+      "detail": "SIGKILL mid-execute resumed cleanly without duplicating 'plan'; audit phases=['plan', 'execute', 'artifact'], restarts=1."
+    },
+    {
+      "id": "item-01-011",
+      "slice": "01-owner-session-task-core",
+      "title": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces",
+      "status": "passed",
+      "detail": "ACP handshake ['initialize', 'session/new', 'session/prompt'] verified, 2 traces persisted, acpAgent='grade-acp-agent' in audit replay, offline task task-f62641b97fd1 also verified."
+    },
+    {
+      "id": "item-02-001",
+      "slice": "02-live-voice-turn",
+      "title": "Voice listening starts only after an explicit owner action",
+      "status": "passed",
+      "detail": "Opening / and /voice triggered 0 getUserMedia calls; explicit Start voice created vs-c1293c8e4145 (LISTENING)."
+    },
+    {
+      "id": "item-02-002",
+      "slice": "02-live-voice-turn",
+      "title": "Voice sessions enforce authentication and strict owner isolation",
+      "status": "passed",
+      "detail": "Voice sessions refused unauthenticated (401) and Bob (404); Alice session remained active."
+    },
+    {
+      "id": "item-02-003",
+      "slice": "02-live-voice-turn",
+      "title": "Spoken turns persist in the same active conversation as typed turns",
+      "status": "passed",
+      "detail": "Typed and spoken turns persisted in chronological order across abrupt SIGKILL restart."
+    },
+    {
+      "id": "item-02-004",
+      "slice": "02-live-voice-turn",
+      "title": "Explicit stop or barge-in ends the voice session and refuses further spoken turns",
+      "status": "passed",
+      "detail": "Stop with 'barge-in' transitioned orb to STOPPED and refused further spoken turns with guidance."
+    },
+    {
+      "id": "item-02-005",
+      "slice": "02-live-voice-turn",
+      "title": "Blank spoken transcripts are refused without polluting conversation history",
+      "status": "passed",
+      "detail": "Blank spoken transcript refused cleanly without adding conversation turns."
+    },
+    {
+      "id": "item-03-001",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Completed turn can be distilled into a source-linked proposed knowledge note",
+      "status": "passed",
+      "detail": "Captured proposed note note-f0411261ee43 linked to conv-64570e1b65d8."
+    },
+    {
+      "id": "item-03-002",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Knowledge notes enforce authentication and strict owner isolation",
+      "status": "passed",
+      "detail": "Knowledge endpoints enforce 401 unauthenticated and strict Bob isolation."
+    },
+    {
+      "id": "item-03-003",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Proposed notes remain distinguishable from confirmed facts until explicitly approved or rejected",
+      "status": "passed",
+      "detail": "Proposed note note-f0411261ee43 approved->confirmed, note-14ba418b7469 rejected, blank title refused."
+    },
+    {
+      "id": "item-03-004",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Owner can search and filter personal knowledge notes by keyword, topic, person, and status",
+      "status": "passed",
+      "detail": "Search/filter by keyword, person, topic, status, UI card auto-bind, and restart persistence all verified."
+    },
+    {
+      "id": "item-04-001",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Confirming newer understanding supersedes an earlier confirmed note without erasing history",
+      "status": "passed",
+      "detail": "Superseded note-a4297de3c087 -> note-f128301a4e47; prior marked superseded with validThrough and excluded from default search."
+    },
+    {
+      "id": "item-04-002",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Owner attributes a note to a person with portrait and external source talk link",
+      "status": "passed",
+      "detail": "Attributed note-f2081d7aaa31 to Chad Fowler with portrait + clickable YouTube link and person filter."
+    },
+    {
+      "id": "item-04-003",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Owner requests a time-bounded catch-up briefing across recent work",
+      "status": "passed",
+      "detail": "Catch-up briefing summarized sessions, tasks, decision changes, and attributed sources read-only."
+    },
+    {
+      "id": "item-04-004",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Digital twin superseding, attribution, and briefings enforce authentication and strict owner isolation",
+      "status": "passed",
+      "detail": "Auth/isolation enforced on supersede/attribution/briefing; superseding proposed note refused cleanly."
+    },
+    {
+      "id": "item-04-005",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Bi-temporal lineage, attributions, and atomic event audit survive abrupt restart",
+      "status": "passed",
+      "detail": "Bi-temporal supersede lineage, validThrough, attributions, and briefing events survived SIGKILL restart."
+    },
+    {
+      "id": "item-04-006",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Owner exports personal digital twin using open-standard W3C vocabularies",
+      "status": "passed",
+      "detail": "JSON-LD & N-Quads (106 quads) verified with 0 proprietary predicates, 0 Bob leakage, and csv format refused (400)."
+    },
+    {
+      "id": "item-05-001",
+      "slice": "05-multimodal-canvas",
+      "title": "Transforming a conversation reply into a requested understanding modality",
+      "status": "passed",
+      "detail": "Created v1 canvas artifacts for all 4 modalities linked to conv-64570e1b65d8."
+    },
+    {
+      "id": "item-05-002",
+      "slice": "05-multimodal-canvas",
+      "title": "Collaborative canvas edits preserve append-only version lineage",
+      "status": "passed",
+      "detail": "Canvas canvas-0d3816ed10ee preserved append-only version lineage [1, 2] without overwriting v1."
+    },
+    {
+      "id": "item-05-003",
+      "slice": "05-multimodal-canvas",
+      "title": "Canvas views enforce owner isolation and sandboxed command boundaries",
+      "status": "passed",
+      "detail": "Canvas isolation (401/404), sandbox='allow-scripts' (no allow-same-origin), and postMessage edit v3 + promote verified."
+    },
+    {
+      "id": "item-05-004",
+      "slice": "05-multimodal-canvas",
+      "title": "Promoting a canvas insight into personal knowledge or a delegated task",
+      "status": "passed",
+      "detail": "Promoted canvas canvas-0d3816ed10ee insight to proposed note note-be2d5c984652 linked to canvas and conv-64570e1b65d8."
+    },
+    {
+      "id": "item-05-005",
+      "slice": "05-multimodal-canvas",
+      "title": "Unsupported modality or blank canvas content is refused cleanly",
+      "status": "passed",
+      "detail": "Unsupported modality and blank canvas content refused cleanly (400) with zero canvases appended."
+    }
+  ]
+}

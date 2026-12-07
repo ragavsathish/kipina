@@ -1,0 +1,32 @@
+{
+  "cycle": "05",
+  "approved": true,
+  "regen_scope": "C3-bounded-context",
+  "regenerated_files": [
+    "impl/cljs/kipina/service/tasks.cljs",
+    "impl/cljs/kipina/acp.cljs"
+  ],
+  "ratification_scope": "whole-system",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "d16e245c9c9cc7afccae1c53e7e3d12cb639b913",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "dbf3113bc11661981570a9ad3132078d260916f8",
+  "slices": [
+    "01-owner-session-task-core",
+    "02-live-voice-turn",
+    "03-personal-knowledge-capture",
+    "04-digital-twin-and-attribution",
+    "05-multimodal-canvas"
+  ],
+  "item_count": 31,
+  "runtime_pins": {
+    "node": "22.23.5",
+    "squint_cljs": "^0.16.214",
+    "pi_durable": "1.5.1",
+    "storage": "node:sqlite"
+  },
+  "models": {
+    "builder": "pro",
+    "grader": "flash"
+  }
+}

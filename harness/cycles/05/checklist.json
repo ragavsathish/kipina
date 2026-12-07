@@ -1,0 +1,161 @@
+{
+  "cycle": "05",
+  "total": 31,
+  "items": [
+    {
+      "id": "item-01-001",
+      "slice": "01-owner-session-task-core",
+      "title": "Unauthenticated request is refused without exposing owner state"
+    },
+    {
+      "id": "item-01-002",
+      "slice": "01-owner-session-task-core",
+      "title": "Owners cannot cross session or task boundaries"
+    },
+    {
+      "id": "item-01-009",
+      "slice": "01-owner-session-task-core",
+      "title": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers"
+    },
+    {
+      "id": "item-01-003",
+      "slice": "01-owner-session-task-core",
+      "title": "Owner starts a conversation, submits a turn, and reads it back"
+    },
+    {
+      "id": "item-01-004",
+      "slice": "01-owner-session-task-core",
+      "title": "Committed conversations and tasks survive abrupt restart"
+    },
+    {
+      "id": "item-01-005",
+      "slice": "01-owner-session-task-core",
+      "title": "Eligible task request is accepted with one durable task identity"
+    },
+    {
+      "id": "item-01-006",
+      "slice": "01-owner-session-task-core",
+      "title": "Repeating the same request identity with identical canonical input reuses the task"
+    },
+    {
+      "id": "item-01-007",
+      "slice": "01-owner-session-task-core",
+      "title": "Concurrent identical task admissions create exactly one task"
+    },
+    {
+      "id": "item-01-008",
+      "slice": "01-owner-session-task-core",
+      "title": "Reusing a request identity with different input produces a usable refusal"
+    },
+    {
+      "id": "item-01-010",
+      "slice": "01-owner-session-task-core",
+      "title": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash"
+    },
+    {
+      "id": "item-01-011",
+      "slice": "01-owner-session-task-core",
+      "title": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces"
+    },
+    {
+      "id": "item-02-001",
+      "slice": "02-live-voice-turn",
+      "title": "Voice listening starts only after an explicit owner action"
+    },
+    {
+      "id": "item-02-002",
+      "slice": "02-live-voice-turn",
+      "title": "Voice sessions enforce authentication and strict owner isolation"
+    },
+    {
+      "id": "item-02-003",
+      "slice": "02-live-voice-turn",
+      "title": "Spoken turns persist in the same active conversation as typed turns"
+    },
+    {
+      "id": "item-02-004",
+      "slice": "02-live-voice-turn",
+      "title": "Explicit stop or barge-in ends the voice session and refuses further spoken turns"
+    },
+    {
+      "id": "item-02-005",
+      "slice": "02-live-voice-turn",
+      "title": "Blank spoken transcripts are refused without polluting conversation history"
+    },
+    {
+      "id": "item-03-001",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Completed turn can be distilled into a source-linked proposed knowledge note"
+    },
+    {
+      "id": "item-03-002",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Knowledge notes enforce authentication and strict owner isolation"
+    },
+    {
+      "id": "item-03-003",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Proposed notes remain distinguishable from confirmed facts until explicitly approved or rejected"
+    },
+    {
+      "id": "item-03-004",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Owner can search and filter personal knowledge notes by keyword, topic, person, and status"
+    },
+    {
+      "id": "item-04-001",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Confirming newer understanding supersedes an earlier confirmed note without erasing history"
+    },
+    {
+      "id": "item-04-002",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Owner attributes a note to a person with portrait and external source talk link"
+    },
+    {
+      "id": "item-04-003",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Owner requests a time-bounded catch-up briefing across recent work"
+    },
+    {
+      "id": "item-04-004",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Digital twin superseding, attribution, and briefings enforce authentication and strict owner isolation"
+    },
+    {
+      "id": "item-04-005",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Bi-temporal lineage, attributions, and atomic event audit survive abrupt restart"
+    },
+    {
+      "id": "item-04-006",
+      "slice": "04-digital-twin-and-attribution",
+      "title": "Owner exports personal digital twin using open-standard W3C vocabularies"
+    },
+    {
+      "id": "item-05-001",
+      "slice": "05-multimodal-canvas",
+      "title": "Transforming a conversation reply into a requested understanding modality"
+    },
+    {
+      "id": "item-05-002",
+      "slice": "05-multimodal-canvas",
+      "title": "Collaborative canvas edits preserve append-only version lineage"
+    },
+    {
+      "id": "item-05-003",
+      "slice": "05-multimodal-canvas",
+      "title": "Canvas views enforce owner isolation and sandboxed command boundaries"
+    },
+    {
+      "id": "item-05-004",
+      "slice": "05-multimodal-canvas",
+      "title": "Promoting a canvas insight into personal knowledge or a delegated task"
+    },
+    {
+      "id": "item-05-005",
+      "slice": "05-multimodal-canvas",
+      "title": "Unsupported modality or blank canvas content is refused cleanly"
+    }
+  ]
+}
