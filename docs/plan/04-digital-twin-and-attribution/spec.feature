@@ -47,3 +47,13 @@ Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch
     Then the export contains only "alice"'s notes encoded with open-standard W3C vocabularies (PROV-O, Schema.org, SKOS, Dublin Core) and zero proprietary predicates
     And requesting an unsupported export format is refused with a clear message
 
+  @item-04-007
+  Scenario: Owner exports a topic-filtered raw discovery bundle with SHA-256 checksums and W3C provenance for any target repository
+    Given owner "alice" has a voice or text conversation tagged for project topic "my-new-repo", a linked knowledge note with topic "my-new-repo", and a human source attribution
+    And owner "bob" has private conversations and notes
+    When "alice" exports a raw discovery bundle for topic "my-new-repo"
+    Then the bundle contains only "alice"'s matching verbatim interviews, notes, attributed sources, W3C JSON-LD provenance, and matching SHA-256 checksums
+    And pulling the bundle into an external repository directory writes append-only files verified by SHA256SUMS, skips identical files on repeat pull, and refuses to overwrite modified immutable raw files
+    And requesting a raw discovery export without a topic or without authentication is refused
+
+
