@@ -1,0 +1,55 @@
+@simulators-world
+Feature: Kipinä Simulators World (Deterministic Offline External-System Twins)
+  As the Löyly verification harness and independent black-box grader
+  I want deterministic, fault-injectable offline twins for every external system Kipinä talks to (LLM APIs, ACP coding agents, Tailscale Serve proxy, and Oxigraph SPARQL sidecar)
+  So that clean-room builds, black-box grading, and chaos/hardening probes run 100% offline with zero API keys, zero internet egress, and reproducible failure modes.
+
+  @item-sim-001
+  Scenario: LLM simulator serves deterministic OpenAI and Anthropic responses and records request history
+    Given the LLM simulator is running on an ephemeral local port in default "ok" mode
+    When a caller queries health and lists models
+    Then health reports ok with simulator "llm-sim" and model list returns simulated OpenAI and Anthropic model IDs
+    When a caller sends an OpenAI chat completion request and an Anthropic messages request
+    Then each endpoint returns a valid protocol-conformant deterministic reply referencing the user prompt
+    And reading simulator state reports both recorded requests in order
+
+  @item-sim-002
+  Scenario: LLM simulator injects programmable faults and latency via its control plane
+    Given the LLM simulator is running
+    When the grader switches the simulator control plane to "rate_limit_429"
+    Then subsequent completion requests return HTTP 429 with a rate_limit_error payload
+    When the grader switches the simulator control plane to "error_503"
+    Then subsequent completion requests return HTTP 503 with an overloaded_error payload
+    When the grader switches the simulator control plane to "malformed"
+    Then subsequent completion requests return HTTP 200 with invalid truncated JSON
+    When the grader resets the control plane back to "ok" with reset true
+    Then recorded requests are cleared and completions succeed deterministically again
+
+  @item-sim-003
+  Scenario: ACP JSON-RPC 2.0 simulator supports happy-path streaming plus programmable fail and crash modes
+    Given the ACP simulator is launched over stdio
+    When a caller sends JSON-RPC 2.0 "initialize", "session/new", and "session/prompt" in default "ok" mode
+    Then the simulator streams a "session/update" tool_call notification and an agent_message_chunk before returning stopReason "end_turn"
+    When the simulator is launched in "fail" mode and receives "session/prompt"
+    Then it returns a JSON-RPC error object with code -32000
+    When the simulator is launched in "crash" mode and receives "session/prompt"
+    Then it terminates abruptly with non-zero exit code 137
+
+  @item-sim-004
+  Scenario: Tailscale Serve proxy simulator forwards trusted identity headers and injects spoofed headers for negative testing
+    Given a live Kipinä server and the Tailscale proxy simulator targeting it with userLogin "alice"
+    When a caller requests "/api/workspace" through the proxy simulator
+    Then Kipinä authenticates owner "alice" and returns HTTP 200
+    When the grader configures the proxy simulator control plane to inject spoofHeader "X-Owner: bob"
+    Then requesting "/api/workspace" through the proxy simulator is refused by Kipinä with HTTP 401
+
+  @item-sim-005
+  Scenario: Air-gapped Compose topology passes Löyly sandbox validation with zero internet egress
+    Given the Simulators World Compose manifest
+    When validated with Löyly's sandbox compose validator for service "app"
+    Then validation succeeds with an internal-only default network, read-only containers, cap_drop ALL, no host port bindings, no host bind mounts, and pinned images for "app" and "oxigraph"
+
+  @item-sim-006
+  Scenario: Simulators World is zero-dependency, self-contained, and strictly under anti-bloat limits
+    Given all simulator files under the simulators directory
+    Then every simulator runs on stock Node 22 built-ins with zero external npm dependencies, zero files exceed 1 MB, and the end-to-end simulator smoke test passes cleanly offline
