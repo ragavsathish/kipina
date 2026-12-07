@@ -1,0 +1,50 @@
+{
+  "uuid": "c35b008f-5000-4e3f-bd15-571df268dd63",
+  "historyId": "kipina.probes.chaos",
+  "testCaseId": "kipina.probes.chaos",
+  "fullName": "kipina.probes.pre-production.chaos",
+  "name": "Chaos SIGKILL (x3) & WAL Integrity",
+  "status": "passed",
+  "stage": "finished",
+  "statusDetails": {
+    "message": "3 consecutive kill -9 restarts, PRAGMA integrity_check=ok, 0/3 committed notes lost"
+  },
+  "start": 1796623438699,
+  "stop": 1796623440460,
+  "labels": [
+    {
+      "name": "lifecycle",
+      "value": "pre-production"
+    },
+    {
+      "name": "technique",
+      "value": "chaos"
+    },
+    {
+      "name": "tool",
+      "value": "kipina-probes"
+    },
+    {
+      "name": "suite",
+      "value": "kipina-hardening-ops"
+    },
+    {
+      "name": "candidate_sha256",
+      "value": "3793195b344438837d338d15d8f0f6354d0688efc97e93dfbfa5b1a428b48237"
+    }
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "name": "Chaos SIGKILL (x3) & WAL Integrity",
+      "status": "passed",
+      "stage": "finished",
+      "start": 1796623438699,
+      "stop": 1796623440460,
+      "parameters": [],
+      "steps": [],
+      "attachments": []
+    }
+  ],
+  "attachments": []
+}

@@ -1,0 +1,50 @@
+{
+  "uuid": "8dbb5f22-890d-4fad-b721-d843cda3f1ff",
+  "historyId": "kipina.probes.workload-health",
+  "testCaseId": "kipina.probes.workload-health",
+  "fullName": "kipina.probes.deploy.workload-health",
+  "name": "Workload Health & Graceful SIGTERM",
+  "status": "passed",
+  "stage": "finished",
+  "statusDetails": {
+    "message": "/health=200, graceful SIGTERM clean, 0 files >1MB in impl/"
+  },
+  "start": 1796623439951,
+  "stop": 1796623440460,
+  "labels": [
+    {
+      "name": "lifecycle",
+      "value": "deploy"
+    },
+    {
+      "name": "technique",
+      "value": "workload-health"
+    },
+    {
+      "name": "tool",
+      "value": "kipina-probes"
+    },
+    {
+      "name": "suite",
+      "value": "kipina-hardening-ops"
+    },
+    {
+      "name": "candidate_sha256",
+      "value": "3793195b344438837d338d15d8f0f6354d0688efc97e93dfbfa5b1a428b48237"
+    }
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "name": "Workload Health & Graceful SIGTERM",
+      "status": "passed",
+      "stage": "finished",
+      "start": 1796623439951,
+      "stop": 1796623440460,
+      "parameters": [],
+      "steps": [],
+      "attachments": []
+    }
+  ],
+  "attachments": []
+}

@@ -1,0 +1,11 @@
+{
+  "cycle": "05",
+  "decision": "accepted",
+  "accepted_at": "2026-12-07T06:03:17.917601Z",
+  "source_commit": "d16e245c9c9cc7afccae1c53e7e3d12cb639b913",
+  "controller_commit": "dbf3113bc11661981570a9ad3132078d260916f8",
+  "candidate_sha256": "3793195b344438837d338d15d8f0f6354d0688efc97e93dfbfa5b1a428b48237",
+  "score": "31/31",
+  "regen_scope": "C3-bounded-context (Bounded Context #4: tasks.cljs + acp.cljs)",
+  "ratification_scope": "whole-system (31/31 black-box + 7 hardening probes + OCI 1.1 evidence layer)"
+}

@@ -1,0 +1,50 @@
+{
+  "uuid": "1065dd80-d3a3-454b-a7ca-577cd249639d",
+  "historyId": "kipina.probes.restore-verification",
+  "testCaseId": "kipina.probes.restore-verification",
+  "fullName": "kipina.probes.pre-production.restore-verification",
+  "name": "Cold Backup Restore Verification",
+  "status": "passed",
+  "stage": "finished",
+  "statusDetails": {
+    "message": "Briefing & event log 100% identical after SQLite WAL backup restore (54 events)"
+  },
+  "start": 1796623439850,
+  "stop": 1796623440460,
+  "labels": [
+    {
+      "name": "lifecycle",
+      "value": "pre-production"
+    },
+    {
+      "name": "technique",
+      "value": "restore-verification"
+    },
+    {
+      "name": "tool",
+      "value": "kipina-probes"
+    },
+    {
+      "name": "suite",
+      "value": "kipina-hardening-ops"
+    },
+    {
+      "name": "candidate_sha256",
+      "value": "3793195b344438837d338d15d8f0f6354d0688efc97e93dfbfa5b1a428b48237"
+    }
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "name": "Cold Backup Restore Verification",
+      "status": "passed",
+      "stage": "finished",
+      "start": 1796623439850,
+      "stop": 1796623440460,
+      "parameters": [],
+      "steps": [],
+      "attachments": []
+    }
+  ],
+  "attachments": []
+}
