@@ -1,0 +1,50 @@
+{
+  "uuid": "91e6239d-70be-48f0-96d5-f91dee3dbe19",
+  "historyId": "kipina.probes.network-isolation",
+  "testCaseId": "kipina.probes.network-isolation",
+  "fullName": "kipina.probes.pre-production.network-isolation",
+  "name": "Security & Auth Boundary",
+  "status": "passed",
+  "stage": "finished",
+  "statusDetails": {
+    "message": "63 auth/spoof/traversal checks, 0 failures"
+  },
+  "start": 1796677467808,
+  "stop": 1796677468105,
+  "labels": [
+    {
+      "name": "lifecycle",
+      "value": "pre-production"
+    },
+    {
+      "name": "technique",
+      "value": "network-isolation"
+    },
+    {
+      "name": "tool",
+      "value": "kipina-probes"
+    },
+    {
+      "name": "suite",
+      "value": "kipina-hardening-ops"
+    },
+    {
+      "name": "candidate_sha256",
+      "value": "d64d45917cd9779a1f70b46038da4293c8df243c6b296b578c76824b2aa2d3b9"
+    }
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "name": "Security & Auth Boundary",
+      "status": "passed",
+      "stage": "finished",
+      "start": 1796677467808,
+      "stop": 1796677468105,
+      "parameters": [],
+      "steps": [],
+      "attachments": []
+    }
+  ],
+  "attachments": []
+}

@@ -1,0 +1,11 @@
+{
+  "cycle": "06",
+  "decision": "accepted",
+  "accepted_at": "2026-12-07T21:03:26Z",
+  "source_commit": "fc60c95ed2d78fbe53bb3e4533049ae0b195af5f",
+  "controller_commit": "6cc0859a092764bbbaaacd4f7d9c5c0bf78c7e95",
+  "candidate_sha256": "d64d45917cd9779a1f70b46038da4293c8df243c6b296b578c76824b2aa2d3b9",
+  "score": "32/32",
+  "regen_scope": "C3-bounded-context (Bounded Context #5: digital_twin.cljs)",
+  "ratification_scope": "whole-system (32/32 black-box + 7 hardening probes + 3-layer OCI 1.1 provenance)"
+}

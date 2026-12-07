@@ -1,0 +1,66 @@
+{
+  "schema": "kipina.probes.v1",
+  "candidate_sha256": "d64d45917cd9779a1f70b46038da4293c8df243c6b296b578c76824b2aa2d3b9",
+  "allure_results_dir": "harness/cycles/06/probes/allure-results",
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "probes": [
+    {
+      "name": "Security & Auth Boundary",
+      "lifecycle": "pre-production",
+      "technique": "network-isolation",
+      "status": "passed",
+      "duration_ms": 297.8,
+      "details": "63 auth/spoof/traversal checks, 0 failures"
+    },
+    {
+      "name": "Fuzzing, SQLi & XSS Escaping",
+      "lifecycle": "pre-production",
+      "technique": "fuzz",
+      "status": "passed",
+      "duration_ms": 40.0,
+      "details": "broken JSON, 120KB payload, SQLi & XSS HTML escaping checked; 0 failures"
+    },
+    {
+      "name": "Concurrency & Multi-Owner Race",
+      "lifecycle": "pre-production",
+      "technique": "property-based",
+      "status": "passed",
+      "duration_ms": 308.0,
+      "details": "32-thread barrier task race (1x201, 31x200, 1 id) + 12-thread multi-owner isolation; 0 failures"
+    },
+    {
+      "name": "Chaos SIGKILL (x3) & WAL Integrity",
+      "lifecycle": "pre-production",
+      "technique": "chaos",
+      "status": "passed",
+      "duration_ms": 1707.9,
+      "details": "3 consecutive kill -9 restarts, PRAGMA integrity_check=ok, 0/3 committed notes lost"
+    },
+    {
+      "name": "Cold Backup Restore Verification",
+      "lifecycle": "pre-production",
+      "technique": "restore-verification",
+      "status": "passed",
+      "duration_ms": 304.0,
+      "details": "Briefing & event log 100% identical after SQLite WAL backup restore (54 events)"
+    },
+    {
+      "name": "Service Latency & Load (200 reqs)",
+      "lifecycle": "pre-production",
+      "technique": "load",
+      "status": "passed",
+      "duration_ms": 217.0,
+      "details": "921.4 req/s \u00b7 p50=8.3ms p95=20.0ms p99=29.7ms \u00b7 errors=0/200"
+    },
+    {
+      "name": "Workload Health & Graceful SIGTERM",
+      "lifecycle": "deploy",
+      "technique": "workload-health",
+      "status": "passed",
+      "duration_ms": 499.1,
+      "details": "/health=200, graceful SIGTERM clean, 0 files >1MB in impl/"
+    }
+  ]
+}

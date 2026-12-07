@@ -1,0 +1,50 @@
+{
+  "uuid": "c0bbd04c-06e7-4399-8b48-76376cdf12c0",
+  "historyId": "kipina.probes.property-based",
+  "testCaseId": "kipina.probes.property-based",
+  "fullName": "kipina.probes.pre-production.property-based",
+  "name": "Concurrency & Multi-Owner Race",
+  "status": "passed",
+  "stage": "finished",
+  "statusDetails": {
+    "message": "32-thread barrier task race (1x201, 31x200, 1 id) + 12-thread multi-owner isolation; 0 failures"
+  },
+  "start": 1796677467797,
+  "stop": 1796677468105,
+  "labels": [
+    {
+      "name": "lifecycle",
+      "value": "pre-production"
+    },
+    {
+      "name": "technique",
+      "value": "property-based"
+    },
+    {
+      "name": "tool",
+      "value": "kipina-probes"
+    },
+    {
+      "name": "suite",
+      "value": "kipina-hardening-ops"
+    },
+    {
+      "name": "candidate_sha256",
+      "value": "d64d45917cd9779a1f70b46038da4293c8df243c6b296b578c76824b2aa2d3b9"
+    }
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "name": "Concurrency & Multi-Owner Race",
+      "status": "passed",
+      "stage": "finished",
+      "start": 1796677467797,
+      "stop": 1796677468105,
+      "parameters": [],
+      "steps": [],
+      "attachments": []
+    }
+  ],
+  "attachments": []
+}

@@ -1,27 +1,67 @@
 (ns kipina.service.digital-twin
-  (:require ["node:crypto" :as crypto]
-            [kipina.store :as store]
-            [kipina.vocab :as vocab]
+  "Bounded Context #5: Personal Knowledge, Bi-Temporal Digital Twin,
+   Human Attribution Lineage, Catch-up Briefings, W3C Export & Raw Bundles."
+  (:require ["node:crypto" :refer [createHash]]
             [kipina.oxigraph :as oxigraph]
-            [kipina.service.conversation :as conv]))
+            [kipina.store :as store]
+            [kipina.vocab :as vocab]))
 
-(defn parse-topics [raw]
-  (let [items (cond
-                (js/Array.isArray raw) raw
-                (string? raw) (.split raw ",")
-                :else [])
+(defn- clean-str [v]
+  (if (nil? v)
+    ""
+    (-> (str v)
+        (.replace (js/RegExp. "\\u0000" "g") "")
+        (.trim))))
+
+(defn- opt-str [v]
+  (let [s (clean-str v)]
+    (when (not= s "") s)))
+
+(defn- valid-owner? [owner-id]
+  (not= (clean-str owner-id) ""))
+
+(defn- sha256-hex [text]
+  (-> (createHash "sha256")
+      (.update (str (or text "")) "utf8")
+      (.digest "hex")))
+
+(defn- normalize-topics [raw]
+  (let [parts (cond
+                (js/Array.isArray raw)
+                (.map raw (fn [x] (clean-str x)))
+
+                (= (js/typeof raw) "string")
+                (.map (.split (clean-str raw) ",") (fn [x] (clean-str x)))
+
+                :else
+                #js [])
         seen (js/Set.)
-        out []]
-    (doseq [item items]
-      (let [t (.trim (str (or item "")))]
-        (when (and (not= t "") (not (.has seen (.toLowerCase t))))
-          (.add seen (.toLowerCase t))
-          (.push out t))))
+        out #js []]
+    (doseq [p parts]
+      (when (and (not= p "") (not (.has seen p)))
+        (.add seen p)
+        (.push out p)))
     out))
 
-(defn row->attribution [r]
+(defn- parse-int-opt [v]
+  (when (and (not (nil? v)) (not= (clean-str v) ""))
+    (let [n (js/Number v)]
+      (when (js/Number.isFinite n)
+        (js/Math.trunc n)))))
+
+(defn- parse-conf-opt [v default-val]
+  (if (or (nil? v) (= (clean-str v) ""))
+    default-val
+    (let [n (js/Number v)]
+      (if (js/Number.isFinite n)
+        (js/Math.max 0 (js/Math.min 1 n))
+        default-val))))
+
+(defn- row->attribution [r]
   {:attributionId (.-id r)
+   :id (.-id r)
    :noteId (.-note_id r)
+   :ownerId (.-owner_id r)
    :person (.-person r)
    :avatarUrl (.-avatar_url r)
    :source (.-source r)
@@ -29,620 +69,767 @@
    :url (.-url r)
    :createdAt (.-created_at r)})
 
-(defn row->note [db owner-id r]
-  (let [attrs (.all (.prepare db "SELECT * FROM note_attributions WHERE note_id = ? AND owner_id = ? ORDER BY created_at ASC") (.-id r) owner-id)]
-    {:noteId (.-id r)
-     :id (.-id r)
-     :ownerId (.-owner_id r)
-     :title (.-title r)
-     :summary (.-summary r)
-     :topics (store/parse-json-safe (.-topics_json r) [])
-     :status (.-status r)
-     :sourceConversationId (.-source_conversation_id r)
-     :sourceCanvasId (.-source_canvas_id r)
-     :evidenceQuote (.-evidence_quote r)
-     :evidenceStart (.-evidence_start r)
-     :evidenceEnd (.-evidence_end r)
-     :confidence (.-confidence r)
-     :supersedesNoteId (.-supersedes_note_id r)
-     :supersededBy (.-superseded_by_note_id r)
-     :validFrom (.-valid_from r)
-     :validThrough (.-valid_through r)
-     :systemFrom (.-system_from r)
-     :systemTo (.-system_to r)
-     :createdAt (.-created_at r)
-     :updatedAt (.-updated_at r)
-     :attributions (.map attrs row->attribution)}))
+(defn- row->note [r attrs]
+  {:noteId (.-id r)
+   :id (.-id r)
+   :ownerId (.-owner_id r)
+   :title (.-title r)
+   :summary (.-summary r)
+   :topics (store/parse-json-safe (.-topics_json r) #js [])
+   :status (.-status r)
+   :sourceConversationId (.-source_conversation_id r)
+   :sourceCanvasId (.-source_canvas_id r)
+   :evidenceQuote (.-evidence_quote r)
+   :evidenceStart (.-evidence_start r)
+   :evidenceEnd (.-evidence_end r)
+   :confidence (.-confidence r)
+   :supersedesNoteId (.-supersedes_note_id r)
+   :supersededBy (.-superseded_by_note_id r)
+   :validFrom (.-valid_from r)
+   :validThrough (.-valid_through r)
+   :validTo (.-valid_through r)
+   :systemFrom (.-system_from r)
+   :systemTo (.-system_to r)
+   :createdAt (.-created_at r)
+   :updatedAt (.-updated_at r)
+   :attributions (or attrs #js [])})
+
+(defn- fetch-attrs-map [db owner-id]
+  (let [rows (.all (.prepare db "SELECT * FROM note_attributions WHERE owner_id = ? ORDER BY created_at ASC, rowid ASC") owner-id)
+        by-note (js/Map.)]
+    (doseq [r rows]
+      (let [nid (.-note_id r)
+            attr (row->attribution r)
+            arr (or (.get by-note nid) #js [])]
+        (.push arr attr)
+        (.set by-note nid arr)))
+    by-note))
+
+(defn- hydrate-note [db owner-id row]
+  (when row
+    (let [arows (.all (.prepare db "SELECT * FROM note_attributions WHERE note_id = ? AND owner_id = ? ORDER BY created_at ASC, rowid ASC")
+                      (.-id row) owner-id)]
+      (row->note row (.map arows row->attribution)))))
+
+(defn- hydrate-notes-batch [db owner-id rows]
+  (if (or (nil? rows) (zero? (.-length rows)))
+    #js []
+    (let [attr-map (fetch-attrs-map db owner-id)]
+      (.map rows (fn [r] (row->note r (or (.get attr-map (.-id r)) #js [])))))))
+
+(defn- build-fts-query [raw-q]
+  (let [cleaned (clean-str raw-q)
+        tokens (.match cleaned (js/RegExp. "[\\p{L}\\p{N}_]+" "gu"))]
+    (when (and tokens (> (.-length tokens) 0))
+      (.join (.map tokens (fn [t] (str "\"" (.replace t (js/RegExp. "\"" "g") "\"\"") "\"*"))) " "))))
+
+(defn- compute-topic-counts [db owner-id include-superseded?]
+  (let [sql (if include-superseded?
+              "SELECT topics_json FROM knowledge_notes WHERE owner_id = ?"
+              "SELECT topics_json FROM knowledge_notes WHERE owner_id = ? AND status != 'superseded'")
+        rows (.all (.prepare db sql) owner-id)
+        counts (js/Map.)]
+    (doseq [r rows]
+      (let [topics (store/parse-json-safe (.-topics_json r) #js [])]
+        (doseq [t topics]
+          (let [clean-t (clean-str t)]
+            (when (not= clean-t "")
+              (.set counts clean-t (inc (or (.get counts clean-t) 0))))))))
+    (let [out #js []]
+      (.forEach counts (fn [cnt topic-name]
+                         (.push out {:topic topic-name :count cnt})))
+      (.sort out (fn [a b]
+                   (let [dc (- (:count b) (:count a))]
+                     (if (not= dc 0)
+                       dc
+                       (.localeCompare (:topic a) (:topic b))))))
+      out)))
 
 (defn get-note [store owner-id note-id]
-  (let [nid (.trim (str (or note-id "")))
-        db (.-db store)
-        row (when (not= nid "")
-              (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
-    (when row (row->note db owner-id row))))
-
-(defn capture-note [store oxigraph-url owner-id title summary topics conversation-id opts]
-  (let [ttl (.trim (str (or title "")))
-        sum (.trim (str (or summary "")))
-        cid (.trim (str (or conversation-id "")))
-        options (or opts #js {})]
-    (cond
-      (or (= ttl "") (= sum ""))
-      {:ok false
-       :status 400
-       :error "EmptyNote"
-       :message "Provide a nonempty title and summary to capture a knowledge note."}
-
-      (and (not= cid "") (not (conv/get-conversation store owner-id cid)))
-      {:ok false
-       :status 404
-       :error "UnknownConversation"
-       :message (str "Conversation " cid " was not found for this owner.")}
-
-      :else
-      (let [note-id (store/new-id "note")
-            topic-list (parse-topics topics)
-            conv-link (when (not= cid "") cid)
-            canvas-link (when (and (.-sourceCanvasId options) (not= (.trim (str (.-sourceCanvasId options))) ""))
-                          (.trim (str (.-sourceCanvasId options))))
-            quote (when (.-evidenceQuote options) (.trim (str (.-evidenceQuote options))))
-            conf (if (number? (.-confidence options)) (.-confidence options) 0.85)
-            ts (store/now-iso)]
-        ((.-withTx store)
-         (fn [tx-db]
-           (.run (.prepare tx-db "INSERT INTO knowledge_notes (id, owner_id, title, summary, topics_json, status, source_conversation_id, source_canvas_id, evidence_quote, evidence_start, evidence_end, confidence, system_from, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                 note-id owner-id ttl sum (js/JSON.stringify topic-list) conv-link canvas-link
-                 quote (.-evidenceStart options) (.-evidenceEnd options) conf ts ts ts)
-           ((.-syncKnowledgeFts store) note-id owner-id)
-           ((.-appendEvent store) owner-id "knowledge" note-id "KnowledgeNoteCaptured"
-                                  #js {:noteId note-id
-                                       :title ttl
-                                       :summary sum
-                                       :topics topic-list
-                                       :status "proposed"
-                                       :sourceConversationId conv-link
-                                       :sourceCanvasId canvas-link
-                                       :evidenceQuote quote
-                                       :confidence conf})))
-        (let [note (get-note store owner-id note-id)]
-          (when oxigraph-url
-            (oxigraph/sync-notes! oxigraph-url [note]))
-          {:ok true
-           :status 201
-           :noteId note-id
-           :note note
-           :message (str "Captured proposed note " note-id ".")})))))
-
-(defn approve-note [store oxigraph-url owner-id note-id]
-  (let [nid (.trim (str (or note-id "")))
-        existing (.get (.prepare (.-db store) "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id)]
-    (cond
-      (not existing)
-      {:ok false
-       :status 404
-       :error "UnknownNote"
-       :message (str "Knowledge note " nid " was not found for this owner.")}
-
-      (not= (.-status existing) "proposed")
-      {:ok false
-       :status 409
-       :error "NoteAlreadyReviewed"
-       :message (str "Knowledge note " nid " was already reviewed (" (.-status existing) ").")}
-
-      :else
-      (let [ts (store/now-iso)]
-        ((.-withTx store)
-         (fn [tx-db]
-           (.run (.prepare tx-db "UPDATE knowledge_notes SET status = 'confirmed', valid_from = COALESCE(valid_from, ?), updated_at = ? WHERE id = ? AND owner_id = ?")
-                 ts ts nid owner-id)
-           ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteConfirmed"
-                                  #js {:noteId nid :validFrom ts})))
-        (let [note (get-note store owner-id nid)]
-          (when oxigraph-url
-            (oxigraph/sync-notes! oxigraph-url [note]))
-          {:ok true
-           :status 200
-           :noteId nid
-           :note note
-           :message (str "Confirmed note " nid ".")})))))
-
-(defn reject-note [store oxigraph-url owner-id note-id]
-  (let [nid (.trim (str (or note-id "")))
-        existing (.get (.prepare (.-db store) "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id)]
-    (cond
-      (not existing)
-      {:ok false
-       :status 404
-       :error "UnknownNote"
-       :message (str "Knowledge note " nid " was not found for this owner.")}
-
-      (not= (.-status existing) "proposed")
-      {:ok false
-       :status 409
-       :error "NoteAlreadyReviewed"
-       :message (str "Knowledge note " nid " was already reviewed (" (.-status existing) ").")}
-
-      :else
-      (let [ts (store/now-iso)]
-        ((.-withTx store)
-         (fn [tx-db]
-           (.run (.prepare tx-db "UPDATE knowledge_notes SET status = 'rejected', updated_at = ? WHERE id = ? AND owner_id = ?")
-                 ts nid owner-id)
-           ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteRejected"
-                                  #js {:noteId nid})))
-        (let [note (get-note store owner-id nid)]
-          (when oxigraph-url
-            (oxigraph/sync-notes! oxigraph-url [note]))
-          {:ok true
-           :status 200
-           :noteId nid
-           :note note
-           :message (str "Rejected note " nid ".")})))))
-
-(defn correct-evidence [store owner-id note-id quote start-idx end-idx]
-  (let [nid (.trim (str (or note-id "")))
-        q (.trim (str (or quote "")))
-        existing (.get (.prepare (.-db store) "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id)]
-    (cond
-      (not existing)
-      {:ok false :status 404 :error "UnknownNote" :message (str "Knowledge note " nid " was not found for this owner.")}
-
-      (not= (.-status existing) "proposed")
-      {:ok false :status 409 :error "NoteAlreadyReviewed" :message (str "Knowledge note " nid " was already reviewed.")}
-
-      (= q "")
-      {:ok false :status 400 :error "EmptyEvidence" :message "Provide nonempty quoted evidence."}
-
-      :else
-      (let [ts (store/now-iso)]
-        ((.-withTx store)
-         (fn [tx-db]
-           (.run (.prepare tx-db "UPDATE knowledge_notes SET evidence_quote = ?, evidence_start = ?, evidence_end = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
-                 q start-idx end-idx ts nid owner-id)
-           ((.-syncKnowledgeFts store) nid owner-id)
-           ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteEvidenceCorrected"
-                                  #js {:noteId nid :quote q :start start-idx :end end-idx})))
-        {:ok true :status 200 :noteId nid :note (get-note store owner-id nid) :message (str "Updated evidence on note " nid ".")}))))
-
-(defn supersede-note [store oxigraph-url owner-id note-id title summary]
-  (let [nid (.trim (str (or note-id "")))
-        ttl (.trim (str (or title "")))
-        sum (.trim (str (or summary "")))
-        existing (.get (.prepare (.-db store) "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id)]
-    (cond
-      (not existing)
-      {:ok false
-       :status 404
-       :error "UnknownNote"
-       :message (str "Knowledge note " nid " was not found for this owner.")}
-
-      (not= (.-status existing) "confirmed")
-      {:ok false
-       :status 409
-       :error "NoteNotConfirmed"
-       :message "Only confirmed notes can be superseded."}
-
-      (or (= ttl "") (= sum ""))
-      {:ok false
-       :status 400
-       :error "EmptyNote"
-       :message "Provide a nonempty title and summary to capture a knowledge note."}
-
-      :else
-      (let [new-note-id (store/new-id "note")
-            ts (store/now-iso)
-            topics (store/parse-json-safe (.-topics_json existing) [])
-            conv-link (.-source_conversation_id existing)
-            canvas-link (.-source_canvas_id existing)]
-        ((.-withTx store)
-         (fn [tx-db]
-           (.run (.prepare tx-db "UPDATE knowledge_notes SET status = 'superseded', superseded_by_note_id = ?, valid_through = ?, system_to = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
-                 new-note-id ts ts ts nid owner-id)
-           (.run (.prepare tx-db "INSERT INTO knowledge_notes (id, owner_id, title, summary, topics_json, status, source_conversation_id, source_canvas_id, supersedes_note_id, valid_from, system_from, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?, ?, ?, ?, ?, ?)")
-                 new-note-id owner-id ttl sum (.-topics_json existing) conv-link canvas-link nid ts ts ts ts)
-           ((.-syncKnowledgeFts store) new-note-id owner-id)
-           ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteSuperseded"
-                                  #js {:noteId nid :supersededBy new-note-id :validThrough ts :systemTo ts})
-           ((.-appendEvent store) owner-id "knowledge" new-note-id "KnowledgeNoteCaptured"
-                                  #js {:noteId new-note-id
-                                       :title ttl
-                                       :summary sum
-                                       :topics topics
-                                       :status "proposed"
-                                       :sourceConversationId conv-link
-                                       :sourceCanvasId canvas-link
-                                       :supersedesNoteId nid
-                                       :validFrom ts})))
-        (let [prior-note (get-note store owner-id nid)
-              new-note (get-note store owner-id new-note-id)]
-          (when oxigraph-url
-            (oxigraph/sync-notes! oxigraph-url [prior-note new-note]))
-          {:ok true
-           :status 201
-           :noteId nid
-           :newNoteId new-note-id
-           :priorNote prior-note
-           :note new-note
-           :message (str "Superseded note " nid " with " new-note-id ".")})))))
-
-(defn attribute-note-source [store oxigraph-url owner-id note-id person avatar-url source conference url]
-  (let [nid (.trim (str (or note-id "")))
-        p (.trim (str (or person "")))
-        av (.trim (str (or avatar-url "")))
-        src (.trim (str (or source "")))
-        conf (.trim (str (or conference "")))
-        link (.trim (str (or url "")))
-        existing (.get (.prepare (.-db store) "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id)]
-    (cond
-      (not existing)
-      {:ok false
-       :status 404
-       :error "UnknownNote"
-       :message (str "Knowledge note " nid " was not found for this owner.")}
-
-      (or (= p "") (= src "") (not (vocab/valid-http-url? link)))
-      {:ok false
-       :status 400
-       :error "InvalidSource"
-       :message "Provide a person name, source title, and valid external link."}
-
-      :else
-      (let [attr-id (store/new-id "attr")
-            ts (store/now-iso)
-            av-clean (when (not= av "") av)
-            conf-clean (when (not= conf "") conf)]
-        ((.-withTx store)
-         (fn [tx-db]
-           (.run (.prepare tx-db "INSERT INTO note_attributions (id, note_id, owner_id, person, avatar_url, source, conference, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                 attr-id nid owner-id p av-clean src conf-clean link ts)
-           ((.-syncKnowledgeFts store) nid owner-id)
-           ((.-appendEvent store) owner-id "knowledge" nid "NoteAttributionRecorded"
-                                  #js {:attributionId attr-id
-                                       :noteId nid
-                                       :person p
-                                       :avatarUrl av-clean
-                                       :source src
-                                       :conference conf-clean
-                                       :url link})))
-        (let [note (get-note store owner-id nid)]
-          (when oxigraph-url
-            (oxigraph/sync-notes! oxigraph-url [note]))
-          {:ok true
-           :status 201
-           :noteId nid
-           :attributionId attr-id
-           :attribution {:attributionId attr-id :noteId nid :person p :avatarUrl av-clean :source src :conference conf-clean :url link :createdAt ts}
-           :note note
-           :message (str "Credited " p " on note " nid ".")})))))
-
-(defn build-fts-query [q]
-  (let [tokens (-> (.split (.trim (str q)) (js/RegExp. "\\s+" "g"))
-                   (.map (fn [t] (.replace t (js/RegExp. "[\"*]" "g") "")))
-                   (.filter (fn [t] (not= t ""))))]
-    (when (> (.-length tokens) 0)
-      (.join (.map tokens (fn [t] (str "\"" t "\"*")))
-             " AND "))))
-
-(defn note-matches-filters? [note q-lower topic-lower person-lower]
-  (let [topics (or (:topics note) [])
-        attrs (or (:attributions note) [])
-        topic-ok (or (= topic-lower "")
-                     (.some topics (fn [t] (.includes (.toLowerCase (str t)) topic-lower))))
-        person-ok (or (= person-lower "")
-                      (.some attrs (fn [a] (.includes (.toLowerCase (str (:person a))) person-lower))))
-        q-ok (or (= q-lower "")
-                 (.includes (.toLowerCase (str (:title note))) q-lower)
-                 (.includes (.toLowerCase (str (:summary note))) q-lower)
-                 (.some topics (fn [t] (.includes (.toLowerCase (str t)) q-lower)))
-                 (.some attrs (fn [a]
-                                (or (.includes (.toLowerCase (str (:person a))) q-lower)
-                                    (.includes (.toLowerCase (str (:source a))) q-lower)
-                                    (.includes (.toLowerCase (str (or (:conference a) ""))) q-lower)))))]
-    (and topic-ok person-ok q-ok)))
-
-(defn search-knowledge [store owner-id params]
-  (let [db (.-db store)
-        p (or params #js {})
-        q (.trim (str (or (.-q p) "")))
-        topic (.trim (str (or (.-topic p) "")))
-        person (.trim (str (or (.-person p) "")))
-        status (.trim (.toLowerCase (str (or (.-status p) ""))))
-        include-superseded? (or (= (str (or (.-includeSuperseded p) "")) "true")
-                                (= (str (or (.-includeSuperseded p) "")) "1")
-                                (= status "all")
-                                (= status "superseded"))
-        q-lower (.toLowerCase q)
-        topic-lower (.toLowerCase topic)
-        person-lower (.toLowerCase person)
-        fts-q (when (not= q "") (build-fts-query q))
-        candidate-rows (if fts-q
-                         (try
-                           (let [ids (.all (.prepare db "SELECT note_id FROM knowledge_fts WHERE owner_id = ? AND knowledge_fts MATCH ?") owner-id fts-q)]
-                             (if (zero? (.-length ids))
-                               (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? ORDER BY updated_at DESC, rowid DESC") owner-id)
-                               (let [sql (str "SELECT * FROM knowledge_notes WHERE owner_id = ? AND id IN (" (.join (.map ids (fn [_] "?")) ",") ") ORDER BY updated_at DESC, rowid DESC")
-                                     stmt (.prepare db sql)
-                                     params (.concat #js [owner-id] (.map ids (fn [x] (.-note_id x))))]
-                                 (.apply (.-all stmt) stmt params))))
-                           (catch :default _e
-                             (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? ORDER BY updated_at DESC, rowid DESC") owner-id)))
-                         (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? ORDER BY updated_at DESC, rowid DESC") owner-id))
-        notes []
-        topic-counts (js/Map.)]
-    (doseq [r candidate-rows]
-      (let [st (.-status r)
-            status-ok (cond
-                        (= status "all") true
-                        (not= status "") (= st status)
-                        include-superseded? true
-                        :else (not= st "superseded"))]
-        (when status-ok
-          (let [note (row->note db owner-id r)]
-            (when (note-matches-filters? note q-lower topic-lower person-lower)
-              (.push notes note)
-              (doseq [t (:topics note)]
-                (.set topic-counts t (inc (or (.get topic-counts t) 0)))))))))
-    (let [topics-summary []]
-      (.forEach topic-counts (fn [cnt t] (.push topics-summary #js {:topic t :count cnt})))
-      {:ok true
-       :status 200
-       :notes notes
-       :topics topics-summary
-       :message "Loaded personal knowledge notes."})))
+  (when (valid-owner? owner-id)
+    (let [db (.-db store)
+          nid (clean-str note-id)
+          row (when (not= nid "")
+                (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
+      (hydrate-note db owner-id row))))
 
 (defn get-note-history [store owner-id note-id]
-  (let [root (get-note store owner-id note-id)]
-    (when root
-      (let [chain [root]
-            seen (js/Set. [(:noteId root)])]
-        (loop [cur (:supersedesNoteId root)]
-          (when (and cur (not (.has seen cur)))
-            (.add seen cur)
-            (let [prev (get-note store owner-id cur)]
-              (when prev
-                (.unshift chain prev)
-                (recur (:supersedesNoteId prev))))))
-        (loop [cur (:supersededBy root)]
-          (when (and cur (not (.has seen cur)))
-            (.add seen cur)
-            (let [nxt (get-note store owner-id cur)]
-              (when nxt
-                (.push chain nxt)
-                (recur (:supersededBy nxt))))))
-        {:ok true :status 200 :noteId note-id :history chain}))))
+  (when (valid-owner? owner-id)
+    (let [db (.-db store)
+          nid (clean-str note-id)
+          start-row (when (not= nid "")
+                      (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
+      (when start-row
+        (let [seen-back (js/Set. #js [nid])
+              root-row (loop [cur start-row]
+                         (let [prev-id (.-supersedes_note_id cur)]
+                           (if (and prev-id (not (.has seen-back prev-id)))
+                             (let [prev-row (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") prev-id owner-id)]
+                               (if prev-row
+                                 (do (.add seen-back prev-id)
+                                     (recur prev-row))
+                                 cur))
+                             cur)))
+              seen-fwd (js/Set.)
+              chain-rows #js []]
+          (loop [cur root-row]
+            (when (and cur (not (.has seen-fwd (.-id cur))))
+              (.add seen-fwd (.-id cur))
+              (.push chain-rows cur)
+              (let [next-id (.-superseded_by_note_id cur)
+                    next-row (if next-id
+                               (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") next-id owner-id)
+                               (.get (.prepare db "SELECT * FROM knowledge_notes WHERE supersedes_note_id = ? AND owner_id = ? ORDER BY created_at ASC, rowid ASC") (.-id cur) owner-id))]
+                (when next-row
+                  (recur next-row)))))
+          (let [history (hydrate-notes-batch db owner-id chain-rows)
+                current (hydrate-note db owner-id start-row)]
+            {:ok true
+             :status 200
+             :noteId nid
+             :note current
+             :history history
+             :message (str "Loaded history for note " nid ".")}))))))
+
+(defn search-knowledge [store owner-id params]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to search knowledge notes."}
+    (let [db (.-db store)
+          p (or params #js {})
+          q (clean-str (.-q p))
+          topic (clean-str (.-topic p))
+          person (clean-str (.-person p))
+          status-raw (.toLowerCase (clean-str (.-status p)))
+          inc-sup-raw (.toLowerCase (clean-str (.-includeSuperseded p)))
+          inc-sup? (or (= (.-includeSuperseded p) true)
+                       (= inc-sup-raw "true")
+                       (= inc-sup-raw "1")
+                       (= status-raw "superseded")
+                       (= status-raw "all"))
+          clauses #js ["kn.owner_id = ?"]
+          sql-params #js [owner-id]]
+      (cond
+        (= status-raw "all") nil
+        (= status-raw "active") (.push clauses "kn.status != 'superseded'")
+        (not= status-raw "") (do (.push clauses "LOWER(kn.status) = ?")
+                                 (.push sql-params status-raw))
+        (not inc-sup?) (.push clauses "kn.status != 'superseded'"))
+      (when (not= person "")
+        (.push clauses "EXISTS (SELECT 1 FROM note_attributions na WHERE na.note_id = kn.id AND na.owner_id = kn.owner_id AND LOWER(na.person) LIKE ?)")
+        (.push sql-params (str "%" (.toLowerCase person) "%")))
+      (let [rows (if (not= q "")
+                   (let [fts-q (build-fts-query q)]
+                     (if fts-q
+                       (try
+                         (let [fts-clauses (.slice clauses)
+                               fts-params (.slice sql-params)]
+                           (.push fts-clauses "kf.owner_id = ?")
+                           (.push fts-params owner-id)
+                           (.push fts-clauses "knowledge_fts MATCH ?")
+                           (.push fts-params fts-q)
+                           (let [sql (str "SELECT kn.* FROM knowledge_fts kf "
+                                          "JOIN knowledge_notes kn ON kn.id = kf.note_id AND kn.owner_id = kf.owner_id "
+                                          "WHERE " (.join fts-clauses " AND ")
+                                          " ORDER BY kn.updated_at DESC, kn.rowid DESC")
+                                 stmt (.prepare db sql)]
+                             (.apply (.-all stmt) stmt fts-params)))
+                         (catch :default _err
+                           (let [like-pat (str "%" (.toLowerCase q) "%")
+                                 like-clauses (.slice clauses)
+                                 like-params (.slice sql-params)]
+                             (.push like-clauses "(LOWER(kn.title) LIKE ? OR LOWER(kn.summary) LIKE ? OR LOWER(kn.topics_json) LIKE ? OR EXISTS (SELECT 1 FROM note_attributions na2 WHERE na2.note_id = kn.id AND na2.owner_id = kn.owner_id AND (LOWER(na2.person) LIKE ? OR LOWER(na2.source) LIKE ?)))")
+                             (.push like-params like-pat like-pat like-pat like-pat like-pat)
+                             (let [sql (str "SELECT kn.* FROM knowledge_notes kn WHERE " (.join like-clauses " AND ") " ORDER BY kn.updated_at DESC, kn.rowid DESC")
+                                   stmt (.prepare db sql)]
+                               (.apply (.-all stmt) stmt like-params)))))
+                       (let [like-pat (str "%" (.toLowerCase q) "%")
+                             like-clauses (.slice clauses)
+                             like-params (.slice sql-params)]
+                         (.push like-clauses "(LOWER(kn.title) LIKE ? OR LOWER(kn.summary) LIKE ? OR LOWER(kn.topics_json) LIKE ? OR EXISTS (SELECT 1 FROM note_attributions na2 WHERE na2.note_id = kn.id AND na2.owner_id = kn.owner_id AND (LOWER(na2.person) LIKE ? OR LOWER(na2.source) LIKE ?)))")
+                         (.push like-params like-pat like-pat like-pat like-pat like-pat)
+                         (let [sql (str "SELECT kn.* FROM knowledge_notes kn WHERE " (.join like-clauses " AND ") " ORDER BY kn.updated_at DESC, kn.rowid DESC")
+                               stmt (.prepare db sql)]
+                           (.apply (.-all stmt) stmt like-params)))))
+                   (let [sql (str "SELECT kn.* FROM knowledge_notes kn WHERE " (.join clauses " AND ") " ORDER BY kn.updated_at DESC, kn.rowid DESC")
+                         stmt (.prepare db sql)]
+                     (.apply (.-all stmt) stmt sql-params)))
+            filtered-rows (if (= topic "")
+                            rows
+                            (let [target-lower (.toLowerCase topic)]
+                              (.filter rows (fn [r]
+                                              (let [tlist (store/parse-json-safe (.-topics_json r) #js [])]
+                                                (.some tlist (fn [t] (= (.toLowerCase (clean-str t)) target-lower))))))))
+            notes (hydrate-notes-batch db owner-id filtered-rows)
+            topics (compute-topic-counts db owner-id inc-sup?)]
+        {:ok true
+         :status 200
+         :notes notes
+         :topics topics
+         :message "Loaded personal knowledge notes."}))))
+
+(defn capture-note [store oxigraph-url owner-id title summary topics conversation-id opts]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to capture knowledge notes."}
+    (let [db (.-db store)
+          clean-title (clean-str title)
+          clean-summary (clean-str summary)
+          clean-topics (normalize-topics topics)
+          conv-id (opt-str conversation-id)
+          options (or opts #js {})
+          canvas-id (opt-str (.-sourceCanvasId options))
+          ev-quote (opt-str (or (.-evidenceQuote options) (.-quote options)))
+          ev-start (parse-int-opt (.-evidenceStart options))
+          ev-end (parse-int-opt (.-evidenceEnd options))
+          conf (parse-conf-opt (.-confidence options) 0.9)
+          valid-from (opt-str (.-validFrom options))]
+      (cond
+        (or (= clean-title "") (= clean-summary ""))
+        {:ok false
+         :status 400
+         :error "EmptyNote"
+         :message "Provide a nonempty title and summary to capture a knowledge note."}
+
+        (and conv-id (not (.get (.prepare db "SELECT id FROM conversations WHERE id = ? AND owner_id = ?") conv-id owner-id)))
+        {:ok false
+         :status 404
+         :error "UnknownConversation"
+         :message (str "Conversation " conv-id " was not found for this owner.")}
+
+        (and canvas-id (not (.get (.prepare db "SELECT id FROM canvas_artifacts WHERE id = ? AND owner_id = ?") canvas-id owner-id)))
+        {:ok false
+         :status 404
+         :error "UnknownCanvas"
+         :message (str "Canvas " canvas-id " was not found for this owner.")}
+
+        :else
+        (let [note-id (store/new-id "note")
+              payload #js {:noteId note-id
+                           :title clean-title
+                           :summary clean-summary
+                           :topics clean-topics
+                           :status "proposed"
+                           :sourceConversationId conv-id
+                           :sourceCanvasId canvas-id
+                           :evidenceQuote ev-quote
+                           :evidenceStart ev-start
+                           :evidenceEnd ev-end
+                           :confidence conf
+                           :supersedesNoteId nil
+                           :validFrom valid-from}]
+          ((.-withTx store)
+           (fn [tx-db]
+             (let [evt ((.-appendEvent store) owner-id "knowledge" note-id "KnowledgeNoteCaptured" payload)
+                   ts (:createdAt evt)]
+               (.run (.prepare tx-db "INSERT INTO knowledge_notes (id, owner_id, title, summary, topics_json, status, source_conversation_id, source_canvas_id, evidence_quote, evidence_start, evidence_end, confidence, supersedes_note_id, valid_from, system_from, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)")
+                     note-id owner-id clean-title clean-summary (js/JSON.stringify clean-topics)
+                     conv-id canvas-id ev-quote ev-start ev-end conf valid-from ts ts ts)
+               ((.-syncKnowledgeFts store) note-id owner-id))))
+          (let [created (get-note store owner-id note-id)]
+            (oxigraph/sync-notes! oxigraph-url #js [created])
+            {:ok true
+             :status 201
+             :noteId note-id
+             :id note-id
+             :note created
+             :message (str "Captured proposed note " note-id ".")}))))))
+
+(defn approve-note [store oxigraph-url owner-id note-id]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to approve knowledge notes."}
+    (let [db (.-db store)
+          nid (clean-str note-id)
+          existing (when (not= nid "")
+                     (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
+      (cond
+        (not existing)
+        {:ok false
+         :status 404
+         :error "UnknownNote"
+         :message (str "Knowledge note " nid " was not found for this owner.")}
+
+        (not= (.-status existing) "proposed")
+        {:ok false
+         :status 409
+         :error "NoteAlreadyReviewed"
+         :message (str "Knowledge note " nid " has already been reviewed (" (.-status existing) ").")}
+
+        :else
+        (do
+          ((.-withTx store)
+           (fn [tx-db]
+             (let [evt ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteConfirmed" #js {:noteId nid})
+                   ts (:createdAt evt)]
+               (.run (.prepare tx-db "UPDATE knowledge_notes SET status = 'confirmed', valid_from = COALESCE(valid_from, ?), updated_at = ? WHERE id = ? AND owner_id = ?")
+                     ts ts nid owner-id))))
+          (let [updated (get-note store owner-id nid)]
+            (oxigraph/sync-notes! oxigraph-url #js [updated])
+            {:ok true
+             :status 200
+             :noteId nid
+             :note updated
+             :message (str "Confirmed note " nid ".")}))))))
+
+(defn reject-note [store oxigraph-url owner-id note-id]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to reject knowledge notes."}
+    (let [db (.-db store)
+          nid (clean-str note-id)
+          existing (when (not= nid "")
+                     (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
+      (cond
+        (not existing)
+        {:ok false
+         :status 404
+         :error "UnknownNote"
+         :message (str "Knowledge note " nid " was not found for this owner.")}
+
+        (not= (.-status existing) "proposed")
+        {:ok false
+         :status 409
+         :error "NoteAlreadyReviewed"
+         :message (str "Knowledge note " nid " has already been reviewed (" (.-status existing) ").")}
+
+        :else
+        (do
+          ((.-withTx store)
+           (fn [tx-db]
+             (let [evt ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteRejected" #js {:noteId nid})
+                   ts (:createdAt evt)]
+               (.run (.prepare tx-db "UPDATE knowledge_notes SET status = 'rejected', updated_at = ? WHERE id = ? AND owner_id = ?")
+                     ts nid owner-id))))
+          (let [updated (get-note store owner-id nid)]
+            (oxigraph/sync-notes! oxigraph-url #js [updated])
+            {:ok true
+             :status 200
+             :noteId nid
+             :note updated
+             :message (str "Rejected note " nid ".")}))))))
+
+(defn correct-evidence [store owner-id note-id quote start end]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to edit evidence."}
+    (let [db (.-db store)
+          nid (clean-str note-id)
+          clean-quote (clean-str quote)
+          s (parse-int-opt start)
+          e (parse-int-opt end)
+          existing (when (not= nid "")
+                     (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
+      (cond
+        (not existing)
+        {:ok false
+         :status 404
+         :error "UnknownNote"
+         :message (str "Knowledge note " nid " was not found for this owner.")}
+
+        (not= (.-status existing) "proposed")
+        {:ok false
+         :status 409
+         :error "NoteAlreadyReviewed"
+         :message (str "Evidence can only be corrected while note " nid " is proposed.")}
+
+        (= clean-quote "")
+        {:ok false
+         :status 400
+         :error "EmptyEvidence"
+         :message "Provide a nonempty evidence quote."}
+
+        (and (not (nil? s)) (not (nil? e)) (< e s))
+        {:ok false
+         :status 400
+         :error "InvalidEvidenceSpan"
+         :message "Evidence end offset must be greater than or equal to start offset."}
+
+        :else
+        (do
+          ((.-withTx store)
+           (fn [tx-db]
+             (let [evt ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteEvidenceCorrected"
+                                              #js {:noteId nid :quote clean-quote :start s :end e})
+                   ts (:createdAt evt)]
+               (.run (.prepare tx-db "UPDATE knowledge_notes SET evidence_quote = ?, evidence_start = ?, evidence_end = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
+                     clean-quote s e ts nid owner-id)
+               ((.-syncKnowledgeFts store) nid owner-id))))
+          (let [updated (get-note store owner-id nid)]
+            {:ok true
+             :status 200
+             :noteId nid
+             :note updated
+             :message (str "Updated evidence quote on note " nid ".")}))))))
+
+(defn supersede-note [store oxigraph-url owner-id note-id title summary]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to supersede knowledge notes."}
+    (let [db (.-db store)
+          nid (clean-str note-id)
+          clean-title (clean-str title)
+          clean-summary (clean-str summary)
+          existing (when (not= nid "")
+                     (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
+      (cond
+        (not existing)
+        {:ok false
+         :status 404
+         :error "UnknownNote"
+         :message (str "Knowledge note " nid " was not found for this owner.")}
+
+        (not= (.-status existing) "confirmed")
+        {:ok false
+         :status 409
+         :error "NoteNotConfirmed"
+         :message "Only confirmed notes can be superseded."}
+
+        (or (= clean-title "") (= clean-summary ""))
+        {:ok false
+         :status 400
+         :error "EmptyNote"
+         :message "Provide a nonempty replacement title and summary."}
+
+        :else
+        (let [new-note-id (store/new-id "note")
+              inherited-topics (store/parse-json-safe (.-topics_json existing) #js [])
+              conv-id (.-source_conversation_id existing)
+              canvas-id (.-source_canvas_id existing)
+              conf (or (.-confidence existing) 0.9)]
+          ((.-withTx store)
+           (fn [tx-db]
+             (let [sup-evt ((.-appendEvent store) owner-id "knowledge" nid "KnowledgeNoteSuperseded"
+                                                  #js {:noteId nid :supersededBy new-note-id})
+                   sup-ts (:createdAt sup-evt)
+                   cap-evt ((.-appendEvent store) owner-id "knowledge" new-note-id "KnowledgeNoteCaptured"
+                                                  #js {:noteId new-note-id
+                                                       :title clean-title
+                                                       :summary clean-summary
+                                                       :topics inherited-topics
+                                                       :status "proposed"
+                                                       :sourceConversationId conv-id
+                                                       :sourceCanvasId canvas-id
+                                                       :confidence conf
+                                                       :supersedesNoteId nid})
+                   cap-ts (:createdAt cap-evt)]
+               (.run (.prepare tx-db "UPDATE knowledge_notes SET status = 'superseded', superseded_by_note_id = ?, valid_through = ?, system_to = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
+                     new-note-id sup-ts sup-ts sup-ts nid owner-id)
+               (.run (.prepare tx-db "INSERT INTO knowledge_notes (id, owner_id, title, summary, topics_json, status, source_conversation_id, source_canvas_id, confidence, supersedes_note_id, system_from, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?, ?, ?, ?, ?, ?)")
+                     new-note-id owner-id clean-title clean-summary (js/JSON.stringify inherited-topics)
+                     conv-id canvas-id conf nid cap-ts cap-ts cap-ts)
+               ((.-syncKnowledgeFts store) new-note-id owner-id))))
+          (let [prior-note (get-note store owner-id nid)
+                new-note (get-note store owner-id new-note-id)]
+            (oxigraph/sync-notes! oxigraph-url #js [prior-note new-note])
+            {:ok true
+             :status 201
+             :noteId nid
+             :newNoteId new-note-id
+             :priorNote prior-note
+             :newNote new-note
+             :note new-note
+             :message (str "Superseded note " nid " with " new-note-id ".")}))))))
+
+(defn attribute-note-source [store oxigraph-url owner-id note-id person avatar-url source conference url]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to credit sources."}
+    (let [db (.-db store)
+          nid (clean-str note-id)
+          clean-person (clean-str person)
+          clean-avatar (opt-str avatar-url)
+          clean-source (clean-str source)
+          clean-conf (opt-str conference)
+          clean-url (clean-str url)
+          existing (when (not= nid "")
+                     (.get (.prepare db "SELECT * FROM knowledge_notes WHERE id = ? AND owner_id = ?") nid owner-id))]
+      (cond
+        (not existing)
+        {:ok false
+         :status 404
+         :error "UnknownNote"
+         :message (str "Knowledge note " nid " was not found for this owner.")}
+
+        (or (= clean-person "")
+            (= clean-source "")
+            (not (vocab/valid-http-url? clean-url))
+            (and clean-avatar (not (vocab/valid-http-url? clean-avatar))))
+        {:ok false
+         :status 400
+         :error "InvalidSource"
+         :message "Provide a person name, source title, and valid external link."}
+
+        :else
+        (let [attr-id (store/new-id "attr")]
+          ((.-withTx store)
+           (fn [tx-db]
+             (let [evt ((.-appendEvent store) owner-id "knowledge" nid "NoteAttributionRecorded"
+                                              #js {:attributionId attr-id
+                                                   :noteId nid
+                                                   :person clean-person
+                                                   :avatarUrl clean-avatar
+                                                   :source clean-source
+                                                   :conference clean-conf
+                                                   :url clean-url})
+                   ts (:createdAt evt)]
+               (.run (.prepare tx-db "INSERT INTO note_attributions (id, note_id, owner_id, person, avatar_url, source, conference, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                     attr-id nid owner-id clean-person clean-avatar clean-source clean-conf clean-url ts)
+               ((.-syncKnowledgeFts store) nid owner-id))))
+          (let [updated (get-note store owner-id nid)]
+            (oxigraph/sync-notes! oxigraph-url #js [updated])
+            {:ok true
+             :status 201
+             :noteId nid
+             :attributionId attr-id
+             :note updated
+             :message (str "Credited " clean-person " on note " nid ".")}))))))
 
 (defn read-catch-up-briefing [store owner-id since]
-  (let [db (.-db store)
-        since-raw (.trim (str (or since "")))
-        since-iso (cond
-                    (= since-raw "") "1970-01-01T00:00:00.000Z"
-                    (and (= (.-length since-raw) 10) (.includes since-raw "-")) (str since-raw "T00:00:00.000Z")
-                    :else since-raw)
-        conv-rows (.all (.prepare db "SELECT * FROM conversations WHERE owner_id = ? AND updated_at >= ? ORDER BY updated_at DESC") owner-id since-iso)
-        sessions (.map conv-rows (fn [c]
-                                   (let [tcnt (.-cnt (.get (.prepare db "SELECT COUNT(*) AS cnt FROM turns WHERE conversation_id = ? AND owner_id = ?") (.-id c) owner-id))]
-                                     {:conversationId (.-id c)
-                                      :title (.-title c)
-                                      :turnCount tcnt
-                                      :updatedAt (.-updated_at c)})))
-        task-rows (.all (.prepare db "SELECT * FROM tasks WHERE owner_id = ? AND updated_at >= ? ORDER BY updated_at DESC") owner-id since-iso)
-        tasks (.map task-rows (fn [t]
-                                {:taskId (.-id t)
-                                 :requestId (.-request_id t)
-                                 :workspace (.-workspace t)
-                                 :instruction (.-instruction t)
-                                 :status (.-status t)
-                                 :phase (.-phase t)
-                                 :updatedAt (.-updated_at t)}))
-        note-rows (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? AND updated_at >= ? ORDER BY updated_at DESC") owner-id since-iso)
-        decision-changes []
-        attributed-sources []
-        seen-attr (js/Set.)]
-    (doseq [r note-rows]
-      (let [note (row->note db owner-id r)]
-        (when (or (= (:status note) "confirmed") (= (:status note) "superseded") (= (:status note) "proposed"))
-          (.push decision-changes {:noteId (:noteId note)
-                                   :title (:title note)
-                                   :summary (:summary note)
-                                   :status (:status note)
-                                   :supersedesNoteId (:supersedesNoteId note)
-                                   :supersededBy (:supersededBy note)
-                                   :validFrom (:validFrom note)
-                                   :validThrough (:validThrough note)
-                                   :updatedAt (:updatedAt note)}))
-        (doseq [a (:attributions note)]
-          (when-not (.has seen-attr (:attributionId a))
-            (.add seen-attr (:attributionId a))
-            (.push attributed-sources (assoc a :noteTitle (:title note)))))))
-    {:ok true
-     :status 200
-     :readOnly true
-     :since (if (= since-raw "") nil since-raw)
-     :sessions sessions
-     :tasks tasks
-     :decisionChanges decision-changes
-     :attributedSources attributed-sources
-     :summary (str "Briefing: " (.-length sessions) " session(s), " (.-length tasks) " task(s), " (.-length decision-changes) " decision record(s), " (.-length attributed-sources) " attributed source(s).")
-     :message "Loaded catch-up briefing."}))
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to read your catch-up briefing."}
+    (let [db (.-db store)
+          since-clean (clean-str since)
+          has-since? (not= since-clean "")
+          conv-rows (if has-since?
+                      (.all (.prepare db "SELECT * FROM conversations WHERE owner_id = ? AND updated_at >= ? ORDER BY updated_at DESC, rowid DESC LIMIT 50") owner-id since-clean)
+                      (.all (.prepare db "SELECT * FROM conversations WHERE owner_id = ? ORDER BY updated_at DESC, rowid DESC LIMIT 50") owner-id))
+          sessions (.map conv-rows
+                         (fn [c]
+                           (let [cnt (.-cnt (.get (.prepare db "SELECT COUNT(*) AS cnt FROM turns WHERE conversation_id = ? AND owner_id = ? AND aborted = 0") (.-id c) owner-id))]
+                             {:conversationId (.-id c)
+                              :id (.-id c)
+                              :title (.-title c)
+                              :turnCount cnt
+                              :createdAt (.-created_at c)
+                              :updatedAt (.-updated_at c)})))
+          task-rows (if has-since?
+                      (.all (.prepare db "SELECT * FROM tasks WHERE owner_id = ? AND updated_at >= ? ORDER BY updated_at DESC, rowid DESC LIMIT 50") owner-id since-clean)
+                      (.all (.prepare db "SELECT * FROM tasks WHERE owner_id = ? ORDER BY updated_at DESC, rowid DESC LIMIT 50") owner-id))
+          tasks-list (.map task-rows
+                           (fn [t]
+                             {:taskId (.-id t)
+                              :id (.-id t)
+                              :workspace (.-workspace t)
+                              :instruction (.-instruction t)
+                              :status (.-status t)
+                              :phase (.-phase t)
+                              :createdAt (.-created_at t)
+                              :updatedAt (.-updated_at t)}))
+          note-rows (if has-since?
+                      (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? AND status IN ('confirmed', 'superseded') AND updated_at >= ? ORDER BY updated_at DESC, rowid DESC LIMIT 50") owner-id since-clean)
+                      (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? AND status IN ('confirmed', 'superseded') ORDER BY updated_at DESC, rowid DESC LIMIT 50") owner-id))
+          decision-changes (.map note-rows
+                                 (fn [n]
+                                   {:noteId (.-id n)
+                                    :id (.-id n)
+                                    :title (.-title n)
+                                    :summary (.-summary n)
+                                    :status (.-status n)
+                                    :supersedesNoteId (.-supersedes_note_id n)
+                                    :supersededBy (.-superseded_by_note_id n)
+                                    :validFrom (.-valid_from n)
+                                    :validThrough (.-valid_through n)
+                                    :createdAt (.-created_at n)
+                                    :updatedAt (.-updated_at n)}))
+          superseded-notes (.filter decision-changes (fn [d] (= (:status d) "superseded")))
+          attr-rows (if has-since?
+                      (.all (.prepare db "SELECT * FROM note_attributions WHERE owner_id = ? AND created_at >= ? ORDER BY created_at DESC, rowid DESC LIMIT 50") owner-id since-clean)
+                      (.all (.prepare db "SELECT * FROM note_attributions WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50") owner-id))
+          attr-sources (.map attr-rows row->attribution)
+          evt-rows (if has-since?
+                     (.all (.prepare db "SELECT seq, event_id, aggregate_id, event_type, created_at FROM domain_events WHERE owner_id = ? AND created_at >= ? ORDER BY seq DESC LIMIT 25") owner-id since-clean)
+                     (.all (.prepare db "SELECT seq, event_id, aggregate_id, event_type, created_at FROM domain_events WHERE owner_id = ? ORDER BY seq DESC LIMIT 25") owner-id))
+          recent-events (.map evt-rows
+                              (fn [e]
+                                {:seq (.-seq e)
+                                 :eventId (.-event_id e)
+                                 :event_id (.-event_id e)
+                                 :event_type (.-event_type e)
+                                 :aggregate_id (.-aggregate_id e)
+                                 :created_at (.-created_at e)}))
+          summary-str (str "Since " (if has-since? since-clean "workspace start") ": "
+                           (.-length sessions) " session(s), "
+                           (.-length tasks-list) " task(s), "
+                           (.-length decision-changes) " decision change(s), "
+                           (.-length attr-sources) " credited source(s).")]
+      {:ok true
+       :status 200
+       :readOnly true
+       :since (when has-since? since-clean)
+       :summary summary-str
+       :sessions sessions
+       :tasks tasks-list
+       :decisionChanges decision-changes
+       :supersededNotes superseded-notes
+       :attributedSources attr-sources
+       :events recent-events
+       :message "Loaded catch-up briefing."})))
 
 (defn export-knowledge [store owner-id format]
-  (let [fmt-raw (.trim (.toLowerCase (str (or format ""))))
-        fmt (if (= fmt-raw "") "jsonld" fmt-raw)]
-    (if (and (not= fmt "jsonld") (not= fmt "nquads"))
-      {:ok false
-       :status 400
-       :error "InvalidExportFormat"
-       :message "Supported export formats are 'jsonld' and 'nquads'."}
-      (let [db (.-db store)
-            rows (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? ORDER BY created_at ASC, rowid ASC") owner-id)
-            notes (.map rows (fn [r] (row->note db owner-id r)))]
-        (if (= fmt "jsonld")
-          (let [doc (vocab/export-jsonld notes)]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to export personal knowledge."}
+    (let [db (.-db store)
+          fmt-raw (.toLowerCase (clean-str format))
+          fmt (if (= fmt-raw "") "jsonld" fmt-raw)]
+      (cond
+        (and (not= fmt "jsonld") (not= fmt "nquads"))
+        {:ok false
+         :status 400
+         :error "InvalidExportFormat"
+         :message "Supported export formats are 'jsonld' and 'nquads'."}
+
+        :else
+        (let [rows (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? ORDER BY created_at ASC, rowid ASC") owner-id)
+              notes (hydrate-notes-batch db owner-id rows)]
+          (if (= fmt "jsonld")
             {:ok true
              :status 200
              :format "jsonld"
              :contentType "application/ld+json; charset=utf-8"
-             :noteCount (.-length notes)
-             :data doc
-             :body (js/JSON.stringify doc nil 2)
-             :message "Exported personal knowledge."})
-          (let [nq (vocab/export-nquads notes)]
+             :body (str (js/JSON.stringify (vocab/export-jsonld notes) nil 2) "\n")}
             {:ok true
              :status 200
              :format "nquads"
              :contentType "application/n-quads; charset=utf-8"
-             :noteCount (.-length notes)
-             :body nq
-             :message "Exported personal knowledge."}))))))
+             :body (vocab/export-nquads notes)}))))))
 
-(defn- sha256-utf8 [text]
-  (.digest (.update (crypto/createHash "sha256") (str text) "utf8") "hex"))
+(defn- text-mentions-topic? [txt topic-lower topic-slug]
+  (let [s (.toLowerCase (clean-str txt))]
+    (if (= s "")
+      false
+      (let [esc-topic (.replace topic-lower (js/RegExp. "[.*+?^${}()|[\\]\\\\]" "g") "\\$&")
+            esc-slug (.replace topic-slug (js/RegExp. "[.*+?^${}()|[\\]\\\\]" "g") "\\$&")
+            re1 (js/RegExp. (str "(?:^|[^a-z0-9_-])#?" esc-topic "(?:$|[^a-z0-9_-])"))
+            re2 (js/RegExp. (str "(?:^|[^a-z0-9_-])#?" esc-slug "(?:$|[^a-z0-9_-])"))]
+        (or (.test re1 s) (.test re2 s))))))
 
-(defn- iso-date-prefix [iso]
-  (let [s (str (or iso ""))]
-    (if (>= (.-length s) 10) (.slice s 0 10) "undated")))
+(defn- note-matches-topic? [note topic-lower topic-slug]
+  (let [topics (or (:topics note) #js [])]
+    (.some topics (fn [t]
+                    (let [ct (clean-str t)]
+                      (or (= (.toLowerCase ct) topic-lower)
+                          (= (vocab/slugify ct) topic-slug)))))))
 
-(defn- yaml-str [v]
-  (js/JSON.stringify (str (or v ""))))
+(defn- make-bundle-file [rel-path content]
+  {:path rel-path
+   :content content
+   :sha256 (sha256-hex content)
+   :bytes (js/Buffer.byteLength content "utf8")})
 
-(defn- render-note-markdown [topic note]
-  (let [lines ["---"
-               (str "urn: " (yaml-str (str "urn:kipina:note:" (:noteId note))))
-               (str "topic: " (yaml-str topic))
-               (str "title: " (yaml-str (:title note)))
-               (str "status: " (yaml-str (:status note)))
-               (str "created_at: " (yaml-str (:createdAt note)))
-               (str "system_from: " (yaml-str (:systemFrom note)))]]
-    (when (:validFrom note)
-      (.push lines (str "valid_from: " (yaml-str (:validFrom note)))))
-    (when (:validThrough note)
-      (.push lines (str "valid_through: " (yaml-str (:validThrough note)))))
-    (when (:supersedesNoteId note)
-      (.push lines (str "supersedes: " (yaml-str (str "urn:kipina:note:" (:supersedesNoteId note))))))
+(defn- render-interview-md [conv turns topic]
+  (let [lines #js [(str "# " (.-title conv))
+                   ""
+                   (str "- **Conversation ID:** `" (.-id conv) "`")
+                   (str "- **Topic:** `" topic "`")
+                   (str "- **Owner:** `" (.-owner_id conv) "`")
+                   (str "- **Created:** `" (.-created_at conv) "`")
+                   ""
+                   "## Verbatim Transcript"
+                   ""]]
+    (if (zero? (.-length turns))
+      (.push lines "_No turns recorded._")
+      (doseq [t turns]
+        (.push lines (str "### " (.-seq t) ". " (.-author t) " (" (.-modality t) ") — " (.-created_at t)))
+        (.push lines "")
+        (.push lines (.-message t))
+        (.push lines "")))
+    (str (.join lines "\n") "\n")))
+
+(defn- render-note-md [note]
+  (let [lines #js [(str "# " (:title note))
+                   ""
+                   (str "- **Note ID:** `" (:noteId note) "`")
+                   (str "- **Status:** `" (:status note) "`")
+                   (str "- **Topics:** " (.join (or (:topics note) #js []) ", "))
+                   (str "- **Created:** `" (:createdAt note) "`")]]
     (when (:sourceConversationId note)
-      (.push lines (str "source_conversation: " (yaml-str (str "urn:kipina:conversation:" (:sourceConversationId note))))))
-    (.push lines (str "topics: " (js/JSON.stringify (:topics note))))
-    (.push lines "---")
-    (.push lines "")
-    (.push lines (str "# " (:title note)))
-    (.push lines "")
-    (.push lines (str (:summary note)))
+      (.push lines (str "- **Source Conversation:** `" (:sourceConversationId note) "`")))
+    (when (:sourceCanvasId note)
+      (.push lines (str "- **Source Canvas:** `" (:sourceCanvasId note) "`")))
+    (when (:supersedesNoteId note)
+      (.push lines (str "- **Supersedes:** `" (:supersedesNoteId note) "`")))
+    (when (:supersededBy note)
+      (.push lines (str "- **Superseded By:** `" (:supersededBy note) "`")))
     (when (:evidenceQuote note)
-      (.push lines "")
-      (.push lines "## Verbatim Evidence")
-      (.push lines "")
-      (.push lines (str "> " (:evidenceQuote note))))
-    (when (pos? (.-length (:attributions note)))
-      (.push lines "")
+      (.push lines (str "- **Evidence Quote:** > " (:evidenceQuote note))))
+    (.push lines "")
+    (.push lines "## Summary")
+    (.push lines "")
+    (.push lines (:summary note))
+    (.push lines "")
+    (when (> (.-length (:attributions note)) 0)
       (.push lines "## Attributions")
       (.push lines "")
       (doseq [a (:attributions note)]
-        (.push lines (str "- **" (:person a) "**"
-                          (when (:source a) (str " — *" (:source a) "*"))
-                          (when (:conference a) (str " (" (:conference a) ")"))
-                          (when (:url a) (str " — " (:url a)))))))
+        (.push lines (str "- **" (:person a) "** — [" (:source a) "](" (:url a) ")"
+                          (when (:conference a) (str " (" (:conference a) ")"))))))
+    (str (.join lines "\n") "\n")))
+
+(defn- render-source-md [attr]
+  (let [lines #js [(str "# " (:person attr) " — " (:source attr))
+                   ""
+                   (str "- **Attribution ID:** `" (:attributionId attr) "`")
+                   (str "- **Note ID:** `" (:noteId attr) "`")
+                   (str "- **Person:** " (:person attr))]]
+    (when (:avatarUrl attr)
+      (.push lines (str "- **Portrait:** " (:avatarUrl attr))))
+    (.push lines (str "- **Source:** " (:source attr)))
+    (when (:conference attr)
+      (.push lines (str "- **Conference:** " (:conference attr))))
+    (.push lines (str "- **URL:** " (:url attr)))
+    (.push lines (str "- **Recorded:** `" (:createdAt attr) "`"))
     (.push lines "")
-    (.join lines "\n")))
+    (str (.join lines "\n") "\n")))
 
-(defn- render-conversation-markdown [topic conv-row turns]
-  (let [lines ["---"
-               (str "urn: " (yaml-str (str "urn:kipina:conversation:" (.-id conv-row))))
-               (str "topic: " (yaml-str topic))
-               (str "title: " (yaml-str (.-title conv-row)))
-               (str "created_at: " (yaml-str (.-created_at conv-row)))
-               (str "turn_count: " (.-length turns))
-               "---"
-               ""
-               (str "# " (.-title conv-row))
-               ""]]
-    (doseq [t turns]
-      (.push lines (str "### [" (.-seq t) "] " (.-author t) " (" (.-modality t) " · " (.-created_at t) ")"))
-      (.push lines "")
-      (.push lines (str (.-message t)))
-      (.push lines ""))
-    (.join lines "\n")))
-
-(defn- render-sources-markdown [topic note]
-  (let [lines ["---"
-               (str "urn: " (yaml-str (str "urn:kipina:sources:" (:noteId note))))
-               (str "note_urn: " (yaml-str (str "urn:kipina:note:" (:noteId note))))
-               (str "topic: " (yaml-str topic))
-               "---"
-               ""
-               (str "# Attributed Sources — " (:title note))
-               ""]]
-    (doseq [a (:attributions note)]
-      (.push lines (str "- **Person:** " (:person a)))
-      (when (:source a) (.push lines (str "  - **Work:** " (:source a))))
-      (when (:conference a) (.push lines (str "  - **Venue:** " (:conference a))))
-      (when (:url a) (.push lines (str "  - **URL:** " (:url a))))
-      (.push lines (str "  - **Captured:** " (:createdAt a)))
-      (.push lines ""))
-    (.join lines "\n")))
-
-(defn- title-matches-topic? [title topic-lc]
-  (let [t (.toLowerCase (str (or title "")))]
-    (or (.includes t (str "#" topic-lc))
-        (.includes t (str "[" topic-lc "]")))))
-
-(defn export-raw-bundle [store owner-id topic-raw]
-  (let [topic (.trim (str (or topic-raw "")))
-        topic-lc (.toLowerCase topic)]
-    (if (= topic "")
-      {:ok false
-       :status 400
-       :error "MissingTopic"
-       :message "Provide a nonempty ?topic=<project-slug> query parameter to export a raw discovery bundle."}
-      (let [db (.-db store)
-            all-note-rows (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? AND status != 'rejected' ORDER BY created_at ASC, rowid ASC") owner-id)
-            matched-notes []
-            conv-ids (js/Set.)]
-        (doseq [r all-note-rows]
-          (let [note (row->note db owner-id r)
-                has-topic? (.some (:topics note) (fn [t] (= (.toLowerCase (str t)) topic-lc)))]
-            (when has-topic?
-              (.push matched-notes note)
-              (when (:sourceConversationId note)
-                (.add conv-ids (:sourceConversationId note))))))
-        ;; Also include owner conversations explicitly tagged with #topic or [topic] in their title
-        (let [all-convs (.all (.prepare db "SELECT * FROM conversations WHERE owner_id = ? ORDER BY created_at ASC, rowid ASC") owner-id)
-              matched-convs []]
-          (doseq [c all-convs]
-            (when (or (.has conv-ids (.-id c)) (title-matches-topic? (.-title c) topic-lc))
-              (.push matched-convs c)))
-          (let [files []
-                push-file! (fn [rel-path kind content]
-                             (.push files {:path rel-path
-                                           :kind kind
-                                           :sha256 (sha256-utf8 content)
-                                           :content content}))]
-            ;; Verbatim conversations / voice transcripts -> interviews/
-            (doseq [c matched-convs]
-              (let [turns (.all (.prepare db "SELECT * FROM turns WHERE owner_id = ? AND conversation_id = ? ORDER BY seq ASC") owner-id (.-id c))
-                    rel (str "interviews/" (iso-date-prefix (.-created_at c)) "-" (.-id c) ".md")]
-                (push-file! rel "interview" (render-conversation-markdown topic c turns))))
-            ;; Captured Digital Twin notes -> notes/ and optional sources/
-            (doseq [n matched-notes]
-              (let [rel (str "notes/" (iso-date-prefix (:createdAt n)) "-" (:noteId n) ".md")]
-                (push-file! rel "note" (render-note-markdown topic n)))
-              (when (pos? (.-length (:attributions n)))
-                (push-file! (str "sources/" (:noteId n) "-sources.md") "sources" (render-sources-markdown topic n))))
-            ;; W3C PROV-O + Schema.org + SKOS + DCTERMS provenance graph
-            (let [prov-doc (vocab/export-jsonld matched-notes)
-                  prov-text (str (js/JSON.stringify prov-doc nil 2) "\n")]
-              (push-file! "provenance.jsonld" "provenance" prov-text))
-            (.sort files (fn [a b] (.localeCompare (:path a) (:path b))))
-            (let [sums (.join (.map files (fn [f] (str (:sha256 f) "  " (:path f)))) "\n")]
-              {:ok true
-               :status 200
-               :schema "kipina.raw-bundle.v1"
-               :topic topic
-               :ownerId owner-id
-               :exportedAt (store/now-iso)
-               :noteCount (.-length matched-notes)
-               :conversationCount (.-length matched-convs)
-               :fileCount (.-length files)
-               :files files
-               :sha256sums (str sums "\n")
-               :message (str "Exported raw discovery bundle for topic '" topic "' (" (.-length files) " file(s)).")})))))))
-
+(defn export-raw-bundle [store owner-id topic]
+  (if-not (valid-owner? owner-id)
+    {:ok false :status 401 :error "Unauthenticated" :message "Sign in as the workspace owner to export raw discovery captures."}
+    (let [clean-topic (clean-str topic)]
+      (if (= clean-topic "")
+        {:ok false
+         :status 400
+         :error "MissingTopic"
+         :message "Provide a nonempty topic query parameter (e.g. ?topic=my-new-repo)."}
+        (let [db (.-db store)
+              topic-lower (.toLowerCase clean-topic)
+              topic-slug (vocab/slugify clean-topic)
+              note-rows (.all (.prepare db "SELECT * FROM knowledge_notes WHERE owner_id = ? AND status != 'rejected' ORDER BY created_at ASC, rowid ASC") owner-id)
+              all-notes (hydrate-notes-batch db owner-id note-rows)
+              matching-notes (.filter all-notes (fn [n] (note-matches-topic? n topic-lower topic-slug)))
+              linked-conv-ids (js/Set.)
+              _ (doseq [n matching-notes]
+                  (when (:sourceConversationId n)
+                    (.add linked-conv-ids (:sourceConversationId n))))
+              conv-rows (.all (.prepare db "SELECT * FROM conversations WHERE owner_id = ? ORDER BY created_at ASC, rowid ASC") owner-id)
+              matching-convs #js []
+              files #js []
+              attr-count (atom 0)]
+          (doseq [c conv-rows]
+            (let [cid (.-id c)
+                  turns (.all (.prepare db "SELECT * FROM turns WHERE conversation_id = ? AND owner_id = ? AND aborted = 0 ORDER BY seq ASC") cid owner-id)
+                  matched? (or (.has linked-conv-ids cid)
+                               (text-mentions-topic? (.-title c) topic-lower topic-slug)
+                               (.some turns (fn [t] (text-mentions-topic? (.-message t) topic-lower topic-slug))))]
+              (when matched?
+                (.push matching-convs c)
+                (let [date-part (.slice (str (.-created_at c)) 0 10)
+                      rel-path (str "interviews/" date-part "-" (vocab/slugify (.-title c)) "-" cid ".md")
+                      content (render-interview-md c turns clean-topic)]
+                  (.push files (make-bundle-file rel-path content))))))
+          (doseq [n matching-notes]
+            (let [date-part (.slice (str (:createdAt n)) 0 10)
+                  rel-path (str "notes/" date-part "-" (vocab/slugify (:title n)) "-" (:noteId n) ".md")
+                  content (render-note-md n)]
+              (.push files (make-bundle-file rel-path content))
+              (doseq [a (:attributions n)]
+                (swap! attr-count inc)
+                (let [adate (.slice (str (:createdAt a)) 0 10)
+                      spath (str "sources/" adate "-" (vocab/slugify (:person a)) "-" (:attributionId a) ".md")
+                      scontent (render-source-md a)]
+                  (.push files (make-bundle-file spath scontent))))))
+          (let [prov-content (str (js/JSON.stringify (vocab/export-jsonld matching-notes) nil 2) "\n")]
+            (.push files (make-bundle-file "provenance.jsonld" prov-content)))
+          {:ok true
+           :status 200
+           :schema "kipina.raw-bundle.v1"
+           :topic clean-topic
+           :owner owner-id
+           :noteCount (.-length matching-notes)
+           :conversationCount (.-length matching-convs)
+           :attributionCount @attr-count
+           :files files
+           :message (str "Exported raw discovery bundle for topic " clean-topic ".")})))))
