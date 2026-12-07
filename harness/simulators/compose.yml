@@ -1,0 +1,38 @@
+# Kipinä Simulators World — Air-Gapped Compose Topology
+# Compatible with Löyly's `loyly-clj sandbox validate-compose` (internal network,
+# zero internet egress, no host ports/bind mounts, pinned images).
+services:
+  app:
+    image: kipina:cycle-06
+    environment:
+      PORT: "8921"
+      KIPINA_HOST: "0.0.0.0"
+      KIPINA_DB_PATH: "/tmp/kipina.sqlite"
+      KIPINA_TOKENS: "alice=alice-token,bob=bob-token"
+      KIPINA_OXIGRAPH_URL: "http://oxigraph:7878"
+      KIPINA_LLM_BASE_URL: "http://llm-sim:9101"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - oxigraph
+
+  oxigraph:
+    image: ghcr.io/oxigraph/oxigraph:v0.5.13
+    command: ["serve", "--location", "/tmp/oxigraph", "--bind", "0.0.0.0:7878"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  default:
+    internal: true
