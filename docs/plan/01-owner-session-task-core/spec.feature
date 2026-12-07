@@ -78,3 +78,11 @@ Feature: Owner session and task core
       Then the task resumes from its last committed checkpoint without duplicating completed phases
       And a read-only audit replay returns the exact ordered sequence of committed task phases
 
+    @item-01-011
+    Scenario: Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces
+      Given authenticated owner "alice" has admitted a durable task and an ACP JSON-RPC 2.0 stdio agent is configured
+      When the task executes its durable run
+      Then it completes the ACP initialize, session/new, and session/prompt handshake, persists streamed tool traces durably, and records the ACP agent identity in the read-only audit replay
+      And when no ACP agent is configured the task still completes cleanly offline
+
+
