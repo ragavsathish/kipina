@@ -1,0 +1,31 @@
+{
+  "cycle": "06",
+  "approved": true,
+  "regen_scope": "C3-bounded-context",
+  "regenerated_files": [
+    "impl/cljs/kipina/service/digital_twin.cljs"
+  ],
+  "ratification_scope": "whole-system",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "fc60c95ed2d78fbe53bb3e4533049ae0b195af5f",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "6cc0859a092764bbbaaacd4f7d9c5c0bf78c7e95",
+  "slices": [
+    "01-owner-session-task-core",
+    "02-live-voice-turn",
+    "03-personal-knowledge-capture",
+    "04-digital-twin-and-attribution",
+    "05-multimodal-canvas"
+  ],
+  "item_count": 32,
+  "runtime_pins": {
+    "base_image": "node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb",
+    "squint_cljs": "^0.16.214",
+    "pi_durable": "1.5.1",
+    "storage": "node:sqlite"
+  },
+  "models": {
+    "builder": "pro",
+    "grader": "flash"
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "cycle": "06",
+  "candidateSha256": "d64d45917cd9779a1f70b46038da4293c8df243c6b296b578c76824b2aa2d3b9",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "7 unauthenticated endpoints all returned HTTP [401, 401, 401, 401, 401, 401, 401] with zero owner state leaked."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "Bob workspace hid Alice state; cross-owner GET/POST on c1 & t1 returned [404, 404, 404, 404] (UnknownConversation/UnknownTask, zero data leaked); Alice c1 turns unchanged (2)."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Trusted proxy Tailscale-User-Login=alice -> 200 (owner=alice); mallory -> isolated empty workspace; spoofed X-Owner/X-Forwarded-User/X-Tailscale-User -> [401, 401, 401] (reason=SpoofedOwnerHeader)."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "Created c1=conv-a2314eb1f102 (turns=2) and c2=conv-29932d1bcb36; switching preserved c1 history and workspace lists 2 conversations."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After SIGKILL + restart on same SQLite DB: c1=conv-a2314eb1f102 (2 turns) and t1=task-9f32c22958fc survived intact."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks req-1 -> HTTP 201, taskId=task-9f32c22958fc; GET /api/tasks/task-9f32c22958fc returned workspace=main, instruction='Check release notes'."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Padded retry returned HTTP 200, taskId=task-9f32c22958fc (reused=True), task count for req-1=1."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "10 simultaneous req-race POSTs converged to single taskId=['task-7f08eaebbad0'], statuses=[200, 200, 200, 200, 200, 200, 201, 200, 200, 200], stored count=1."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Conflicting req-1 returned HTTP 409, error=ConflictingRequestId, message='Request ID req-1 was already used with different input. Submit a fresh request ID for new work.'."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Mid-flight SIGKILL hit=True; server auto-resumed on restart from committed checkpoint with audit phase/restart lineage=[('plan', 0), ('execute', 1), ('artifact', 1)], zero duplicates, readOnly=True."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "ACP handshake methods=['initialize', 'session/new', 'session/prompt'], traces=1, acpAgent in audit=True; offline run completed cleanly with phases=['plan', 'execute', 'artifact']."
+    },
+    {
+      "id": "02-001",
+      "verdict": "pass",
+      "evidence": "GET /voice returned 200 with no auto-start; explicit POST /api/conversations/conv-a2314eb1f102/voice started vs-cb8b64ea1c58 in state=listening."
+    },
+    {
+      "id": "02-002",
+      "verdict": "pass",
+      "evidence": "Unauth voice requests -> [401, 401, 401]; Bob cross-owner voice requests -> [404, 404, 404]."
+    },
+    {
+      "id": "02-003",
+      "verdict": "pass",
+      "evidence": "Spoken turn recorded into c1=conv-a2314eb1f102 alongside typed turns (modalities=['text', 'text', 'voice', 'voice']) and survived SIGKILL restart (4 turns)."
+    },
+    {
+      "id": "02-004",
+      "verdict": "pass",
+      "evidence": "Stop (reason=barge-in) -> HTTP 200, state=stopped; subsequent spoken turn -> HTTP 409 (VoiceSessionStopped): 'Voice session vs-cb8b64ea1c58 is stopped. Start a new voice session to continue.'."
+    },
+    {
+      "id": "02-005",
+      "verdict": "pass",
+      "evidence": "Blank spoken transcript -> HTTP 400 (EmptyTranscript); turn count stayed 4."
+    },
+    {
+      "id": "03-001",
+      "verdict": "pass",
+      "evidence": "Captured proposed note note-e4a67424c268 (status=proposed) linked to sourceConversationId=conv-a2314eb1f102."
+    },
+    {
+      "id": "03-002",
+      "verdict": "pass",
+      "evidence": "Unauth knowledge -> [401, 401, 401]; Bob GET returned 0 notes; Bob approve/reject -> [404, 404]."
+    },
+    {
+      "id": "03-003",
+      "verdict": "pass",
+      "evidence": "n1 approved -> confirmed, n2 rejected -> rejected, re-review HTTP 409, blank title HTTP 400 (EmptyNote)."
+    },
+    {
+      "id": "03-004",
+      "verdict": "pass",
+      "evidence": "Filters q=Ada->1, topic=UX->1, person=Ada->1, status=confirmed->2, proposed->1; /knowledge UI HTTP 200 binds review/attribution targets; persisted across SIGKILL."
+    },
+    {
+      "id": "04-001",
+      "verdict": "pass",
+      "evidence": "Superseded note-ce001d426b97 -> note-51a9b4acf1c6; default search excludes note-ce001d426b97; includeSuperseded shows status=superseded, validThrough=2026-12-07T20:37:48.391Z, supersedesNoteId=note-ce001d426b97."
+    },
+    {
+      "id": "04-002",
+      "verdict": "pass",
+      "evidence": "Attributed note-aa5789b513a0 to Chad Fowler with portrait & talk URL; person filter returned 1 matching note(s)."
+    },
+    {
+      "id": "04-003",
+      "verdict": "pass",
+      "evidence": "GET /api/briefing (readOnly=True) returned sessions=2, tasks=3, decisionChanges=4, attributedSources=2; zero Bob leak; events unchanged (45)."
+    },
+    {
+      "id": "04-004",
+      "verdict": "pass",
+      "evidence": "Unauth->[401, 401, 401], Bob->[404, 404] & isolated briefing; superseding proposed note refused HTTP 409 (NoteNotConfirmed)."
+    },
+    {
+      "id": "04-005",
+      "verdict": "pass",
+      "evidence": "After SIGKILL + restart: nb1=superseded, nb2.supersedesNoteId=note-ce001d426b97, Chad Fowler attribution intact, domain events=45."
+    },
+    {
+      "id": "04-006",
+      "verdict": "pass",
+      "evidence": "JSON-LD valid & isolated; N-Quads 106 quads with 0 non-W3C predicates; format=xml refused HTTP 400 (InvalidExportFormat)."
+    },
+    {
+      "id": "04-007",
+      "verdict": "pass",
+      "evidence": "unauth=401, no-topic=400; bundle files=4 (sha_valid=True, interview=True, note=True, prov=True, zero_bob=True); pull1 rc=0, sha256sum -c rc=0, pull2 unchanged=4, tamper overwrite rc=1 (refused cleanly)."
+    },
+    {
+      "id": "05-001",
+      "verdict": "pass",
+      "evidence": "Transformed all 4 modalities ['diagram', 'slides', 'canvas', 'audio_transform'] at version 1 linked to conv-a2314eb1f102; emitted 4 domain events."
+    },
+    {
+      "id": "05-002",
+      "verdict": "pass",
+      "evidence": "Saved edit v2 on canvas-40c295a9826e; GET history returned chronological versions [1, 2] preserving v1 intact."
+    },
+    {
+      "id": "05-003",
+      "verdict": "pass",
+      "evidence": "Unauth canvas read/write -> [401, 401]; Bob GET ?canvasId -> 404 (UnknownCanvas), GET /canvas-40c295a9826e -> 404, POST edits/promote -> [404, 404] (zero data leaked); /canvas UI HTTP 200 (sandboxed)."
+    },
+    {
+      "id": "05-004",
+      "verdict": "pass",
+      "evidence": "Promoted canvas canvas-40c295a9826e -> proposed note note-0b4d362816e2 linked to sourceConversationId=conv-a2314eb1f102 and sourceCanvasId=canvas-40c295a9826e."
+    },
+    {
+      "id": "05-005",
+      "verdict": "pass",
+      "evidence": "Unsupported modality -> HTTP 400 (UnsupportedModality) naming all 4 modalities; blank create/edit -> [400, 400] (EmptyCanvas); 0 canvases/events appended."
+    }
+  ]
+}
