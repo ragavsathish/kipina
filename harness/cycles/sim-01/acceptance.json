@@ -1,0 +1,11 @@
+{
+  "cycle": "sim-01",
+  "decision": "accepted",
+  "accepted_at": "2026-12-08T05:22:28Z",
+  "source_commit": "72fc6ec8840e3e43c534bee2da22059a00132b36",
+  "controller_commit": "6cc0859a092764bbbaaacd4f7d9c5c0bf78c7e95",
+  "candidate_sha256": "52803aa8dd8d4d9f94227715cf3ff6804e44667a2d551cd5d7f06d8a16e94014",
+  "score": "6/6",
+  "regen_scope": "simulators-world (llm-sim.mjs, acp-sim.mjs, tailscale-sim.mjs, compose.yml)",
+  "ratification_scope": "whole-simulators-world (6/6 independent black-box grade)"
+}
