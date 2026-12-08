@@ -1,0 +1,15 @@
+{
+  "item_count" : 6,
+  "ratification_scope" : "whole-simulators-world",
+  "source_commit" : "1d4f0748f59be7d7b1df642d6bc620d117cac5ba",
+  "approved" : true,
+  "regenerated_files" : [ "harness/simulators/llm-sim.mjs", "harness/simulators/acp-sim.mjs", "harness/simulators/tailscale-sim.mjs", "harness/simulators/compose.yml" ],
+  "slices" : [ "simulators-world" ],
+  "cycle" : "sim-02",
+  "source_repo" : "ragavsathish/kipina",
+  "models" : {
+    "builder" : "pro",
+    "grader" : "flash"
+  },
+  "regen_scope" : "simulators-world"
+}

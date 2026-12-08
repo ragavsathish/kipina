@@ -1,0 +1,36 @@
+{
+  "cycle": "sim-02",
+  "candidateSha256": "b0ba43b1e0fc4504e847dd7cfeae7d3bbc141c2bd8663d0360b322c88fd4e1d0",
+  "items": [
+    {
+      "id": "item-sim-001",
+      "verdict": "pass",
+      "evidence": "Verified live against llm-sim.mjs (Node 22, 127.0.0.1:19211): GET /health returned {ok:true, simulator:\"llm-sim\", mode:\"ok\"}; GET /v1/models returned [sim-gpt-4o, gpt-4o, sim-claude-sonnet, claude-sonnet-4-5]; POST /v1/chat/completions returned 200 with x-request-id, x-ratelimit-remaining-requests: 999, usage {prompt_tokens:13, completion_tokens:15, total_tokens:28}, and deterministic reply; POST /v1/messages returned 200 with x-request-id, x-ratelimit-remaining-requests: 997, usage {input_tokens:14, output_tokens:15}, and deterministic reply; POST /v1/chat/completions with stream:true returned text/event-stream with 5 delta chunks ending in data: [DONE]; POST /v1/chat/completions with tools returned finish_reason:\"tool_calls\" and valid function tool_call call_sim_5_1 for lookup_note; GET /_sim/state returned all 5 recorded requests in order."
+    },
+    {
+      "id": "item-sim-002",
+      "verdict": "pass",
+      "evidence": "Verified live via POST /_sim/control on llm-sim.mjs: mode \"rate_limit_429\" returned HTTP 429 with header retry-after: 1 and error.type \"rate_limit_error\"; mode \"error_503\" returned HTTP 503 with error.type \"overloaded_error\"; mode \"malformed\" returned HTTP 200 with truncated unparseable JSON; delayMs:220 added 223ms observed response latency; {mode:\"ok\", delayMs:0, reset:true} cleared /_sim/state request log (0 requests) and restored deterministic HTTP 200 completions."
+    },
+    {
+      "id": "item-sim-003",
+      "verdict": "pass",
+      "evidence": "Verified acp-sim.mjs over stdio JSON-RPC 2.0: in ACP_SIM_MODE=ok, initialize -> session/new (acp-sim-sess-1) -> session/prompt streamed session/update notifications for tool_call (in_progress then completed) and agent_message_chunk before returning stopReason:\"end_turn\"; in ACP_SIM_MODE=slow (ACP_SIM_DELAY_MS=800), sending session/cancel while prompt was in flight caused session/prompt to finish cleanly with stopReason:\"cancelled\"; in ACP_SIM_MODE=fail, session/prompt returned JSON-RPC error code -32000; in ACP_SIM_MODE=crash, session/prompt exited abruptly with exit code 137."
+    },
+    {
+      "id": "item-sim-004",
+      "verdict": "pass",
+      "evidence": "Verified tailscale-sim.mjs with TS_SIM_USER=alice: /_sim/health returned ok:true; against a local HTTP echo backend, forwarded Tailscale-User-Login:\"alice\", Tailscale-User-Name:\"Alice\", Tailscale-User-Profile-Pic:\"https://tailscale.example.test/avatars/alice.png\", and X-Forwarded-Proto:\"https\"; against live Kipina (/api/workspace), returned HTTP 200 with {ok:true, owner:\"alice\"}; after POST /_sim/control {spoofHeader:{\"X-Owner\":\"bob\"}}, GET /api/workspace was refused by live Kipina with HTTP 401."
+    },
+    {
+      "id": "item-sim-005",
+      "verdict": "pass",
+      "evidence": "/home/antigravity/ragavsathish/loyly/bin/loyly-clj sandbox validate-compose /tmp/kipina-cycle-sim-02/grading-room/harness/simulators/compose.yml app exited 0 (compose-sha256: 4e2243c949ef59d5b0c0088b31349c6afa3c39d7be1544ea1d770a3ba78fe844), verifying internal-only default network, read_only:true, cap_drop:[ALL], no host port bindings, no host bind mounts, and pinned images for app (node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb) and oxigraph (ghcr.io/oxigraph/oxigraph:v0.5.13)."
+    },
+    {
+      "id": "item-sim-006",
+      "verdict": "pass",
+      "evidence": "Extracted candidate contains only acp-sim.mjs (6,655 B), compose.yml (982 B), llm-sim.mjs (22,313 B), and tailscale-sim.mjs (11,084 B) — all strictly under 1 MB, with zero package.json or node_modules. All simulators executed cleanly on Node v22.23.5 from /tmp/kipina-cycle-sim-02/grading-room/, and smoke-simulators.mjs passed end-to-end against the extracted candidate ({ok:true, simulators:[\"llm-sim\",\"tailscale-sim\",\"acp-sim\"], checks:\"all_passed\"})."
+    }
+  ]
+}
