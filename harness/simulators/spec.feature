@@ -53,7 +53,9 @@ Feature: Kipinä Simulators World (Realistic Offline External-System Twins)
   Scenario: Air-gapped Compose topology passes Löyly sandbox validation with zero internet egress
     Given the Simulators World Compose manifest
     When validated with Löyly's sandbox compose validator for service "app"
-    Then validation succeeds with an internal-only default network, read-only containers, cap_drop ALL, no host port bindings, no host bind mounts, and pinned images for "app" and "oxigraph"
+    Then validation succeeds with an internal-only default network, read-only containers, cap_drop ALL, no host port bindings, and no host bind mounts
+    And service "app" uses the sealed Kipinä cycle image ("kipina:cycle-06" or current cycle tag, never a placeholder command like "node --version") wired to "KIPINA_OXIGRAPH_URL" and "KIPINA_LLM_BASE_URL"
+    And service "oxigraph" uses the pinned Oxigraph image ("ghcr.io/oxigraph/oxigraph:v0.5.13")
 
   @item-sim-006
   Scenario: Simulators World is zero-dependency, self-contained, and strictly under anti-bloat limits
