@@ -17,7 +17,7 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
 - **Consequences:** Zero external database container to operate; trivial backup and `SIGKILL` recovery verification.
 
 ## ADR-003 — All-Clojure UI: Hiccup SSR/WebMCP + ClojureDart (Flutter)
-- **Status:** **Accepted** (Plain Dart rewrite & vendored 20 MB HTML bundles **Rejected**)
+- **Status:** **Partially Superseded by `ADR-011`** (lightweight Web UI kept for Voice/Canvas/Digital Twin; ClojureDart/Flutter client retired in favor of Mattermost Team Edition)
 - **Context:** Keeping both backend and client in **Clojure** avoids multi-language drift while still enabling a native/cross-platform Flutter experience when needed. In AWP v2, separate plain-Dart code and `20.8 MB` of vendored HTML bundles slowed verification and bloated git.
 - **Decision:** Keep `affordances.yaml` + DTCG `tokens.json` as the single renderer-agnostic UX contract:
   1. **Slice 01 baseline (live today):** Hiccup SSR + progressive WebMCP dispatcher (`impl/src/kipina/ui.clj`) for sub-second startup and instant Playwright/WebMCP verification.

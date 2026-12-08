@@ -14,10 +14,10 @@ if [[ -n "$large_files" ]]; then
   exit 1
 fi
 
-echo "[3/4] Running Node test suite (all 30 items, concurrent race, SIGKILL pi-durable resume, W3C export)..."
+echo "[3/4] Running Node test suite (all 33 items, race, SIGKILL pi-durable, ACP, W3C/Raw export, Mattermost bridge)..."
 node --test test/run-tests.mjs
 
 echo "[4/4] Running Playwright live browser E2E (6 routes x desktop/tablet/mobile)..."
 python3 test/e2e-playwright.py
 
-echo "ALL KIPINÄ CYCLE 04 TESTS PASSED."
+echo "ALL KIPINÄ TESTS PASSED."

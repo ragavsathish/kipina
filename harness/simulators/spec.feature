@@ -61,3 +61,16 @@ Feature: Kipinä Simulators World (Realistic Offline External-System Twins)
   Scenario: Simulators World is zero-dependency, self-contained, and strictly under anti-bloat limits
     Given all simulator files under the simulators directory
     Then every simulator runs on stock Node 22 built-ins with zero external npm dependencies, zero files exceed 1 MB, and the end-to-end simulator smoke test passes cleanly offline
+
+  @item-sim-007
+  Scenario: Mattermost REST API v4 simulator records interactive posts, edits posts in place, and supports fault injection
+    Given the Mattermost simulator is running on an ephemeral local port
+    When a caller queries "/api/v4/system/ping"
+    Then it returns HTTP 200 with status "OK"
+    When Kipinä posts a proposed note card with Approve and Reject actions to "/api/v4/posts"
+    Then the simulator persists the post and returns HTTP 201 with a generated post ID
+    When Kipinä updates that post in place via "PUT /api/v4/posts/<id>"
+    Then the simulator updates the post message and sets a non-zero edit_at timestamp
+    When the grader configures "/_sim/control" with failStatus 503 and then resets it
+    Then requests return HTTP 503 while faulted and succeed again after reset
+

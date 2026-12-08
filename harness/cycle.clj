@@ -84,6 +84,7 @@
   ["harness/simulators/llm-sim.mjs"
    "harness/simulators/acp-sim.mjs"
    "harness/simulators/tailscale-sim.mjs"
+   "harness/simulators/mattermost-sim.mjs"
    "harness/simulators/compose.yml"])
 
 (defn prepare-cycle!

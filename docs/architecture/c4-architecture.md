@@ -57,7 +57,7 @@ flowchart LR
   TS["Tailscale Serve<br/>[External System]"]
 
   subgraph KIPINA_SYS["Kipinä [Software System — Single Private Host · Modular Monolith]"]
-    CLIENT["Kipinä Client<br/>[Container: ClojureDart / Flutter]<br/>Unified Voice, Chat, Tasks,<br/>Knowledge & Catch-Me-Up UI"]
+    CLIENT["Kipinä Client Surfaces<br/>[Container: Mattermost Team Edition + Kipinä Web UI]<br/>Async Chat/Approvals (Mattermost) &<br/>Simplified Voice, Canvas & Digital Twin UI"]
     CORE["Kipinä Core<br/>[Container: Clojure · ObneyAI Grain]<br/>Modular Monolith (Integrant):<br/>grain-core-v2, HTTP + WebMCP API,<br/>Pub/Sub, Todo Processors & 6 Contexts"]
     ESTORE[("Grain Event Store<br/>[Container: grain-event-store-sqlite-v3]<br/>Embedded SQLite WAL, tenant-scoped events,<br/>indexed tags, Fressian & bounded compaction")]
     LMDB[("Grain Read-Model Cache<br/>[Container: LMDB KV Store]<br/>Fast local projections &<br/>note_terms search index")]

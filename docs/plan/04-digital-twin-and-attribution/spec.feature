@@ -56,4 +56,12 @@ Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch
     And pulling the bundle into an external repository directory writes append-only files verified by SHA256SUMS, skips identical files on repeat pull, and refuses to overwrite modified immutable raw files
     And requesting a raw discovery export without a topic or without authentication is refused
 
+  @item-04-008
+  Scenario: Owner approves or rejects proposed digital twin notes and mirrors voice turns through an external chat bridge
+    Given owner "alice" has a proposed knowledge note and a configured external chat bridge
+    When the chat bridge delivers an authenticated interactive "approve" action for that note
+    Then the note transitions to confirmed and the bridge updates the chat post in place
+    And unauthenticated or invalid bridge actions are refused without mutating stored notes
+
+
 

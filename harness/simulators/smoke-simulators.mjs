@@ -125,7 +125,40 @@ async function main() {
       else process.env.KIPINA_ACP_CMD = prevAcp;
     }
 
-    console.log(JSON.stringify({ ok: true, simulators: ["llm-sim", "tailscale-sim", "acp-sim"], checks: "all_passed" }));
+    // 4. mattermost-sim: ping, post with interactive buttons, in-place edit, and 503 fault injection
+    const mmPort = 19104;
+    const mmProc = startSim("mattermost-sim.mjs", { PORT: String(mmPort), HOST: "127.0.0.1" });
+    try {
+      const mmPing = await waitHealth(`http://127.0.0.1:${mmPort}/api/v4/system/ping`);
+      assert.equal(mmPing.status, "OK");
+      const p1 = await fetch(`http://127.0.0.1:${mmPort}/api/v4/posts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel_id: "chan-1", message: "Proposed note", props: { attachments: [{ actions: [{ id: "approve", name: "Approve Note" }] }] } }),
+      }).then((r) => r.json());
+      assert.ok(p1.id);
+      const p2 = await fetch(`http://127.0.0.1:${mmPort}/api/v4/posts/${p1.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Confirmed note" }),
+      }).then((r) => r.json());
+      assert.ok(p2.edit_at > 0);
+      await fetch(`http://127.0.0.1:${mmPort}/_sim/control`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ failStatus: 503 }),
+      });
+      const failResp = await fetch(`http://127.0.0.1:${mmPort}/api/v4/posts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel_id: "chan-1", message: "fail" }),
+      });
+      assert.equal(failResp.status, 503);
+    } finally {
+      mmProc.kill("SIGTERM");
+    }
+
+    console.log(JSON.stringify({ ok: true, simulators: ["llm-sim", "tailscale-sim", "acp-sim", "mattermost-sim"], checks: "all_passed" }));
   } finally {
     llmProc.kill("SIGTERM");
     tsProc.kill("SIGTERM");
