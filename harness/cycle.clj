@@ -52,34 +52,55 @@
     (str/trim (:out res))))
 
 (defn derive-checklist
-  "Derive ordered checklist items from <repo-root>/docs/plan/*/spec.feature."
-  [repo-root]
-  (let [plan-dir (fs/path repo-root "docs" "plan")
-        specs (sort (map str (fs/glob plan-dir "*/spec.feature")))
-        items (vec
-               (for [spec specs
-                     :let [slice (fs/file-name (fs/parent spec))
-                           txt (slurp spec)]
-                     [_ id title] (re-seq #"@(item-\d+-\d+)\s*\n\s*Scenario:\s*(.+)" txt)]
-                 {"id" id "slice" slice "title" (str/trim title)}))]
-    (check! (seq items) (str "no @item-NN-NNN scenarios found under " plan-dir))
-    {"schema" "kipina.checklist.v1"
-     "total" (count items)
-     "slices" (vec (distinct (map #(get % "slice") items)))
-     "items" items}))
+  "Derive ordered checklist items from docs/plan/*/spec.feature (or harness/simulators/spec.feature for :simulators)."
+  ([repo-root] (derive-checklist repo-root "c3"))
+  ([repo-root scope]
+   (if (= scope "simulators")
+     (let [spec (str (fs/path repo-root "harness" "simulators" "spec.feature"))
+           txt (slurp spec)
+           items (vec
+                  (for [[_ id title] (re-seq #"@(item-sim-\d+)\s*\n\s*Scenario:\s*(.+)" txt)]
+                    {"id" id "slice" "simulators-world" "title" (str/trim title)}))]
+       (check! (seq items) (str "no @item-sim-NNN scenarios found in " spec))
+       {"schema" "kipina.checklist.v1"
+        "total" (count items)
+        "slices" ["simulators-world"]
+        "items" items})
+     (let [plan-dir (fs/path repo-root "docs" "plan")
+           specs (sort (map str (fs/glob plan-dir "*/spec.feature")))
+           items (vec
+                  (for [spec specs
+                        :let [slice (fs/file-name (fs/parent spec))
+                              txt (slurp spec)]
+                        [_ id title] (re-seq #"@(item-\d+-\d+)\s*\n\s*Scenario:\s*(.+)" txt)]
+                    {"id" id "slice" slice "title" (str/trim title)}))]
+       (check! (seq items) (str "no @item-NN-NNN scenarios found under " plan-dir))
+       {"schema" "kipina.checklist.v1"
+        "total" (count items)
+        "slices" (vec (distinct (map #(get % "slice") items)))
+        "items" items}))))
+
+(def ^:private simulator-regen-files
+  ["harness/simulators/llm-sim.mjs"
+   "harness/simulators/acp-sim.mjs"
+   "harness/simulators/tailscale-sim.mjs"
+   "harness/simulators/compose.yml"])
 
 (defn prepare-cycle!
   "Prepare a clean-room fenced directory for cycle <cc> from clean git HEAD."
   [{:keys [repo cc scope delete-files scratch builder-model grader-model]
     :or {repo root scope "c3" builder-model "pro" grader-model "flash"}}]
-  (check! (re-matches #"^[0-9]{2}$" (str cc)) "cycle must be two digits (e.g. 07)")
-  (check! (#{"c3" "c2" "c1"} scope) "scope must be c3, c2, or c1")
+  (check! (re-matches #"^([0-9]{2}|sim-[0-9]{2})$" (str cc)) "cycle must be NN or sim-NN (e.g. 07, sim-02)")
+  (check! (#{"c3" "c2" "c1" "simulators"} scope) "scope must be c3, c2, c1, or simulators")
   (let [dirty (sh-out! repo "git" "status" "--porcelain")]
     (check! (str/blank? dirty) (str "refusing to prepare cycle on dirty working tree:\n" dirty)))
   (let [source-sha (sh-out! repo "git" "rev-parse" "HEAD")
         scratch-dir (or scratch (str "/tmp/kipina-cycle-" cc))
         fenced-dir (str (fs/path scratch-dir "fenced"))
-        orig-dir (str (fs/path scratch-dir "orig-check"))]
+        orig-dir (str (fs/path scratch-dir "orig-check"))
+        targets (if (and (= scope "simulators") (empty? delete-files))
+                  simulator-regen-files
+                  (vec delete-files))]
     (fs/delete-tree scratch-dir)
     (fs/create-dirs fenced-dir)
     (fs/create-dirs orig-dir)
@@ -87,20 +108,28 @@
     (sh-out! repo "bash" "-c" (str "git archive " source-sha " impl/cljs | tar -x -C " orig-dir))
     (fs/delete-tree (fs/path fenced-dir "impl" "dist"))
     (fs/delete-tree (fs/path fenced-dir "harness" "cycles"))
-    (doseq [rel delete-files]
+    (doseq [rel targets]
       (let [target (fs/path fenced-dir rel)]
         (check! (fs/exists? target) (str "cannot delete missing path in fenced room: " rel))
         (fs/delete-tree target)))
     (let [nm-src (fs/path repo "impl" "node_modules")
-          nm-dst (fs/path fenced-dir "impl" "node_modules")]
+          nm-dst (fs/path fenced-dir "impl" "node_modules")
+          dist-src (fs/path repo "impl" "dist")
+          dist-dst (fs/path fenced-dir "impl" "dist")]
       (when (and (fs/exists? nm-src) (not (fs/exists? nm-dst)))
-        (fs/create-sym-link nm-dst nm-src)))
-    (let [cl (derive-checklist fenced-dir)
+        (fs/create-sym-link nm-dst nm-src))
+      (when (and (= scope "simulators") (fs/exists? dist-src) (not (fs/exists? dist-dst)))
+        (fs/create-sym-link dist-dst dist-src)))
+    (let [cl (derive-checklist fenced-dir scope)
           contract {"cycle" cc
                     "approved" true
-                    "regen_scope" (case scope "c3" "C3-bounded-context" "c2" "C2-container" "C1-whole-app")
-                    "regenerated_files" (vec delete-files)
-                    "ratification_scope" "whole-system"
+                    "regen_scope" (case scope
+                                    "c3" "C3-bounded-context"
+                                    "c2" "C2-container"
+                                    "simulators" "simulators-world"
+                                    "C1-whole-app")
+                    "regenerated_files" targets
+                    "ratification_scope" (if (= scope "simulators") "whole-simulators-world" "whole-system")
                     "source_repo" "ragavsathish/kipina"
                     "source_commit" source-sha
                     "slices" (get cl "slices")
@@ -114,7 +143,7 @@
        "scratch" scratch-dir
        "fenced" fenced-dir
        "item_count" (get cl "total")
-       "deleted" (vec delete-files)})))
+       "deleted" targets})))
 
 (defn seal-cycle!
   "Verify zero frozen sibling drift (when C3 regenerated_files declared) and seal deterministic candidate.tar.gz."
@@ -123,8 +152,9 @@
         contract (read-json (fs/path scratch-dir "contract.json"))
         fenced-dir (str (fs/path scratch-dir "fenced"))
         orig-dir (str (fs/path scratch-dir "orig-check"))
+        scope (get contract "regen_scope")
         allowed (set (get contract "regenerated_files" []))]
-    (when (and (= "C3-bounded-context" (get contract "regen_scope")) (seq allowed))
+    (when (and (= "C3-bounded-context" scope) (seq allowed))
       (let [res @(p/process ["diff" "-rq" (str (fs/path orig-dir "impl" "cljs")) (str (fs/path fenced-dir "impl" "cljs"))]
                             {:out :string :err :string})
             drifted (remove (fn [line]
@@ -132,9 +162,12 @@
                                   (some #(str/includes? line (fs/file-name %)) allowed)))
                             (str/split-lines (:out res)))]
         (check! (empty? drifted) (str "frozen sibling drift detected:\n" (str/join "\n" drifted)))))
-    (let [tar-path (str (fs/path scratch-dir "candidate.tar.gz"))]
-      (sh-out! fenced-dir "tar" "--sort=name" "--mtime=UTC 2026-01-01" "--owner=0" "--group=0" "--numeric-owner"
-               "-czf" tar-path "impl/cljs" "impl/resources" "impl/package.json" "impl/package-lock.json" "impl/squint.edn" "bin/kipina-pull-raw")
+    (let [tar-path (str (fs/path scratch-dir "candidate.tar.gz"))
+          tar-entries (if (= "simulators-world" scope)
+                        simulator-regen-files
+                        ["impl/cljs" "impl/resources" "impl/package.json" "impl/package-lock.json" "impl/squint.edn" "bin/kipina-pull-raw"])]
+      (apply sh-out! fenced-dir "tar" "--sort=name" "--mtime=UTC 2026-01-01" "--owner=0" "--group=0" "--numeric-owner"
+             "-czf" tar-path tar-entries)
       (let [sha (file-sha256 tar-path)]
         (spit (str (fs/path scratch-dir "candidate.sha256")) (str sha "\n"))
         {"ok" true "cycle" cc "candidate_sha256" sha "candidate_tar" tar-path}))))
