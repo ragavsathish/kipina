@@ -1,0 +1,36 @@
+{
+  "cycle": "sim-03",
+  "candidateSha256": "c05c2a598b4103f035a683f0eac90fcdb76553bf2998b6580e4cdb0dc42b5cd6",
+  "items": [
+    {
+      "id": "item-sim-001",
+      "verdict": "pass",
+      "evidence": "GET /health returned {\"ok\":true,\"simulator\":\"llm-sim\",\"mode\":\"ok\"}; GET /v1/models returned 6 OpenAI and Anthropic models (sim-gpt-4o, gpt-4o, gpt-4o-mini, sim-claude-sonnet, claude-3-5-sonnet-20241022, claude-3-7-sonnet-20250219). Non-streaming POST /v1/chat/completions and POST /v1/messages returned HTTP 200 with x-request-id, x-ratelimit-remaining-requests (decrementing 99 -> 98), usage counts, and deterministic replies. POST /v1/chat/completions with stream:true returned text/event-stream; charset=utf-8 SSE chunks ending in data: [DONE]. OpenAI tools declaration (search_notes) returned finish_reason=\"tool_calls\" with valid JSON arguments. GET /_sim/state recorded all 4 requests in order."
+    },
+    {
+      "id": "item-sim-002",
+      "verdict": "pass",
+      "evidence": "POST /_sim/control mode=\"rate_limit_429\" produced HTTP 429 with retry-after: 2 and type=\"rate_limit_error\"; mode=\"error_503\" on /v1/messages produced HTTP 503 with error.type=\"overloaded_error\"; mode=\"malformed\" produced HTTP 200 with truncated invalid JSON; mode=\"ok\" with delayMs=150 measured 153ms response latency; reset back to mode=\"ok\", delayMs=0, reset=true cleared /_sim/state requests (length 0) and restored deterministic HTTP 200 completions."
+    },
+    {
+      "id": "item-sim-003",
+      "verdict": "pass",
+      "evidence": "Stdio JSON-RPC 2.0 initialize -> session/new -> session/prompt in ok mode streamed 4 session/update notifications including tool_call (in_progress then completed) and agent_message_chunk before returning stopReason=\"end_turn\". In ACP_SIM_MODE=slow (ACP_SIM_DELAY_MS=2000), sending session/cancel while prompt was in flight completed cleanly with stopReason=\"cancelled\". ACP_SIM_MODE=fail returned JSON-RPC error code -32000. ACP_SIM_MODE=crash terminated with exit code 137."
+    },
+    {
+      "id": "item-sim-004",
+      "verdict": "pass",
+      "evidence": "GET /_sim/health returned ok:true (simulator=\"tailscale-sim\", userLogin=\"alice\"). Echo backend confirmed forwarded headers tailscale-user-login=\"alice\", tailscale-user-name=\"Alice\", tailscale-user-profile-pic=\"https://tailscale.sim/avatars/alice.png\", and x-forwarded-proto=\"https\". Live Kipinä server (/api/workspace) returned HTTP 200 with owner=\"alice\" through tailscale-sim. After POST /_sim/control {\"spoofHeader\":{\"X-Owner\":\"bob\"}}, GET /api/workspace through tailscale-sim was refused by live Kipinä with HTTP 401 (SpoofedOwnerHeader)."
+    },
+    {
+      "id": "item-sim-005",
+      "verdict": "pass",
+      "evidence": "/home/antigravity/ragavsathish/loyly/bin/loyly-clj sandbox validate-compose /tmp/kipina-cycle-sim-03/grading-room/harness/simulators/compose.yml app exited 0 (compose-sha256 e7984f1b3f0da1fa3b05b6cac931a6f347d08ce36a3c35efa4a27b0d54b98aae). Confirmed compose.yml defines internal-only default network, read_only:true, cap_drop:[ALL], no host port bindings, no host bind mounts, service app using kipina:cycle-06 (command [\"node\",\"dist/kipina/main.mjs\"]) wired to KIPINA_OXIGRAPH_URL and KIPINA_LLM_BASE_URL, and service oxigraph using ghcr.io/oxigraph/oxigraph:v0.5.13."
+    },
+    {
+      "id": "item-sim-006",
+      "verdict": "pass",
+      "evidence": "Extracted candidate contains only 4 files (llm-sim.mjs 23076B, tailscale-sim.mjs 9897B, acp-sim.mjs 6687B, compose.yml 1169B; all << 1MB), zero node_modules or package.json inside grading-room, ran all simulators cleanly on stock Node v22.23.5 from grading-room, and smoke-simulators.mjs passed against the extracted candidate ({\"ok\":true,\"simulators\":[\"llm-sim\",\"tailscale-sim\",\"acp-sim\"],\"checks\":\"all_passed\"})."
+    }
+  ]
+}
