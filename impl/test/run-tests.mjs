@@ -963,5 +963,87 @@ test("Repo-agnostic Raw Discovery Export (GET /api/raw/export + bin/kipina-pull-
   }
 });
 
+test("Mattermost Team Edition bridge adapter (ADR-011) verified offline against mattermost-sim.mjs", async () => {
+  const tmp = makeTempDir();
+  const dbPath = join(tmp, "mm-bridge.db");
+  const mmPort = 19103;
+  const simPath = join(process.cwd(), "..", "harness", "simulators", "mattermost-sim.mjs");
+  const mmProc = spawn(process.execPath, [simPath], {
+    env: { ...process.env, PORT: String(mmPort), HOST: "127.0.0.1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  const prevUrl = process.env.KIPINA_MATTERMOST_URL;
+  const prevTok = process.env.KIPINA_MATTERMOST_BOT_TOKEN;
+  process.env.KIPINA_MATTERMOST_URL = `http://127.0.0.1:${mmPort}`;
+  process.env.KIPINA_MATTERMOST_BOT_TOKEN = "sim-bot-token";
+
+  // Wait for mattermost-sim ping
+  for (let i = 0; i < 40; i++) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${mmPort}/api/v4/system/ping`);
+      if (r.ok) break;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 50));
+  }
+
+  const app = await start_app({
+    port: 0,
+    dbPath,
+    tokenMap: load_token_map({ KIPINA_TOKENS: "alice=alice-token" }),
+  });
+  const baseUrl = `http://127.0.0.1:${app.port}`;
+  try {
+    // 1. Bridge status reports configured
+    const st = await jsonReq(baseUrl, "/api/bridges/mattermost/status", { headers: ALICE_AUTH });
+    assert.equal(st.status, 200);
+    assert.equal(st.json.configured, true);
+    assert.equal(st.json.bridge, "mattermost");
+
+    // 2. Capture proposed note in Kipinä + post interactive Approve/Reject card via bridge
+    const noteRes = await jsonReq(baseUrl, "/api/knowledge", {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { title: "ADR-011 Mattermost", summary: "Use Mattermost for async chat.", topics: ["chat"] },
+    });
+    assert.equal(noteRes.status, 201);
+    const noteId = noteRes.json.noteId;
+
+    const { post_note_proposal_BANG_, mirror_voice_turn_BANG_ } = await import("../dist/kipina/bridge/mattermost.mjs");
+    const posted = await post_note_proposal_BANG_("chan-discovery", "root-1", baseUrl, noteRes.json.note);
+    assert.equal(posted.ok, true);
+    assert.equal(posted.status, 201);
+    const postId = posted.data.id;
+    assert.equal(posted.data.props.attachments[0].actions.length, 2);
+
+    // 3. Click Approve Note button callback -> confirms note in Kipinä AND edits Mattermost post in-place!
+    const act = await jsonReq(baseUrl, "/api/bridges/mattermost/action", {
+      method: "POST",
+      headers: ALICE_AUTH,
+      body: { post_id: postId, context: { noteId, action: "approve" } },
+    });
+    assert.equal(act.status, 200);
+    assert.equal(act.json.note.status, "confirmed");
+
+    const mmPost = await fetch(`http://127.0.0.1:${mmPort}/api/v4/posts/${postId}`).then((r) => r.json());
+    assert.match(mmPost.message, /confirmed/);
+    assert.ok(mmPost.edit_at > 0);
+
+    // 4. Mirror a voice turn into Mattermost channel
+    const mirrored = await mirror_voice_turn_BANG_("chan-discovery", "root-1", "chat", "Spoken note from Kipina Voice.");
+    assert.equal(mirrored.ok, true);
+    assert.match(mirrored.data.message, /Voice turn mirrored/);
+  } finally {
+    if (prevUrl === undefined) delete process.env.KIPINA_MATTERMOST_URL;
+    else process.env.KIPINA_MATTERMOST_URL = prevUrl;
+    if (prevTok === undefined) delete process.env.KIPINA_MATTERMOST_BOT_TOKEN;
+    else process.env.KIPINA_MATTERMOST_BOT_TOKEN = prevTok;
+    mmProc.kill("SIGTERM");
+    await app.stop();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+
 
 

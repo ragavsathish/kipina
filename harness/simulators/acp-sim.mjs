@@ -1,93 +1,102 @@
 #!/usr/bin/env node
 /**
- * acp-sim.mjs — Deterministic, zero-dependency Agent Client Protocol (ACP) JSON-RPC 2.0 stdio twin.
- *
- * Methods:
- *   initialize      -> protocolVersion 1 + agentInfo + agentCapabilities
- *   session/new     -> { sessionId }
- *   session/prompt  -> streams session/update (tool_call in_progress -> completed, agent_message_chunk)
- *                      then returns { stopReason: "end_turn" | "cancelled" }
- *   session/cancel  -> cancels active in-flight prompt cleanly with stopReason: "cancelled"
- *
- * Env controls:
- *   ACP_SIM_MODE=ok|slow|fail|crash
- *   ACP_SIM_DELAY_MS=<ms>
+ * acp-sim.mjs — Zero-dependency Agent Client Protocol (ACP) JSON-RPC 2.0 stdio simulator.
+ * Supports:
+ *   - initialize -> session/new -> session/prompt (multi-step session/update) -> session/cancel
+ *   - Env controls: ACP_SIM_MODE=ok|slow|fail|crash and ACP_SIM_DELAY_MS=<ms>
  */
 
 import { createInterface } from "node:readline";
 
 const MODE = (process.env.ACP_SIM_MODE || "ok").trim().toLowerCase();
-const RAW_DELAY = process.env.ACP_SIM_DELAY_MS;
-const HAS_EXPLICIT_DELAY = RAW_DELAY !== undefined && RAW_DELAY.trim() !== "";
-const DEFAULT_DELAY_MS = MODE === "slow" ? 2000 : 0;
-const STEP_DELAY_MS = HAS_EXPLICIT_DELAY && Number.isFinite(Number(RAW_DELAY))
-  ? Math.max(0, Number(RAW_DELAY))
-  : DEFAULT_DELAY_MS;
+const parsedDelay = Number(process.env.ACP_SIM_DELAY_MS);
+const DELAY_MS = Number.isFinite(parsedDelay) && parsedDelay >= 0
+  ? parsedDelay
+  : MODE === "slow"
+    ? 2500
+    : 0;
 
 let sessionSeq = 0;
-let toolSeq = 0;
+let toolCallSeq = 0;
 let stdinClosed = false;
 
-const activePrompts = new Map();
+const sessions = new Map();
+const inFlightBySession = new Map();
+const activeTasks = new Set();
 
 function send(obj) {
   process.stdout.write(`${JSON.stringify(obj)}\n`);
 }
 
-function sendNotification(method, params) {
-  send({ jsonrpc: "2.0", method, params });
-}
-
 function sendResult(id, result) {
+  if (id === undefined || id === null) return;
   send({ jsonrpc: "2.0", id, result });
 }
 
 function sendError(id, code, message, data) {
-  const error = { code, message };
-  if (data !== undefined) error.data = data;
-  send({ jsonrpc: "2.0", id, error });
+  if (id === undefined || id === null) return;
+  const err = { code, message };
+  if (data !== undefined) err.data = data;
+  send({ jsonrpc: "2.0", id, error: err });
+}
+
+function sendUpdate(sessionId, update) {
+  send({
+    jsonrpc: "2.0",
+    method: "session/update",
+    params: { sessionId, update },
+  });
 }
 
 function extractPromptText(prompt) {
-  if (typeof prompt === "string") return prompt;
+  if (typeof prompt === "string") return prompt.trim();
   if (Array.isArray(prompt)) {
     return prompt
       .map((item) => {
         if (typeof item === "string") return item;
-        if (item && typeof item.text === "string") return item.text;
+        if (item && typeof item === "object" && typeof item.text === "string") return item.text;
         return "";
       })
       .filter(Boolean)
-      .join("\n");
+      .join(" ")
+      .trim();
   }
   return "";
 }
 
-function maybeExitWhenIdle() {
-  if (stdinClosed && activePrompts.size === 0) {
+function waitInterruptible(ms) {
+  let timer = null;
+  let settled = false;
+  let cancelFn = null;
+  const promise = new Promise((resolve) => {
+    const finish = (cancelled) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(cancelled);
+    };
+    cancelFn = () => finish(true);
+    if (ms <= 0) {
+      queueMicrotask(() => finish(false));
+    } else {
+      timer = setTimeout(() => finish(false), ms);
+    }
+  });
+  return { promise, cancel: cancelFn };
+}
+
+function maybeExit() {
+  if (stdinClosed && activeTasks.size === 0) {
     process.exit(0);
   }
 }
 
-function cancelPrompts(sessionId) {
-  let cancelledAny = false;
-  for (const [promptId, entry] of activePrompts.entries()) {
-    if (!sessionId || entry.sessionId === sessionId) {
-      cancelledAny = true;
-      entry.cancel();
-      activePrompts.delete(promptId);
-    }
-  }
-  maybeExitWhenIdle();
-  return cancelledAny;
-}
-
-function handlePrompt(msg) {
-  const sessionId = msg.params?.sessionId || "acp-sim-sess-1";
+async function handlePrompt(msg) {
+  const sessionId = msg.params?.sessionId || "acp-sess-1";
   const promptText = extractPromptText(msg.params?.prompt);
 
   if (MODE === "crash") {
-    process.stderr.write("[acp-sim] simulated crash (ACP_SIM_MODE=crash)\n");
+    process.stderr.write("[acp-sim] Simulated crash (ACP_SIM_MODE=crash)\n");
     process.exit(137);
   }
 
@@ -95,91 +104,151 @@ function handlePrompt(msg) {
     sendError(
       msg.id,
       -32000,
-      "ACP simulator execution failure (ACP_SIM_MODE=fail)",
+      "Simulated ACP execution failure (ACP_SIM_MODE=fail)",
       { mode: MODE, sessionId },
     );
-    maybeExitWhenIdle();
     return;
   }
 
-  toolSeq += 1;
-  const toolCallId = `tc-${toolSeq}`;
-  let settled = false;
-  let timer = null;
-
-  const entry = {
+  toolCallSeq += 1;
+  const toolCallId = `tc-${toolCallSeq}`;
+  const waiter = waitInterruptible(DELAY_MS);
+  const flight = {
     sessionId,
+    requestId: msg.id,
+    toolCallId,
+    cancelled: false,
     cancel() {
-      if (settled) return;
-      settled = true;
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-      sendResult(msg.id, { stopReason: "cancelled" });
+      this.cancelled = true;
+      waiter.cancel();
     },
   };
-  activePrompts.set(msg.id, entry);
+  inFlightBySession.set(sessionId, flight);
 
-  // Step 1: announce in-progress tool_call
-  sendNotification("session/update", {
-    sessionId,
-    update: {
+  try {
+    sendUpdate(sessionId, {
       sessionUpdate: "tool_call",
       toolCallId,
       title: "sim_tool(ok)",
       kind: "execute",
       status: "in_progress",
-      rawInput: {
-        tool: "sim_tool",
-        instruction: promptText,
-      },
-    },
-  });
+      rawInput: { prompt: promptText, mode: MODE },
+    });
 
-  const finishPrompt = () => {
-    if (settled) return;
-    settled = true;
-    timer = null;
-    activePrompts.delete(msg.id);
-
-    // Step 2: complete tool_call
-    sendNotification("session/update", {
-      sessionId,
-      update: {
+    const wasCancelled = await waiter.promise;
+    if (wasCancelled || flight.cancelled) {
+      sendUpdate(sessionId, {
         sessionUpdate: "tool_call",
         toolCallId,
         title: "sim_tool(ok)",
         kind: "execute",
-        status: "completed",
-        rawOutput: {
-          ok: true,
-          summary: "sim_tool(ok)",
-        },
+        status: "cancelled",
+      });
+      sendResult(msg.id, { stopReason: "cancelled" });
+      return;
+    }
+
+    sendUpdate(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId,
+      title: "sim_tool(ok)",
+      kind: "execute",
+      status: "completed",
+      rawOutput: { ok: true, summary: "Simulated workspace inspection complete" },
+    });
+
+    sendUpdate(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: {
+        type: "text",
+        text: "[acp:kipina-acp-sim] ",
       },
     });
 
-    // Step 3: emit agent_message_chunk
-    sendNotification("session/update", {
-      sessionId,
-      update: {
-        sessionUpdate: "agent_message_chunk",
-        content: {
-          type: "text",
-          text: `[acp:kipina-acp-sim] Executed: ${promptText}`,
-        },
+    sendUpdate(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: {
+        type: "text",
+        text: `Executed: ${promptText || "(empty)"}`,
       },
     });
 
-    // Step 4: resolve prompt with end_turn
     sendResult(msg.id, { stopReason: "end_turn" });
-    maybeExitWhenIdle();
-  };
+  } finally {
+    if (inFlightBySession.get(sessionId) === flight) {
+      inFlightBySession.delete(sessionId);
+    }
+  }
+}
 
-  if (STEP_DELAY_MS > 0) {
-    timer = setTimeout(finishPrompt, STEP_DELAY_MS);
-  } else {
-    finishPrompt();
+function handleCancel(msg) {
+  const sessionId = msg.params?.sessionId;
+  let cancelledCount = 0;
+
+  if (sessionId && inFlightBySession.has(sessionId)) {
+    inFlightBySession.get(sessionId).cancel();
+    cancelledCount += 1;
+  } else if (!sessionId) {
+    for (const flight of inFlightBySession.values()) {
+      flight.cancel();
+      cancelledCount += 1;
+    }
+  }
+
+  if (msg.id !== undefined && msg.id !== null) {
+    sendResult(msg.id, { ok: true, cancelled: cancelledCount > 0 });
+  }
+}
+
+function dispatch(msg) {
+  if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") {
+    if (msg && msg.id !== undefined) {
+      sendError(msg.id, -32600, "Invalid Request");
+    }
+    return;
+  }
+
+  switch (msg.method) {
+    case "initialize": {
+      sendResult(msg.id, {
+        protocolVersion: 1,
+        agentInfo: { name: "kipina-acp-sim", version: "0.1.0" },
+        agentCapabilities: {
+          loadSession: false,
+          promptCapabilities: { embeddedContext: true, image: false },
+        },
+      });
+      break;
+    }
+    case "session/new": {
+      sessionSeq += 1;
+      const sessionId = `acp-sess-${sessionSeq}`;
+      sessions.set(sessionId, {
+        sessionId,
+        cwd: msg.params?.cwd || process.cwd(),
+        createdAt: new Date().toISOString(),
+      });
+      sendResult(msg.id, { sessionId });
+      break;
+    }
+    case "session/prompt": {
+      const task = handlePrompt(msg).finally(() => {
+        activeTasks.delete(task);
+        maybeExit();
+      });
+      activeTasks.add(task);
+      break;
+    }
+    case "session/cancel": {
+      handleCancel(msg);
+      break;
+    }
+    default: {
+      if (msg.id !== undefined && msg.id !== null) {
+        sendError(msg.id, -32601, `Method not found: ${msg.method}`);
+      }
+      break;
+    }
   }
 }
 
@@ -188,69 +257,17 @@ const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on("line", (line) => {
   const trimmed = line.trim();
   if (!trimmed) return;
-
-  let msg;
+  let parsed;
   try {
-    msg = JSON.parse(trimmed);
+    parsed = JSON.parse(trimmed);
   } catch {
     sendError(null, -32700, "Parse error");
     return;
   }
-
-  const hasId = msg.id !== undefined && msg.id !== null;
-  const method = msg.method;
-
-  if (method === "initialize") {
-    if (hasId) {
-      sendResult(msg.id, {
-        protocolVersion: 1,
-        agentInfo: {
-          name: "kipina-acp-sim",
-          title: "Kipinä ACP Simulator",
-          version: "1.0.0",
-        },
-        agentCapabilities: {
-          loadSession: false,
-          promptCapabilities: {
-            embeddedContext: false,
-            image: false,
-          },
-        },
-        authMethods: [],
-      });
-    }
-    return;
-  }
-
-  if (method === "session/new") {
-    sessionSeq += 1;
-    if (hasId) {
-      sendResult(msg.id, {
-        sessionId: `acp-sim-sess-${sessionSeq}`,
-      });
-    }
-    return;
-  }
-
-  if (method === "session/prompt") {
-    handlePrompt(msg);
-    return;
-  }
-
-  if (method === "session/cancel") {
-    const cancelled = cancelPrompts(msg.params?.sessionId);
-    if (hasId) {
-      sendResult(msg.id, { cancelled });
-    }
-    return;
-  }
-
-  if (hasId) {
-    sendError(msg.id, -32601, `Method not found: ${String(method)}`);
-  }
+  dispatch(parsed);
 });
 
 rl.on("close", () => {
   stdinClosed = true;
-  maybeExitWhenIdle();
+  maybeExit();
 });

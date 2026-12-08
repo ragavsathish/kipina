@@ -8,7 +8,8 @@
             [kipina.service.canvas :as canvas]
             [kipina.service.tasks :as tasks]
             [kipina.service.digital-twin :as dt]
-            [kipina.service.diagnostics :as diag]))
+            [kipina.service.diagnostics :as diag]
+            [kipina.bridge.mattermost :as mm-bridge]))
 
 (defn send-json [res status obj]
   (let [body (js/JSON.stringify obj)]
@@ -285,6 +286,14 @@
 
                 (and (= method "GET") (= pathname "/api/raw/export"))
                 (let [r (dt/export-raw-bundle store owner-id (.get sp "topic"))]
+                  (send-json res (:status r) r))
+
+                ;; Mattermost Team Edition bridge (ADR-011)
+                (and (= method "GET") (= pathname "/api/bridges/mattermost/status"))
+                (send-json res 200 (mm-bridge/bridge-status))
+
+                (and (= method "POST") (= pathname "/api/bridges/mattermost/action"))
+                (let [r (js-await (mm-bridge/handle-button-action store oxigraph-url owner-id body))]
                   (send-json res (:status r) r))
 
                 (and (= method "GET") (= pathname "/api/knowledge"))

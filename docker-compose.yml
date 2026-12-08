@@ -18,6 +18,9 @@ services:
       KIPINA_LLM_API_KEY: '${KIPINA_LLM_API_KEY:-}'
       # Optional Agent Client Protocol (ACP) stdio agent for Context #4 tasks (e.g. pi-acp)
       KIPINA_ACP_CMD: '${KIPINA_ACP_CMD:-}'
+      # Optional Mattermost Team Edition async chat bridge (--profile chat, ADR-011)
+      KIPINA_MATTERMOST_URL: '${KIPINA_MATTERMOST_URL:-}'
+      KIPINA_MATTERMOST_BOT_TOKEN: '${KIPINA_MATTERMOST_BOT_TOKEN:-}'
     volumes:
       - kipina_data:/data
     read_only: true
@@ -43,7 +46,49 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  mattermost-db:
+    profiles: ["chat"]
+    image: postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: '${MATTERMOST_DB_PASSWORD:-mmuser_password}'
+      POSTGRES_DB: mattermost
+    volumes:
+      - mattermost_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmuser -d mattermost"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  mattermost:
+    profiles: ["chat"]
+    image: mattermost/mattermost-team-edition:10.5.2@sha256:1281839ccf836dfb2338b0efc9fb3214978d6a786c53ad1d61709e91c37dd090
+    restart: unless-stopped
+    depends_on:
+      mattermost-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8065:8065"
+    environment:
+      TZ: UTC
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: 'postgres://mmuser:${MATTERMOST_DB_PASSWORD:-mmuser_password}@mattermost-db:5432/mattermost?sslmode=disable&connect_timeout=10'
+      MM_SERVICESETTINGS_SITEURL: '${MATTERMOST_SITE_URL:-http://127.0.0.1:8065}'
+      MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: "true"
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
+      MM_SERVICESETTINGS_ALLOWEDUNTRUSTEDINTERNALCONNECTIONS: "kipina-core 127.0.0.1 localhost"
+      MM_LOGSETTINGS_CONSOLELEVEL: WARN
+    volumes:
+      - mattermost_data:/mattermost/data
+      - mattermost_config:/mattermost/config
+
 volumes:
   kipina_data:
   oxigraph_data:
+  mattermost_db:
+  mattermost_data:
+  mattermost_config:
+
 

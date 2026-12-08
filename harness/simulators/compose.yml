@@ -1,17 +1,22 @@
 services:
   app:
     image: kipina:cycle-06
-    restart: unless-stopped
+    command: ["node", "dist/kipina/main.mjs"]
+    depends_on:
+      - oxigraph
     environment:
       PORT: "8921"
       KIPINA_HOST: "0.0.0.0"
-      KIPINA_DB_PATH: "/data/kipina.sqlite"
-      KIPINA_TOKENS: "${KIPINA_TOKENS:-alice=alice-token,bob=bob-token}"
-      KIPINA_OXIGRAPH_URL: "http://oxigraph:7878"
-    depends_on:
-      - oxigraph
+      KIPINA_DB_PATH: /data/kipina.sqlite
+      KIPINA_TOKENS: "${KIPINA_TOKENS:-owner=owner-token}"
+      KIPINA_OXIGRAPH_URL: "${KIPINA_OXIGRAPH_URL:-http://oxigraph:7878}"
+      KIPINA_LLM_BASE_URL: "${KIPINA_LLM_BASE_URL:-http://llm-sim:19101/v1}"
+      KIPINA_LLM_PROVIDER: "${KIPINA_LLM_PROVIDER:-}"
+      KIPINA_LLM_MODEL: "${KIPINA_LLM_MODEL:-}"
+      KIPINA_LLM_API_KEY: "${KIPINA_LLM_API_KEY:-}"
+      KIPINA_ACP_CMD: "${KIPINA_ACP_CMD:-}"
     volumes:
-      - app_data:/data
+      - kipina_data:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -22,7 +27,6 @@ services:
 
   oxigraph:
     image: ghcr.io/oxigraph/oxigraph:v0.5.13
-    restart: unless-stopped
     command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
     volumes:
       - oxigraph_data:/data
@@ -39,5 +43,5 @@ networks:
     internal: true
 
 volumes:
-  app_data:
+  kipina_data:
   oxigraph_data:

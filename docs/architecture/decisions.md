@@ -66,6 +66,13 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
 - **Decision:** Regenerate Kipinä Core (`impl/`) for Cycle 04 on **Node 22 + Squint CLJS (`squint-cljs`) + `@earendil-works/pi-durable` (`node:sqlite`)**, keeping all 6 Event-Stormed Bounded Contexts as cohesive modules (`src/kipina/service/*`), pure domain deciders and W3C semantic serializer (`ADR-009`) in `.cljc`/`.cljs`, and optional **Oxigraph `0.5.13`** sidecar projection (`KIPINA_OXIGRAPH_URL`) for Context #5.
 - **Consequences:** Native Pi durability & atomic phase checkpoints in-process; `<70 MB` combined RAM with Oxigraph; sub-50 ms cold boot; single-file SQLite persistence; and 100% alignment with Löyly's active Pi durable driver.
 
+## ADR-011 — Adopt Mattermost Team Edition as Async Chat Frontend & Retire Custom Chat Client
+- **Status:** **Accepted** (Verified by Technical Discovery `T14` & live Spike `T14b`)
+- **Context:** Building and maintaining a bespoke web/mobile chat UX duplicates mature Slack-class features (threads, push notifications, native iOS/Android/Desktop apps, markdown/code blocks, file uploads) while distracting from Kipinä's real differentiators: low-latency **Voice UX**, bi-temporal **Digital Twin + W3C Attribution**, **Multimodal Canvas**, **Durable ACP Tasks**, and **Repo-Agnostic Raw Capture**. Spike `T14b` measured `mattermost/mattermost-team-edition:10.5.2` + `postgres:16-alpine` at **`209 MiB` total idle RAM**, **`138 ms`** WebSocket round-trip to Kipinä Core, native clickable **Approve / Reject Note** interactive buttons, and clean voice-turn mirroring.
+- **Decision:** Adopt **Mattermost Team Edition (MIT)** as Kipinä's optional `--profile chat` async chat frontend in [`docker-compose.yml`](../../docker-compose.yml), wired via a thin decoupled bridge adapter ([`impl/cljs/kipina/bridge/mattermost.cljs`](../../impl/cljs/kipina/bridge/mattermost.cljs)) and backed by a zero-dependency offline twin ([`harness/simulators/mattermost-sim.mjs`](../../harness/simulators/mattermost-sim.mjs)). Retire the custom ClojureDart/Flutter chat client (`impl/client/`), keeping Kipinä's own lightweight web UI focused on **Voice** (`/voice`), **Canvas** (`/canvas`), **Digital Twin** (`/knowledge`, `/briefing`), **Diagnostics** (`/diagnostics`), and a minimal Mattermost-linked `/workspace`.
+- **Consequences:** Zero custom mobile/desktop chat UI to maintain; native Mattermost apps on every platform; clickable Digital Twin approvals right inside chat threads; Kipinä Core remains 100% chat-platform-agnostic behind the bridge adapter.
+
+
 
 
 

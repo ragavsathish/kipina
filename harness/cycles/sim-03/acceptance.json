@@ -1,0 +1,11 @@
+{
+  "cycle": "sim-03",
+  "decision": "accepted",
+  "accepted_at": "2026-12-08T12:28:51Z",
+  "source_commit": "086f7e27785198fe79148da0f7e49fc5ea32f08e",
+  "controller_commit": "6cc0859a092764bbbaaacd4f7d9c5c0bf78c7e95",
+  "candidate_sha256": "c05c2a598b4103f035a683f0eac90fcdb76553bf2998b6580e4cdb0dc42b5cd6",
+  "score": "6/6",
+  "regen_scope": "simulators-world (tightened @item-sim-005)",
+  "ratification_scope": "whole-simulators-world (6/6 PASS, 0 surprises)"
+}
