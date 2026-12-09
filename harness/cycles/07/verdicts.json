@@ -1,0 +1,171 @@
+{
+  "cycle": "07",
+  "candidateSha256": "8360f6fbead2910e5bd0e7790cd4023db3de23652fe2986305fedca7217eb370",
+  "items": [
+    {
+      "id": "item-01-001",
+      "verdict": "pass",
+      "evidence": "All 8 GET endpoints + POST /api/tasks returned 401 unauthenticated; / HTML disclosed zero Alice state."
+    },
+    {
+      "id": "item-01-002",
+      "verdict": "pass",
+      "evidence": "Bob received 404 on Alice's conversation, turn post, task read, and task cancel; Alice's state unchanged."
+    },
+    {
+      "id": "item-01-009",
+      "verdict": "pass",
+      "evidence": "Loopback Tailscale-User-Login=alice returned 200 owner=alice; spoofed X-Owner and bad Bearer returned 401."
+    },
+    {
+      "id": "item-01-003",
+      "verdict": "pass",
+      "evidence": "Created conv conv-cf5c3804f784 & conv-c79b759e0748, submitted turn with bounded assistant reply, switching preserved 2 turns in conv-cf5c3804f784."
+    },
+    {
+      "id": "item-01-004",
+      "verdict": "pass",
+      "evidence": "After SIGKILL + restart, conversation conv-cf5c3804f784, turns, and task task-5df32e51c4b8 remained intact."
+    },
+    {
+      "id": "item-01-005",
+      "verdict": "pass",
+      "evidence": "Admitted task task-5df32e51c4b8 with requestId req-1, workspace main, instruction verified via GET /api/tasks/task-5df32e51c4b8."
+    },
+    {
+      "id": "item-01-006",
+      "verdict": "pass",
+      "evidence": "Retried req-1 with padded canonical input -> HTTP 200 reused=true, same taskId=task-5df32e51c4b8, count=1."
+    },
+    {
+      "id": "item-01-007",
+      "verdict": "pass",
+      "evidence": "25-way concurrent identical admission resolved to single taskId=task-2b15492a977a and 1 DB record."
+    },
+    {
+      "id": "item-01-008",
+      "verdict": "pass",
+      "evidence": "Reusing req-1 with different instruction returned HTTP 409: \"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\"."
+    },
+    {
+      "id": "item-01-010",
+      "verdict": "pass",
+      "evidence": "Task task-17e56725a8b7 auto-resumed after SIGKILL; read-only audit has exact phases [plan, execute, artifact] with restarts=1."
+    },
+    {
+      "id": "item-01-011",
+      "verdict": "pass",
+      "evidence": "ACP task task-3112e21723d7 completed initialize/session/new/session/prompt handshake, persisted streamed tool_call trace, recorded acpAgent=mock-pi-acp in audit, and offline fallback succeeded."
+    },
+    {
+      "id": "item-02-001",
+      "verdict": "pass",
+      "evidence": "Zero listening sessions prior to explicit start; POST /api/conversations/conv-cf5c3804f784/voice created listening session vs-ddb6f8c841f9."
+    },
+    {
+      "id": "item-02-002",
+      "verdict": "pass",
+      "evidence": "Unauthenticated voice requests returned 401; Bob's speak/stop returned 404; Alice's session stayed listening."
+    },
+    {
+      "id": "item-02-003",
+      "verdict": "pass",
+      "evidence": "Spoken turn merged into conversation conv-cf5c3804f784 alongside typed turn and survived SIGKILL restart."
+    },
+    {
+      "id": "item-02-004",
+      "verdict": "pass",
+      "evidence": "Stopped voice session vs-ddb6f8c841f9 with reason barge-in; subsequent turn returned 409 (\"Voice session vs-ddb6f8c841f9 is stopped. Start a new voice session to continue.\")."
+    },
+    {
+      "id": "item-02-005",
+      "verdict": "pass",
+      "evidence": "Blank voice transcript returned 400 (\"Speak or enter a nonempty transcript before sending.\"); conversation turns remained at 2."
+    },
+    {
+      "id": "item-03-001",
+      "verdict": "pass",
+      "evidence": "Created proposed note note-1a3cdc909056 linked to sourceConversationId=conv-cf5c3804f784."
+    },
+    {
+      "id": "item-03-002",
+      "verdict": "pass",
+      "evidence": "Unauth knowledge calls returned 401; Bob received 404 on read/approve and 0 notes on search."
+    },
+    {
+      "id": "item-03-003",
+      "verdict": "pass",
+      "evidence": "Proposed note note-1a3cdc909056 approved->confirmed; second note note-afa771087f75 rejected->rejected; blank title refused 400."
+    },
+    {
+      "id": "item-03-004",
+      "verdict": "pass",
+      "evidence": "Keyword, topic, person, and status filters returned exact Alice notes and persisted across SIGKILL restart."
+    },
+    {
+      "id": "item-04-001",
+      "verdict": "pass",
+      "evidence": "Note note-8eac0cc8d872 superseded note-1a3cdc909056; note-1a3cdc909056 marked superseded with validTo=2026-12-09T21:12:44.140Z, excluded from default search, preserved in history."
+    },
+    {
+      "id": "item-04-002",
+      "verdict": "pass",
+      "evidence": "Attributed note-8eac0cc8d872 to Chad Fowler with portrait & YouTube URL; ?person=Chad%20Fowler returned matching note."
+    },
+    {
+      "id": "item-04-003",
+      "verdict": "pass",
+      "evidence": "GET /api/briefing returned readOnly=true with sessions, tasks, decision changes, and Chad Fowler attribution; event count stayed 46."
+    },
+    {
+      "id": "item-04-004",
+      "verdict": "pass",
+      "evidence": "Unauth=401, Bob=404 (and empty briefing), superseding proposed note refused 409 (\"Only confirmed notes can be superseded.\")."
+    },
+    {
+      "id": "item-04-005",
+      "verdict": "pass",
+      "evidence": "Bi-temporal lineage, Chad Fowler attribution, and KnowledgeNoteSuperseded/NoteAttributionRecorded audit events survived SIGKILL restart."
+    },
+    {
+      "id": "item-04-006",
+      "verdict": "pass",
+      "evidence": "JSON-LD and N-Quads exports use only W3C PROV-O/Schema.org/SKOS/DCTerms predicates, exclude Bob's notes, and reject yaml with 400."
+    },
+    {
+      "id": "item-04-007",
+      "verdict": "pass",
+      "evidence": "Raw export + bin/kipina-pull-raw verified: 401/400 guards, owner isolation, sha256sum -c OK, idempotent re-pull (5 unchanged), tamper overwrite refused."
+    },
+    {
+      "id": "item-04-008",
+      "verdict": "pass",
+      "evidence": "Mattermost bridge verified: unauth=401, invalid action=4xx without mutation, approve->confirmed & reject->rejected with in-place edit_at>0, voice turn mirrored."
+    },
+    {
+      "id": "item-05-001",
+      "verdict": "pass",
+      "evidence": "Created version 1 artifacts for all 4 modalities (diagram, slides, canvas, audio_transform) with durable domain events."
+    },
+    {
+      "id": "item-05-002",
+      "verdict": "pass",
+      "evidence": "Canvas canvas-707a4645c946 appended v2 without overwriting v1; chronological history length=2."
+    },
+    {
+      "id": "item-05-003",
+      "verdict": "pass",
+      "evidence": "Canvas canvas-707a4645c946 returned 401 for unauthenticated read/edit and 404 for Bob read/edit."
+    },
+    {
+      "id": "item-05-004",
+      "verdict": "pass",
+      "evidence": "Promoted canvas canvas-707a4645c946 into proposed note note-ff3beccd8b78 linked to canvas & conversation conv-cf5c3804f784."
+    },
+    {
+      "id": "item-05-005",
+      "verdict": "pass",
+      "evidence": "Unsupported modality & blank content refused 400 naming supported modalities; zero canvas records or domain events appended."
+    }
+  ]
+}
