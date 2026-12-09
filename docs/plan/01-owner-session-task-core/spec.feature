@@ -20,10 +20,10 @@ Feature: Owner session and task core
 
     @item-01-009
     Scenario: Trusted private-network proxy identity authenticates without accepting spoofed owner headers
-      Given the workspace is configured to trust a local private-network tunnel proxy
-      When a request arrives with a verified proxy owner login header
-      Then the workspace authenticates that owner without requiring a separate sign-in form
-      When a request arrives with only an unverified caller-supplied owner header
+      Given the workspace trusts local loopback proxy requests carrying the "Tailscale-User-Login" header (and multi-owner bearer tokens via "KIPINA_TOKENS" or "KIPINA_TOKEN")
+      When a loopback request arrives with the "Tailscale-User-Login" header set to "alice"
+      Then the workspace authenticates "alice" without requiring a separate sign-in form
+      When a request arrives with only spoofed caller-supplied headers ("X-Owner", "X-Forwarded-User", or "X-Tailscale-User")
       Then the request is refused as unauthenticated
 
   Rule: Conversations persist ordered turns across switches and restarts
@@ -69,7 +69,7 @@ Feature: Owner session and task core
       Given owner "alice" has already admitted request "req-1" with instruction "Check release notes" for workspace "main"
       When "alice" submits request "req-1" with instruction "Deploy to staging" for workspace "main"
       Then the request is refused as a conflicting request identity
-      And the refusal explains the conflict and tells the owner to use a fresh request identity
+      And the refusal explains the conflict, includes the "AdmitTask" next-action offer, and tells the owner to use a fresh request identity
 
     @item-01-010
     Scenario: Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash
@@ -80,9 +80,9 @@ Feature: Owner session and task core
 
     @item-01-011
     Scenario: Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces
-      Given authenticated owner "alice" has admitted a durable task and an ACP JSON-RPC 2.0 stdio agent is configured
+      Given authenticated owner "alice" has admitted a durable task and "KIPINA_ACP_CMD" is set to an executable ACP JSON-RPC 2.0 stdio agent command
       When the task executes its durable run
-      Then it completes the ACP initialize, session/new, and session/prompt handshake, persists streamed tool traces durably, and records the ACP agent identity in the read-only audit replay
-      And when no ACP agent is configured the task still completes cleanly offline
+      Then it spawns the "KIPINA_ACP_CMD" stdio agent, completes the newline-delimited JSON-RPC 2.0 "initialize", "session/new", and "session/prompt" handshake, persists streamed "session/update" tool traces durably, and records the ACP agent identity in the read-only audit replay
+      And when "KIPINA_ACP_CMD" is not set the task still completes cleanly offline
 
 
