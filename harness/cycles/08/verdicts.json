@@ -1,0 +1,61 @@
+{
+  "cycle": "08",
+  "candidateSha256": "d1508210427472da85200b48ff56dc5091796b70ecd1283212564e2b9f806b56",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "Unauthenticated requests to /api/workspace, /api/conversations, /api/conversations/:id/turns, /api/tasks, /api/tasks/:id, and /api/tasks/:id/audit all returned HTTP 401 {\"error\":\"Sign in as the workspace owner to view this workspace.\"}, as did Authorization: Bearer wrong-token. Unauthenticated GET / returned 200 UI shell with zero alice conversation or task strings disclosed."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "With KIPINA_TOKENS_PATH defining alice and bob, bob received 200 {\"conversations\":[],\"tasks\":[]} on GET /api/workspace, 404 {\"error\":\"Task was not found for this owner.\"} on alice's task and audit endpoints, and 404 {\"error\":\"Conversation ... was not found for this owner.\",\"offers\":[\"StartConversation\"]} when attempting POST to alice's conversation; alice's turn count remained 2."
+    },
+    {
+      "id": "01-009",
+      "verdict": "fail",
+      "evidence": "Spoofed headers (X-Owner: alice, Tailscale-User-Login alone, X-Forwarded-User) were rejected with 401 and paired X-Owner: alice + Bearer bob-token stayed scoped to bob. However, live start.sh also rejected every trusted-proxy attempt with 401, including requests forwarded through harness/simulators/tailscale-sim.mjs (Tailscale-User-Login, Via: 1.1 tailscale-serve, X-Forwarded-Proto: https, X-Forwarded-For: 127.0.0.1) and direct requests with X-Proxy-Secret under KIPINA_TRUST_PROXY=1/true, KIPINA_TRUSTED_PROXY=1/true, and KIPINA_PROXY_SECRET."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "Alice created Conv 1 (201), submitted \"Summarize today's open tasks\" (201 with bounded reply \"I recorded your message: Summarize today's open tasks\"), created Conv 2 (201), and submitted a second turn; GET /api/workspace returned both conversations with ordered [owner, assistant] turns, and empty/whitespace turns were refused with 400 {\"error\":\"Enter a nonempty message before sending.\"}."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After committing 2 conversations with turns and admitted tasks, impl/start.sh was killed with SIGKILL and restarted against the same KIPINA_DB_PATH; GET /api/workspace and GET /api/tasks/:id returned 200 with the exact same conversation IDs, turns, and task IDs."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with requestId=\"req-1\", workspace=\"main\", instruction=\"Check release notes\" returned 201 {\"task\":{\"id\":\"...\",\"requestId\":\"req-1\",\"workspace\":\"main\",\"instruction\":\"Check release notes\",\"status\":\"completed\"},\"reused\":false}; GET /api/tasks/:id returned 200 with matching fields. Ineligible workspace \"../etc\" was refused with 422."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retrying POST /api/tasks with requestId=\"req-1\", workspace=\"  main  \", and instruction=\"  Check release notes  \" returned 200 with reused=true and the identical task.id; GET /api/workspace held exactly 1 task record for req-1."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "16 concurrent POST /api/tasks requests with requestId=\"req-race\" returned 1x 201 and 15x 200, all resolving to the exact same single task UUID, with exactly 1 task record present in GET /api/workspace."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Reusing requestId=\"req-1\" with different instruction (\"Deploy to staging\") or different workspace (\"staging\") returned 409 {\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\"}."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Admitted tasks commit ordered durable phase entries [admitted, running, completed] in SQLite, survive SIGKILL restart, and GET /api/tasks/:id/audit replays them read-only in exact order across repeated calls. (Note: offline tasks execute synchronously inside POST /api/tasks, so mid-execution crash interruption could not be induced via HTTP alone.)"
+    },
+    {
+      "id": "01-011",
+      "verdict": "fail",
+      "evidence": "Offline tasks completed cleanly with durable audit entries, but when KIPINA_ACP_CMD (plus ACP_CMD/KIPINA_AGENT_CMD) was pointed at an executable wrapper around harness/simulators/acp-sim.mjs, the ACP stdio agent was never spawned (zero wrapper invocations, traces: [] in GET /api/tasks/:id/audit, and no ACP agent identity recorded). Candidate test.sh test #11 also only verified offline completion."
+    }
+  ]
+}
