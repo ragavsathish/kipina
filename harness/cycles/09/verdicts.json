@@ -1,0 +1,61 @@
+{
+  "cycle": "09",
+  "candidateSha256": "4265afa7e905745bab257089eef72f909002e9d0a0130b8b822d6b7455128932",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "After seeding Alice's conversation ('Secret Alice Conv') and task ('Check release notes'), unauthenticated requests to GET /api/workspace, POST /api/conversations, POST /api/tasks, GET /api/tasks/:id, GET /api/tasks/:id/audit, and GET /api/workspace with invalid Bearer wrong-token all returned 401 {\"error\":\"Unauthenticated\",\"message\":\"Sign in as the workspace owner.\"}; GET / returned 200 static HTML shell with zero leaked owner conversation or task data."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "With Alice owning 2 conversations and 2 tasks, authenticated Bob (Bearer bob-token) received 200 {\"conversations\":[],\"tasks\":[]} on GET /api/workspace, 404 NotFound on GET /api/tasks/:id and GET /api/tasks/:id/audit, 404 NotFound on GET /api/conversations/:id, and 404 UnknownConversation on POST /api/conversations/:id/turns. Bob admitting requestId 'req-shared' succeeded independently (201) without colliding with Alice's 'req-shared' (201), and Alice's state remained intact."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback GET /api/workspace with Tailscale-User-Login: alice (both direct to 127.0.0.1:18929 and proxied through harness/simulators/tailscale-sim.mjs) returned 200 with Alice's 2 conversations. Non-loopback request from 192.168.0.2 with Tailscale-User-Login: alice returned 401 Unauthenticated. Spoofed headers X-Owner: alice, X-Forwarded-User: alice, and X-Tailscale-User: alice (direct and via tailscale-sim.mjs with userLogin cleared) all returned 401 Unauthenticated."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "POST /api/conversations returned 201 with conversationId 0423842b-38c7-40fd-99c1-6355efbe42d6 and message 'Started conversation 0423842b-38c7-40fd-99c1-6355efbe42d6.'. POST /api/conversations/:id/turns returned 200 with bounded assistant reply 'I recorded your message: Summarize today\\'s open tasks'. Creating a second conversation and submitting a turn preserved both conversations and their ordered owner/assistant turns in GET /api/workspace. Blank turn returned 400 EmptyMessage and unknown conversation returned 404 UnknownConversation with offers ['StartConversation']."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After abrupt container kill (docker kill -s KILL) and restart on the same KIPINA_DB_PATH, GET /api/workspace returned the identical 2 conversation IDs, titles, and ordered turns plus the identical 2 task IDs, instructions, and completed statuses; GET /api/tasks/:id and GET /api/tasks/:id/audit also returned the persisted records."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with requestId 'req-1', workspace 'main', instruction 'Check release notes' returned 201 with taskId f0f1bd20-1650-48e3-91d0-2c2b25e3ffda, workspace 'main', and message 'Accepted task f0f1bd20-1650-48e3-91d0-2c2b25e3ffda for workspace main.'. GET /api/tasks/f0f1bd20-1650-48e3-91d0-2c2b25e3ffda returned 200 with the same workspace 'main' and instruction 'Check release notes'."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Repeating POST /api/tasks with requestId 'req-1', workspace 'main', and padded instruction '  Check release notes  ' returned 200 with the identical taskId f0f1bd20-1650-48e3-91d0-2c2b25e3ffda and reused: true; GET /api/workspace showed only 1 task record."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "Three concurrent Promise.all POST /api/tasks calls for requestId 'req-race', workspace 'main', instruction 'Concurrent job' resolved with statuses 201, 200, 200 and all returned the exact same taskId 2404e0c4-2a9e-493c-8fc6-57e92e709008; GET /api/workspace contained exactly 1 matching task record."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Submitting POST /api/tasks with requestId 'req-1', workspace 'main', instruction 'Deploy to staging' returned 409 {\"error\":\"ConflictingRequestId\",\"message\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}."
+    },
+    {
+      "id": "01-010",
+      "verdict": "fail",
+      "evidence": "Mid-flight abrupt SIGKILL test failed crash-recovery: sending POST /api/tasks with KIPINA_ACP_CMD running acp-sim.mjs in slow mode (ACP_SIM_DELAY_MS=4000) and sending docker kill -s KILL 1000ms into execution caused the task (4c9096d8-cbd1-4138-8b75-71a17bd199b4) to remain permanently stuck in status 'accepted' after container restart (verified after 1.5s wait and after idempotent retry), with GET /api/tasks/:id/audit containing only a single 'acp-update' event and no 'accepted'/'running'/'completed' phase resumption. Additionally, in completed ACP tasks, GET /api/tasks/:id/audit records 'acp-update' and 'acp-agent' before 'accepted', 'running', and 'completed' rather than committing 'accepted' and 'running' before execution."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "With KIPINA_ACP_CMD set to an executable wrapper running /workspace/harness/simulators/acp-sim.mjs, POST /api/tasks spawned the stdio JSON-RPC 2.0 agent, completed initialize -> session/new -> session/prompt, persisted all 4 streamed session/update traces (tool_call in_progress, tool_call completed, 2x agent_message_chunk) and agent identity {\"name\":\"kipina-acp-sim\",\"version\":\"0.1.0\"} (phase 'acp-agent') in read-only GET /api/tasks/:id/audit (surviving restart; POST to audit returned 404). With KIPINA_ACP_CMD unset, tasks completed cleanly offline with status 'completed'."
+    }
+  ]
+}
