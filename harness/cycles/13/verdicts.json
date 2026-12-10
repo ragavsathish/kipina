@@ -1,0 +1,66 @@
+{
+  "cycle": "13",
+  "candidateSha256": "67540b0e1c5007562ab47737bee8e0df799e9db54361aad2fecfe3bc5361d809",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "All 8 unauthenticated API calls (GET /api/workspace, GET /api/conversations/:id, POST /api/conversations, POST /api/conversations/:id/turns, POST /api/tasks, GET /api/tasks/:id, GET /api/tasks/:id/audit, POST /api/tasks/:id/cancel) returned 401 with zero disclosure of alice's conversation or task state."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "Bob's GET /api/workspace excluded alice's conversations and tasks; all 5 cross-owner endpoints (GET /api/conversations/:id, POST /api/conversations/:id/turns, GET /api/tasks/:id, GET /api/tasks/:id/audit, POST /api/tasks/:id/cancel) returned 404 with zero disclosure or mutation."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback Tailscale-User-Login authenticated alice and bob (HTTP 200, owner-isolated workspaces); spoofed headers X-Owner, X-Forwarded-User, and X-Tailscale-User all returned 401."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "Started conversation 458ad605-4df3-48ef-93dd-8c20cc36faaa, submitted \"Summarize today's open tasks\", verified ordered owner+assistant turns (2 turns) in both GET /api/conversations/:id and GET /api/workspace, preserved full turn history after switching to 8435ad9e-e290-4f32-9c1c-3923f1d1e906; empty message rejected with 400."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After abrupt SIGKILL (docker kill -s KILL) and container restart on the same SQLite DB, GET /api/workspace, GET /api/conversations/458ad605-4df3-48ef-93dd-8c20cc36faaa (2 turns), and GET /api/tasks/7d9a7bcc-5bf2-43da-8341-298d70e28f38 retained identical identities and records."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with requestId req-1, workspace main, instruction \"Check release notes\" accepted as 7d9a7bcc-5bf2-43da-8341-298d70e28f38; GET /api/tasks/:id returned matching workspace and instruction and settled to completed."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retrying req-1 with \"  Check release notes  \" returned the existing task ID 7d9a7bcc-5bf2-43da-8341-298d70e28f38 and GET /api/workspace showed exactly 1 task record for req-1."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "4 concurrent identical POST /api/tasks requests for req-race all resolved to the single task ID feb60ebf-5c13-4538-9193-7cc5b35efce2; GET /api/workspace contained exactly 1 record."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Reusing req-1 with \"Deploy to staging\" returned 409 with {\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Slow task 015ee524-97b8-43dc-8563-9f6c1ca1658d was killed mid-flight (status=running) via docker kill -s KILL, automatically resumed on restart to completed without resubmission, and GET /api/tasks/:id/audit recorded strict chronological phases [\"accepted\",\"running\",\"trace\",\"trace\",\"trace\",\"trace\",\"completed\"]."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "Without KIPINA_ACP_CMD, tasks completed cleanly offline; with KIPINA_ACP_CMD=\"node /workspace/harness/simulators/acp-sim.mjs\", task e16ed3dd-4faa-4854-b9c2-983857bed64a completed and GET /api/tasks/:id/audit recorded ACP agent identity \"kipina-acp-sim\" and streamed session/update traces."
+    },
+    {
+      "id": "01-012",
+      "verdict": "fail",
+      "evidence": "Mid-flight cancellation while acp-sim.mjs was running terminated the subprocess immediately, transitioned to cancelled with audit entry, held cancelled past slow delay and across SIGKILL+restart; HOWEVER, part (e) failed: POST /api/tasks/:id/cancel on an already-completed task (both same-process and post-restart) returned HTTP 500 with \"Cannot invoke \\\"java.util.concurrent.Future.get()\\\" because \\\"fut\\\" is null\" instead of a 4xx refusal. Also observed a pre-spawn race if cancelled before the subprocess starts."
+    }
+  ]
+}

@@ -125,7 +125,7 @@ async function checkAcpRun() {
   const bobCancel = await req('POST', `/api/tasks/${id1}/cancel`, { headers: BOB });
   assert.equal(bobCancel.status, 404, `01-002: cross-owner cancel must return 404 (got ${bobCancel.status})`);
   const badCancel = await req('POST', `/api/tasks/${id1}/cancel`, { headers: ALICE });
-  assert.ok(badCancel.status >= 400, `01-012: cancel on completed task must refuse (got ${badCancel.status})`);
+  assert.equal(badCancel.status, 409, `01-012: cancel on completed task must return 409 (got ${badCancel.status})`);
 }
 
 async function checkCancelAndAudit() {
