@@ -1,0 +1,24 @@
+{
+  "cycle": "10",
+  "approved": true,
+  "regen_scope": "C1-whole-slice-clj",
+  "ratification_scope": "slice-01-owner-session-task-core",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "d52aee3e0cf188a437e5d597402cffb129d1c79a",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "73d96c7f18794e63e457d8ec5736810a4815dd74",
+  "slices": ["01-owner-session-task-core"],
+  "item_count": 12,
+  "builder_tools": ["read", "bash", "edit", "write", "ls", "find", "grep", "code_health_review"],
+  "runtime_pins": {
+    "builder_image": "loyly-builder-clj:latest",
+    "clojure": "1.12.0",
+    "babashka": "1.13.230",
+    "squint_cljs": "0.16.214",
+    "pi_durable": "1.5.1"
+  },
+  "models": {
+    "builder": "openai-codex/gpt-6-luna",
+    "grader": "flash"
+  }
+}
