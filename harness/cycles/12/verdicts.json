@@ -1,0 +1,66 @@
+{
+  "cycle": "12",
+  "candidateSha256": "7fb116d364ad49dbc4686c738316c3b2c726ae6c727f8645df2b321c97da8fcc",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "Unauthenticated requests to all 8 API endpoints (GET /api/workspace, POST /api/conversations, GET /api/conversations/:id, POST /api/conversations/:id/turns, POST /api/tasks, GET /api/tasks/:id, GET /api/tasks/:id/audit, POST /api/tasks/:id/cancel) returned 401 with zero disclosure of alice's IDs or content; invalid Bearer token also returned 401."
+    },
+    {
+      "id": "01-002",
+      "verdict": "fail",
+      "evidence": "bob's GET /api/workspace isolated alice's state, and bob received 404 on alice's conversation read, turn post, task read, and task audit; HOWEVER bob's POST /api/tasks/:aliceTaskId/cancel returned 409 {} (both for alice's completed task and alice's in-flight running task, as well as for a nonexistent task UUID) instead of 404 cross-owner isolation."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback Tailscale-User-Login: alice returned 200 with alice's workspace and Tailscale-User-Login: bob returned 200 isolated to bob; spoofed X-Owner, X-Forwarded-User, and X-Tailscale-User headers all returned 401."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "Created conversation 1c529a63-84f1-4470-985c-d3f53bcc8110, submitted turn \"Summarize today's open tasks\", verified both GET /api/conversations/:id and GET /api/workspace returned ordered turns [owner, assistant], and switching to conversation 3805d99d-2801-4f47-b0aa-bfab229e2040 preserved the first conversation's full turn history."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After abrupt docker kill -s KILL and restart on the same SQLite DB, GET /api/workspace, GET /api/conversations/1c529a63-84f1-4470-985c-d3f53bcc8110, and GET /api/tasks/ad84158c-0d9e-4c44-a184-c53d70b2866c returned the exact same conversation identity, 2 ordered turns, and task identity."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with requestId \"req-1\", workspace \"main\", instruction \"Check release notes\" returned 201 with id=ad84158c-0d9e-4c44-a184-c53d70b2866c; GET /api/tasks/:id returned identical instruction, workspace, and requestId."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retrying POST /api/tasks with requestId \"req-1\", workspace \"main\", and padded instruction \"  Check release notes  \" returned 200 with identical taskId=ad84158c-0d9e-4c44-a184-c53d70b2866c; workspace task count remained 1 (no duplicate created)."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "5 concurrent POST /api/tasks requests for requestId \"req-race\" all resolved (one 201 and four 200s) to the exact same taskId=d9d5a7b4-3163-4601-9ab7-6471ab157b54, and workspace task count increased by exactly 1."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with requestId \"req-1\" and conflicting instruction \"Deploy to staging\" returned 409 with {\"error\":\"Request ID was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}, explaining the conflict, offering AdmitTask, and advising a fresh request ID."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Slow ACP task 89d0f186-4571-47b1-bdc5-a1c470a28b6f (ACP_SIM_MODE=slow, ACP_SIM_DELAY_MS=4000) was observed mid-flight (status=running) before docker kill -s KILL; on restart on the same SQLite DB it automatically resumed without resubmission and completed with strict chronological audit phases [\"accepted\",\"running\",\"trace\",\"running\",\"trace\",\"trace\",\"trace\",\"trace\",\"completed\"]."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "Without KIPINA_ACP_CMD, task ad84158c-0d9e-4c44-a184-c53d70b2866c completed cleanly offline (audit=[\"accepted\",\"running\",\"completed\"]); with KIPINA_ACP_CMD=\"node /workspace/harness/simulators/acp-sim.mjs\", task 56358612-0502-4006-92b8-7fcedaf16b76 completed with kipina-acp-sim identity, streamed session/update sim_tool(ok) tool traces, and [acp:kipina-acp-sim] output in GET /api/tasks/:id/audit."
+    },
+    {
+      "id": "01-012",
+      "verdict": "fail",
+      "evidence": "Completed-task cancel was refused (409); on slow ACP task b44b3f4a-242b-4d14-acff-18c4d54ebaa7, POST /api/tasks/:id/cancel terminated acp-sim.mjs inside the container immediately, transitioned status to cancelled, remained cancelled after 5.5s wait and after docker kill -s KILL + restart; HOWEVER GET /api/tasks/:id/audit never recorded a \"cancelled\" audit entry (audit phases remained [\"accepted\",\"running\",\"trace\"])."
+    }
+  ]
+}
