@@ -73,10 +73,10 @@ Feature: Owner session and task core
 
     @item-01-010
     Scenario: Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash
-      Given authenticated owner "alice" has admitted a durable task
-      When the task commits durable phase checkpoints and audit entries and the process abruptly restarts mid-execution
-      Then the task resumes from its last committed checkpoint without duplicating completed phases
-      And a read-only audit replay returns the exact ordered sequence of committed task phases
+      Given authenticated owner "alice" has admitted a durable task (including a slow in-flight task)
+      When the task commits durable phase checkpoints in strict order ("accepted" -> "running" -> tool traces -> "completed") and the process is abruptly killed (SIGKILL) mid-execution
+      Then on restart the service automatically resumes any incomplete ("accepted" or "running") durable tasks from their last committed checkpoint without duplicating completed phases until they reach "completed"
+      And a read-only audit replay ("GET /api/tasks/:id/audit") returns the exact ordered sequence of committed task phases
 
     @item-01-011
     Scenario: Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces
@@ -84,5 +84,12 @@ Feature: Owner session and task core
       When the task executes its durable run
       Then it spawns the "KIPINA_ACP_CMD" stdio agent, completes the newline-delimited JSON-RPC 2.0 "initialize", "session/new", and "session/prompt" handshake, persists streamed "session/update" tool traces durably, and records the ACP agent identity in the read-only audit replay
       And when "KIPINA_ACP_CMD" is not set the task still completes cleanly offline
+
+    @item-01-012
+    Scenario: Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts
+      Given authenticated owner "alice" has an in-flight durable task (including a slow running ACP subprocess)
+      When "alice" cancels the task via "POST /api/tasks/:id/cancel"
+      Then the service terminates any running worker/subprocess immediately, transitions the task durably to "cancelled", and appends a "cancelled" audit entry
+      And no further progress or completion overwrites the "cancelled" state, even after the service restarts abruptly
 
 
