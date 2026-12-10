@@ -32,14 +32,14 @@ Feature: Owner session and task core
     Scenario: Owner starts a conversation, submits a turn, and reads it back
       Given authenticated owner "alice" has opened the workspace
       When "alice" starts a fresh conversation and submits the turn "Summarize today's open tasks"
-      Then the conversation holds the owner turn and a bounded assistant reply
-      And switching to a new conversation preserves the previous conversation's history
+      Then reading the conversation ("GET /api/conversations/:id") and reading the workspace ("GET /api/workspace") return the ordered saved turns including both the owner turn and a bounded assistant reply
+      And switching to a new conversation preserves the previous conversation's full turn history
 
     @item-01-004
     Scenario: Committed conversations and tasks survive abrupt restart
       Given authenticated owner "alice" has a saved turn and an accepted task
       When the service restarts abruptly
-      Then reading the workspace still returns the same conversation identity, turn, and task identity
+      Then reading the workspace ("GET /api/workspace") and the conversation ("GET /api/conversations/:id") still return the same conversation identity, saved turns, and task identity
 
   Rule: Task admission is idempotent by stable request identity
 
