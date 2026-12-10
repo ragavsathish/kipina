@@ -1,0 +1,23 @@
+{
+  "cycle": "14",
+  "approved": true,
+  "regen_scope": "C2-slice-02-on-promoted-slice-01-clj",
+  "ratification_scope": "slices-01-and-02",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "3ac4580bd8bd452ac576231feb109f51aefd25d7",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "73d96c7f18794e63e457d8ec5736810a4815dd74",
+  "slices": ["01-owner-session-task-core", "02-live-voice-turn"],
+  "item_count": 20,
+  "issue": "ragavsathish/kipina#1",
+  "builder_tools": ["read", "bash", "edit", "write", "ls", "find", "grep", "code_health_review"],
+  "runtime_pins": {
+    "builder_image": "loyly-builder-clj:latest",
+    "clojure": "1.12.0",
+    "pi_durable": "1.5.1"
+  },
+  "models": {
+    "builder": "openai-codex/gpt-6-luna",
+    "grader": "flash"
+  }
+}

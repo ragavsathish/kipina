@@ -1,0 +1,106 @@
+{
+  "cycle": "14",
+  "candidateSha256": "cb63507f34434daf53cc3377a6369742d951f914556ccf186f32883459a4958b",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "All 8 unauthenticated endpoints returned 401 with zero owner state leakage."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "Bob workspace excluded Alice records; all 5 cross-owner read/turn/audit/cancel endpoints returned 404; Alice records unchanged."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback Tailscale-User-Login=alice returned 200 with Alice workspace; X-Owner, X-Forwarded-User, X-Tailscale-User all returned 401."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "Created conv1=d12bad1f-ca48-44a7-9228-419b1a8016b5 (2 ordered turns: owner->assistant), switched to conv2=3a88a18d-fa00-4728-9a9c-ce857d689eba, verified conv1 history preserved & workspace readback."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After SIGKILL + restart on /tmp/kipina-grade14-nmXCuG/grade.sqlite, conv=d12bad1f-ca48-44a7-9228-419b1a8016b5, saved turns, and task=abec720c-ddd8-41fc-b933-3722c2c057b4 persisted intact."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "Admitted task abec720c-ddd8-41fc-b933-3722c2c057b4 (req-1, main, \"Check release notes\"), queried back identical fields; ineligible workspace \"../etc\" refused with 400."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retry of req-1 with whitespace-padded instruction returned same task id abec720c-ddd8-41fc-b933-3722c2c057b4; workspace has 1 task record for req-1."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "4 concurrent admissions for req-race all resolved to single task id 92d14cf6-0d02-4e06-aaa2-7328e41416f9; workspace contains 1 task record."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Conflicting req-1 returned 409 with AdmitTask offer and fresh request guidance: {\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}"
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Killed mid-flight while 7e4d33b8-9cd6-4df2-8632-b737d2582c55 was running; on restart, auto-resumed to completed with strict phases=[\"accepted\",\"running\",\"trace\",\"trace\",\"trace\",\"trace\",\"completed\"]."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "ACP task abec720c-ddd8-41fc-b933-3722c2c057b4 audit recorded agent \"kipina-acp-sim\" and streamed trace \"sim_tool(ok)\"; with KIPINA_ACP_CMD unset, task 9b1088ea-1aab-4832-a285-c7c14eb9fa29 completed cleanly offline."
+    },
+    {
+      "id": "01-012",
+      "verdict": "pass",
+      "evidence": "Completed task cancel returned 409; in-flight task f0bf9d96-ec14-4e86-ba40-e19298af51dd (2 acp-sim proc(s) before cancel, 0 after 300ms) terminated immediately, recorded cancelled audit entry, and remained cancelled after SIGKILL restart."
+    },
+    {
+      "id": "02-001",
+      "verdict": "pass",
+      "evidence": "Opening / and /voice started 0 voice sessions; explicit POST /api/conversations/d12bad1f-ca48-44a7-9228-419b1a8016b5/voice created listening session d0b85d21-6d23-4f3c-bfae-93346f2257a0."
+    },
+    {
+      "id": "02-002",
+      "verdict": "pass",
+      "evidence": "All 5 unauthenticated voice calls returned 401 without leakage; all 4 Bob cross-owner calls returned 404; Alice session d0b85d21-6d23-4f3c-bfae-93346f2257a0 stayed listening."
+    },
+    {
+      "id": "02-003",
+      "verdict": "pass",
+      "evidence": "Typed turn (idx 0) and spoken turn (idx 4) persisted in order in conv d12bad1f-ca48-44a7-9228-419b1a8016b5 (6 turns total) and survived SIGKILL restart."
+    },
+    {
+      "id": "02-004",
+      "verdict": "pass",
+      "evidence": "Stop (reason=\"barge-in\") transitioned d0b85d21-6d23-4f3c-bfae-93346f2257a0 to \"stopped\"; subsequent spoken turn returned 409 with StartVoiceSession guidance."
+    },
+    {
+      "id": "02-005",
+      "verdict": "pass",
+      "evidence": "Blank transcripts (\"\", \"   \", \" \\n\\t \") all returned 400 with refusal message; conversation turn count remained 2."
+    },
+    {
+      "id": "02-006",
+      "verdict": "pass",
+      "evidence": "Context \"loyly\" answered read-only with filesUsed=[\"docs/protocol.md\",\"README.md\"], allowedTools=[\"read\",\"grep\",\"find\",\"ls\"], repo untouched; unknown contextId (400), repoRoot override (400), and tools override (400) refused."
+    },
+    {
+      "id": "02-007",
+      "verdict": "pass",
+      "evidence": "Unauth offer=401; single-use X-Voice-Token accepted (200 local SDP answer) and replay refused (401); barge-in completed in 16ms (<300ms) returning state=\"listening\" with sidecar bargeInCount=1."
+    },
+    {
+      "id": "02-008",
+      "verdict": "pass",
+      "evidence": "GET /voice exposes Kipinä Voice, READY/LISTENING/THINKING/SPEAKING, toolnames startVoiceSession/submitSpokenTurn/stopVoiceSession, Stop voice (.danger), Audio stays on this machine, and Cited files; GET /voice/deck-widget.js exposes status phases, filled mic control, outlined Stop voice, Audio stays on this machine, filesUsed, and triggered 0 getUserMedia / voice auto-start calls on VM load."
+    }
+  ]
+}
