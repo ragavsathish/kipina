@@ -1,0 +1,13 @@
+{
+  "cycle": "13",
+  "decision": "accepted",
+  "accepted_at": "2026-12-10T22:02:46Z",
+  "source_commit": "a9002415665b724e6a255e977748c72eaded1e7c",
+  "controller_commit": "73d96c7f18794e63e457d8ec5736810a4815dd74",
+  "candidate_sha256": "67540b0e1c5007562ab47737bee8e0df799e9db54361aad2fecfe3bc5361d809",
+  "score": "11/12",
+  "codescene_score": "10.00 (8/8 .clj files)",
+  "regen_scope": "C1-whole-slice-clj (Slice 01: 01-owner-session-task-core, JVM Clojure 1.12)",
+  "ratification_scope": "slice-01-owner-session-task-core (11/12 black-box PASS + 8/8 CodeScene 10 + operator waiver on 01-012 completed-task cancel 500 vs 409)",
+  "operator_note": "Explicit operator decision to accept and promote Cycle 13 JVM Clojure Slice 01 to kipina:main/impl/ despite strict 01-012 completed-task cancel NPE; tracked for Slice 02/next cycle cleanup."
+}
