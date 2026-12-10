@@ -1,0 +1,79 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "Unauthenticated request is refused without exposing owner state",
+   "rule": "Owner authority and isolation govern every workspace action",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:8"
+  },
+  {
+   "id": "01-002",
+   "name": "Owners cannot cross session or task boundaries",
+   "rule": "Owner authority and isolation govern every workspace action",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:15"
+  },
+  {
+   "id": "01-009",
+   "name": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers",
+   "rule": "Owner authority and isolation govern every workspace action",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:22"
+  },
+  {
+   "id": "01-003",
+   "name": "Owner starts a conversation, submits a turn, and reads it back",
+   "rule": "Conversations persist ordered turns across switches and restarts",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:32"
+  },
+  {
+   "id": "01-004",
+   "name": "Committed conversations and tasks survive abrupt restart",
+   "rule": "Conversations persist ordered turns across switches and restarts",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:39"
+  },
+  {
+   "id": "01-005",
+   "name": "Eligible task request is accepted with one durable task identity",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:47"
+  },
+  {
+   "id": "01-006",
+   "name": "Repeating the same request identity with identical canonical input reuses the task",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:54"
+  },
+  {
+   "id": "01-007",
+   "name": "Concurrent identical task admissions create exactly one task",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:61"
+  },
+  {
+   "id": "01-008",
+   "name": "Reusing a request identity with different input produces a usable refusal",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:68"
+  },
+  {
+   "id": "01-010",
+   "name": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:75"
+  },
+  {
+   "id": "01-011",
+   "name": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:82"
+  },
+  {
+   "id": "01-012",
+   "name": "Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts",
+   "rule": "Task admission is idempotent by stable request identity",
+   "source": "docs/plan/01-owner-session-task-core/spec.feature:89"
+  }
+ ],
+ "counts": {
+  "total": 12
+ }
+}

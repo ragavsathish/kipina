@@ -1,0 +1,66 @@
+{
+  "cycle": "11",
+  "candidateSha256": "a766bf41638bd3d504c5853ad2ac75a6646ab57314768e7bfab66cd8715315ad",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "Unauthenticated requests to GET /api/workspace, POST /api/conversations, GET /api/conversations/:id, POST /api/conversations/:id/turns, POST /api/tasks, GET /api/tasks/:id, GET /api/tasks/:id/audit, and POST /api/tasks/:id/cancel—plus invalid Bearer tokens—all returned HTTP 401 {\"error\":\"Sign in as the workspace owner.\"} with zero conversation or task data disclosed."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "With alice owning conversation d55467ff-40b7-4d68-9c7f-d1a847a11f1b and task 11d6a96f-477d-4edc-9bdb-38445df3822f, authenticated bob (Bearer bob-token) received HTTP 404 {\"error\":\"Not found\"} on GET/POST conversation, GET task, GET task/audit, and POST task/cancel, and GET /api/workspace for bob returned 200 {\"conversations\":[],\"tasks\":[]}."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback 127.0.0.1 GET /api/workspace with Tailscale-User-Login: alice returned HTTP 200 with alice's workspace. Spoofed headers X-Owner: alice, X-Forwarded-User: alice, and X-Tailscale-User: alice on loopback all returned HTTP 401. Non-loopback 192.168.0.2 GET /api/workspace with Tailscale-User-Login: alice also returned HTTP 401."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "Alice created conversation d55467ff-40b7-4d68-9c7f-d1a847a11f1b (\"Release prep\", 201) and submitted \"Summarize today's open tasks\" (200), returning ordered turns [owner, assistant \"I recorded: Summarize today's open tasks\"] in both GET /api/conversations/:id and GET /api/workspace. Creating and posting to a second conversation (04ab9507-99f7-436e-8257-0e414cf5ae8c) preserved full turn history in the first. Empty turn messages returned 400 {\"error\":\"Enter a nonempty message before sending.\"}."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After abrupt docker kill -s KILL and restarting the container on the same SQLite DB (/workspace/impl/kipina.sqlite), GET /api/workspace and GET /api/conversations/d55467ff-40b7-4d68-9c7f-d1a847a11f1b returned identical conversation IDs, titles, ordered turns, and task identities (req-1, req-race)."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with requestId=\"req-1\", workspace=\"main\", instruction=\"Check release notes\" returned HTTP 201 with stable task ID 11d6a96f-477d-4edc-9bdb-38445df3822f and status \"accepted\"; GET /api/tasks/11d6a96f-477d-4edc-9bdb-38445df3822f returned the same workspace and instruction."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retrying POST /api/tasks with requestId=\"req-1\", workspace=\"main\", instruction=\"  Check release notes  \" returned HTTP 200 with the exact same task ID 11d6a96f-477d-4edc-9bdb-38445df3822f and created no duplicate task in GET /api/workspace."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "8 concurrent POST /api/tasks requests with requestId=\"req-race\", workspace=\"main\", instruction=\"Race test\" returned one 201 and seven 200 responses, all resolving to the single task ID 4fb781cd-e2a8-4657-b499-acf0344175b5, with only 1 record in GET /api/workspace."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Reusing requestId=\"req-1\" with instruction=\"Deploy to staging\" (and similarly changing workspace on ws-conf-1) returned HTTP 409 {\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Task crash-mid-1 (bea4749e-268b-4ece-8be4-0bafc0d6fb79) was confirmed mid-flight via GET /api/tasks/:id at status=\"running\" with audit [accepted, running] before docker kill -s KILL. On restart with the same SQLite DB, the server automatically resumed the task to status=\"completed\" with non-duplicated chronological audit [accepted, running, completed (offline execution)]. Note: ACP slow-mode and tool traces did not execute because KIPINA_ACP_CMD is ignored (see 01-011)."
+    },
+    {
+      "id": "01-011",
+      "verdict": "fail",
+      "evidence": "Offline completion without KIPINA_ACP_CMD succeeded cleanly (completed/offline execution), and impl/test.sh passed (3 tests, 12 assertions). However, with KIPINA_ACP_CMD set both to \"node /workspace/harness/simulators/acp-sim.mjs\" and to executable wrapper \"/tmp/kipina-c11-grade/acp-spy.sh\" (verified executable inside the container via docker exec), the server never spawned the ACP subprocess (acp-spy.log stayed absent), never ran the JSON-RPC 2.0 initialize/session/new/session/prompt handshake, and recorded no session/update tool traces or ACP agent identity in GET /api/tasks/:id/audit (always recording \"offline execution\")."
+    },
+    {
+      "id": "01-012",
+      "verdict": "fail",
+      "evidence": "Mid-flight offline cancellation via POST /api/tasks/:id/cancel transitioned running tasks (cancel-fast-1, cancel-wait-2) to status=\"cancelled\" with audit [accepted, running, cancelled (owner cancellation)], prevented overwrite after 2s, and preserved status=\"cancelled\" across SIGKILL + restart. However, because KIPINA_ACP_CMD (with ACP_SIM_MODE=slow) is never spawned, no running ACP subprocess exists or is terminated inside the container as required by 01-012. Additionally, cancelling an already-completed task erroneously returned HTTP 200 {\"status\":\"cancelled\"} even though the stored task remained \"completed\"."
+    }
+  ]
+}
