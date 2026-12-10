@@ -72,6 +72,24 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
 - **Decision:** Adopt **Mattermost Team Edition (MIT)** as Kipinä's optional `--profile chat` async chat frontend in [`docker-compose.yml`](../../docker-compose.yml), wired via a thin decoupled bridge adapter ([`impl/cljs/kipina/bridge/mattermost.cljs`](../../impl/cljs/kipina/bridge/mattermost.cljs)) and backed by a zero-dependency offline twin ([`harness/simulators/mattermost-sim.mjs`](../../harness/simulators/mattermost-sim.mjs)). Retire the custom ClojureDart/Flutter chat client (`impl/client/`), keeping Kipinä's own lightweight web UI focused on **Voice** (`/voice`), **Canvas** (`/canvas`), **Digital Twin** (`/knowledge`, `/briefing`), **Diagnostics** (`/diagnostics`), and a minimal Mattermost-linked `/workspace`.
 - **Consequences:** Zero custom mobile/desktop chat UI to maintain; native Mattermost apps on every platform; clickable Digital Twin approvals right inside chat threads; Kipinä Core remains 100% chat-platform-agnostic behind the bridge adapter.
 
+## ADR-012 — Promoted JVM Clojure 1.12 Core with CodeScene 10 Discipline (Cycle 13+)
+- **Status:** **Accepted** (Promoted in Cycle `13` @ `e31eea4`)
+- **Context:** Clean-room Pi builder cycles using `loyly-builder-clj:latest` with the host-fenced CodeScene `code_health_review` MCP tool demonstrated fast, modular, idiomatic JVM Clojure 1.12 (`http-kit`, `ring-core`, `reitit-ring`, `cheshire`, `next.jdbc`, `sqlite-jdbc`, `hiccup`) builds with 100% Code Health `10.00` across every namespace (`acp.clj`, `auth.clj`, `core.clj`, `db.clj`, `server.clj`, `tasks.clj`, `ui.clj`, `core_test.clj`) and pre-computed immutable classpaths for `--read-only` containers.
+- **Decision:** Promote the Cycle `13` JVM Clojure 1.12 Slice `01` core to `kipina:main/impl/` and evolve Slices `02+` on JVM Clojure 1.12 with mandatory CodeScene `10.00` verification during every Pi builder cycle.
+- **Consequences:** Clean immutable Clojure core, native `ProcessHandle.descendants()` cancellation for ACP subprocesses, zero JS bundler drift, and crisp modular boundaries per slice.
+
+## ADR-013 — Slice 02 Live Pipecat `SmallWebRTCTransport` Voice Sidecar & Context-Bound Read-Only "Ask the Deck"
+- **Status:** **Accepted** (Graduated from Technical Discovery `T16` & [`ragavsathish/kipina#1`](https://github.com/ragavsathish/kipina/issues/1))
+- **Context:** Kipinä's Slice 02 voice experience needs active listening (streaming STT, Silero VAD + LocalSmartTurn v3 turn detection, streamed TTS, and `< 300 ms` barge-in) with local-only audio and a first consumer ("Ask the Deck") where a narrated slide deck asks questions aloud about its source repository without ever granting write tools or accepting arbitrary filesystem paths from the browser.
+- **Decision:**
+  1. **Hybrid sidecar (`--profile voice`, `<= 2` runtimes):** Share the host's native MLX Speech Broker (`parakeet-tdt-0.6b-v3` STT + `Kokoro-82M-bf16` TTS) and run a slim loopback-only Kipinä Pipecat sidecar (`sidecar/pipecat_voice.py`: `SmallWebRTCTransport` + VoxLock + `DiagnosticSileroVADAnalyzer` + `LocalSmartTurnAnalyzerV3`) behind Kipinä Core's HTTP API (`KIPINA_VOICE_SIDECAR_URL`).
+  2. **Core-fronted WebRTC signalling & auth:** Kipinä Core owns authentication, origin validation, and short-lived single-use session tokens (`POST /api/voice/offer` proxied to the loopback sidecar).
+  3. **Server-registered read-only contexts:** Kipinä Core maintains a static server-side context registry (`KIPINA_VOICE_CONTEXTS`, mapping `contextId -> repoRoot`) with a fixed read-only tool profile (`["read", "grep", "find", "ls"]`). Caller-supplied filesystem paths or tool allowlists are always refused. Answers return cited `filesUsed` strictly inside the bound repository.
+  4. **Embeddable "Ask the Deck" widget:** Kipinä Core serves a zero-dependency vanilla JS header widget (`GET /voice/deck-widget.js`) plus `/voice` UI displaying status dot (`READY / LISTENING / THINKING / SPEAKING`), filled mic button, outlined `"Stop voice"`, `"Audio stays on this machine"`, and cited `filesUsed`, with zero automatic mic capture on load.
+  5. **Offline simulator:** Ship [`harness/simulators/pipecat-sim.mjs`](../../harness/simulators/pipecat-sim.mjs) so clean-room cycles and black-box graders verify WebRTC SDP offer/answer, `< 300 ms` barge-in, and read-only context answering with zero MLX hardware or internet access.
+- **Consequences:** Audio never leaves the owner's machine/tailnet; zero cloud media SDKs; read-only safety enforced structurally in Kipinä Core; any narrated HTML deck gains live interruptible Q&A via one `<script>` tag.
+
+
 
 
 

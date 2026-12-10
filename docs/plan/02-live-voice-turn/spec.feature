@@ -41,3 +41,29 @@ Feature: Live voice turn and explicit microphone lifecycle
     Given an authenticated owner "alice" with an active voice session
     When "alice" submits a blank spoken transcript
     Then the workspace refuses the turn with a clear message and records no turn
+
+  @item-02-006
+  Scenario: Context-bound voice session answers read-only from a server-registered repository with cited files
+    Given Kipinä Core has a server-registered read-only voice context "loyly" bound to a repository directory (via "KIPINA_VOICE_CONTEXTS")
+    When authenticated owner "alice" starts a voice session with contextId "loyly" and asks a spoken question about that repository
+    Then the workspace answers read-only from files inside that registered directory, returns the cited "filesUsed" paths, and fixes the tool allowlist to read-only tools ("read", "grep", "find", "ls")
+    When "alice" attempts to start a voice session with an unknown contextId or supplies caller-specified "repoRoot" or "tools" overrides
+    Then the workspace refuses the request without disclosing host filesystem state
+
+  @item-02-007
+  Scenario: Live WebRTC voice offer is authenticated by core, proxied to the local Pipecat sidecar, and supports sub-300ms barge-in
+    Given authenticated owner "alice" has an active voice session and "KIPINA_VOICE_SIDECAR_URL" points to a loopback Pipecat WebRTC sidecar
+    When "alice" submits an SDP offer to "POST /api/voice/offer" (authenticated or via a short-lived single-use voice session token)
+    Then Kipinä Core proxies the offer to the local sidecar and returns the SDP answer while keeping audio strictly local
+    When "alice" triggers barge-in via "POST /api/voice/:voiceSessionId/barge-in" while a reply is speaking
+    Then active speech is cancelled within 300 ms, the sidecar barge-in is acknowledged, and the session returns to "listening" ready for the next spoken turn
+    When an unauthenticated caller posts to "POST /api/voice/offer"
+    Then the request is refused with 401
+
+  @item-02-008
+  Scenario: Embeddable "Ask the Deck" voice widget exposes explicit local-only controls without auto-capturing the microphone
+    Given Kipinä Core is running with Slice 02 voice enabled
+    When a slide deck loads "GET /voice/deck-widget.js" or the owner opens "GET /voice"
+    Then the interface displays the status phases ("READY", "LISTENING", "THINKING", "SPEAKING"), a filled mic control, an outlined "Stop voice" control, the "Audio stays on this machine" notice, and a cited files area
+    And loading the page or widget never requests microphone capture or starts a voice session until the owner explicitly triggers it
+

@@ -1,7 +1,7 @@
 services:
   kipina-core:
     build: .
-    image: kipina:cycle-06
+    image: kipina:cycle-13
     restart: unless-stopped
     ports:
       - "127.0.0.1:8921:8921"
@@ -10,12 +10,11 @@ services:
       KIPINA_DB_PATH: /data/kipina.sqlite
       # Override in .env for your private Tailscale host
       KIPINA_TOKENS: '${KIPINA_TOKENS:-owner=owner-token}'
+      # Slice 02 Live Pipecat SmallWebRTC voice sidecar & read-only contexts (ADR-013)
+      KIPINA_VOICE_SIDECAR_URL: '${KIPINA_VOICE_SIDECAR_URL:-}'
+      KIPINA_VOICE_CONTEXTS: '${KIPINA_VOICE_CONTEXTS:-}'
       # Set KIPINA_OXIGRAPH_URL=http://oxigraph:7878 when running with --profile kg
       KIPINA_OXIGRAPH_URL: '${KIPINA_OXIGRAPH_URL:-}'
-      # Optional live @earendil-works/pi-ai provider (e.g. anthropic, openai, google; unset = offline deterministic)
-      KIPINA_LLM_PROVIDER: '${KIPINA_LLM_PROVIDER:-}'
-      KIPINA_LLM_MODEL: '${KIPINA_LLM_MODEL:-}'
-      KIPINA_LLM_API_KEY: '${KIPINA_LLM_API_KEY:-}'
       # Optional Agent Client Protocol (ACP) stdio agent for Context #4 tasks (e.g. pi-acp)
       KIPINA_ACP_CMD: '${KIPINA_ACP_CMD:-}'
       # Optional Mattermost Team Edition async chat bridge (--profile chat, ADR-011)
@@ -25,7 +24,7 @@ services:
       - kipina_data:/data
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,exec
     cap_drop:
       - ALL
     security_opt:

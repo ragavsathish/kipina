@@ -1,13 +1,14 @@
 -- allium: 3
 -- Kipinä Slice 02 live voice turn behavioral contract.
 -- Cites docs/wiki/voice-and-knowledge.md and
--- docs/plan/02-live-voice-turn/spec.feature (@item-02-001..@item-02-005).
+-- docs/plan/02-live-voice-turn/spec.feature (@item-02-001..@item-02-008).
 
 entity VoiceSession {
     id: String
     owner_id: String
     conversation_id: String
-    state: "listening" | "stopped"
+    context_id: String?
+    state: "listening" | "thinking" | "speaking" | "stopped"
     stop_reason: String?
 }
 
@@ -15,23 +16,27 @@ surface LiveVoiceTurn {
     facing owner: Owner
 
     provides:
-        StartVoiceSession(caller, conversation_id)
+        StartVoiceSession(caller, conversation_id, context_id)
+        ExchangeWebRtcOffer(caller, voice_session_id, sdp_offer)
         SubmitSpokenTurn(caller, voice_session_id, transcript)
+        BargeInVoiceSession(caller, voice_session_id)
         StopVoiceSession(caller, voice_session_id, reason)
 
     @guarantee ExplicitVoiceStartOnly
-        -- @item-02-001: Opening or reloading any screen never starts a voice
-        -- session or requests microphone permission. A VoiceSession exists
-        -- only as the result of an explicit StartVoiceSession call.
+        -- @item-02-001, @item-02-008: Opening or reloading /voice or loading
+        -- the Ask-the-Deck widget never starts a voice session or requests
+        -- microphone permission.
         for all vs in VoiceSession:
             created_by_explicit_action(vs)
 
     @guarantee VoiceOwnerIsolation
         -- @item-02-002: Only the authenticated owner of the bound conversation
-        -- may start, speak into, or stop its VoiceSession.
+        -- may start, negotiate WebRTC for, speak into, barge-in, or stop its VoiceSession.
         for all caller, vs in VoiceSession:
             (not caller.authenticated or caller.id != vs.owner_id) implies
-                refused(SubmitSpokenTurn(caller, vs.id, _))
+                refused(ExchangeWebRtcOffer(caller, vs.id, _))
+                and refused(SubmitSpokenTurn(caller, vs.id, _))
+                and refused(BargeInVoiceSession(caller, vs.id))
                 and refused(StopVoiceSession(caller, vs.id, _))
 
     @guarantee SharedConversationHistory
@@ -44,10 +49,19 @@ surface LiveVoiceTurn {
                 and non_blank(t.message)
                 and persisted(t)
 
-    @guarantee BargeInAndStoppedRefusal
-        -- @item-02-004: Stopping a VoiceSession transitions it to "stopped".
-        -- Subsequent spoken turns to a stopped session are refused with a
-        -- next action to start a fresh VoiceSession.
+    @guarantee ContextBoundReadOnly
+        -- @item-02-006: When bound to a registered context_id, answering uses
+        -- only the fixed server-side read-only tool allowlist and cites files
+        -- strictly inside the registered repository; caller repoRoot/tools are refused.
+        for all vs in VoiceSession:
+            vs.context_id != null implies
+                registered_context(vs.context_id)
+                and read_only_tools_fixed(vs)
+
+    @guarantee LocalWebRtcAndFastBargeIn
+        -- @item-02-004, @item-02-007: WebRTC SDP offers stay local behind core auth;
+        -- barge-in cancels active speech within 300ms and returns to listening;
+        -- explicit stop ends the session and refuses subsequent turns with a next action.
         for all caller, vs in VoiceSession:
             vs.state = "stopped" implies
                 refused_with_next_action(SubmitSpokenTurn(caller, vs.id, _))

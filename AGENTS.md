@@ -5,7 +5,8 @@
    - Every slice in `docs/plan/` must be indexed in `docs/wiki/index.md` and pass `./harness/check-docs.sh`.
    - Iterate incrementally under `impl/` and run `./harness/verify.sh` on every change (~60s).
 2. **Respect the WIP limit:**
-   - Do not create Slice `02` or `03` until the active slice (`01-owner-session-task-core`) is built, verified, and accepted by the operator.
+   - Slice `01-owner-session-task-core` is accepted and live on `main` (Cycle `13`, JVM Clojure 1.12, 8/8 CodeScene `10`).
+   - Slice `02-live-voice-turn` (Issue `#1`: live Pipecat voice sidecar + Ask the Deck) is the active slice; do not open Slice `03+` until Slice `02` is built, verified, and accepted.
    - Defer out-of-scope ideas to `PARKING_LOT.md`.
 3. **Zero vendored build bloat:**
    - Never commit compiled HTML/JS bundles >1 MB into `impl/`.

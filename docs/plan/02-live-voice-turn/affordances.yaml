@@ -11,12 +11,14 @@ actions:
     audience: [owner]
     input:
       conversationId: {component: textbox, type: string, required: true, label: Conversation, example: "conv-12345678"}
+      contextId:      {component: textbox, type: string, required: false, label: Context, example: "loyly"}
     outcomes:
       VoiceSessionStarted: {must: "Voice session {voiceSessionId} listening on {conversationId}."}
     rejections:
       Unauthenticated: {must: "Sign in as the workspace owner to start a voice session."}
       UnknownConversation: {must: "Conversation {conversationId} was not found for this owner."}
-    call: {method: POST, path: "/api/conversations/{conversationId}/voice", body: {}}
+      UnknownContext: {must: "Voice context {contextId} is not registered on this host."}
+    call: {method: POST, path: "/api/conversations/{conversationId}/voice", body: {contextId: "{contextId}"}}
     tool: {name: startVoiceSession}
 
   SubmitSpokenTurn:
@@ -68,7 +70,7 @@ screens:
     must:
       heading: Kipinä Voice
       buttons: [Start voice, Send spoken turn, Stop voice]
-    seen: explicit start voice card, spoken transcript input, and stop/barge-in control
+    seen: explicit start voice card, optional registered contextId, Audio stays on this machine privacy notice, spoken transcript input, cited files strip, and stop/barge-in control
 
 ui:
   action: card
@@ -89,4 +91,4 @@ conformance:
   - colours come only from tokens.json
   - opening /voice never calls getUserMedia or starts a voice session automatically
   - opening /voice hydrates the active conversation's prior TEXT and VOICE turns and auto-binds conversationId and voiceSessionId
-  - voice screen renders a visual phase orb (READY, glowing accent LISTENING, danger STOPPED) and styles Stop voice with the danger token
+  - voice screen renders status phases (READY, LISTENING, THINKING, SPEAKING), "Audio stays on this machine", cited files area, and styles Stop voice with the danger token
