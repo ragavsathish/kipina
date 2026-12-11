@@ -3,7 +3,7 @@
 // critical public wire contracts (UI shell, cross-owner 404, turns readback,
 // loopback proxy auth, live KIPINA_ACP_CMD stdio delegation, and cancel + audit).
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -170,22 +170,46 @@ async function checkCancelAndAudit() {
   assert.equal(repeatCancel.status, 409, `01-012: cancel on cancelled task must return 409 (got ${repeatCancel.status})`);
 }
 
-async function checkImmediateCancel() {
-  const t3 = await req('POST', '/api/tasks', {
-    headers: ALICE,
-    json: { requestId: 'probe-cancel-immediate', instruction: 'Immediate cancel race', workspace: 'main' },
-  });
-  const id3 = taskIdOf(t3.json);
-  const cancelled = await req('POST', `/api/tasks/${id3}/cancel`, { headers: ALICE });
-  assertCancelAccepted(cancelled, '01-012: immediate cancel must succeed');
-  await new Promise((r) => setTimeout(r, 700));
-  const after = await req('GET', `/api/tasks/${id3}`, { headers: ALICE });
-  assert.equal(taskStatusOf(after.json), 'cancelled', '01-012: immediately cancelled task must stay cancelled');
+function countTaggedProcs(tag) {
+  try {
+    const out = execFileSync('pgrep', ['-f', tag], { encoding: 'utf8' }).trim();
+    return out ? out.split('\n').length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function cancelAfterDelay(id, delayMs) {
+  if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+  const res = await req('POST', `/api/tasks/${id}/cancel`, { headers: ALICE });
+  assertCancelAccepted(res, `01-012: concurrent pre-spawn cancel (${delayMs}ms) must succeed`);
+}
+
+async function checkConcurrentPreSpawnCancel(probeTag) {
+  const delays = [0, 10, 50];
+  const created = await Promise.all(
+    delays.map((d, i) =>
+      req('POST', '/api/tasks', {
+        headers: ALICE,
+        json: { requestId: `probe-race-${i}-${d}`, instruction: 'Concurrent race cancel', workspace: 'main' },
+      }),
+    ),
+  );
+  const ids = created.map((r) => taskIdOf(r.json));
+  await Promise.all(ids.map((id, i) => cancelAfterDelay(id, delays[i])));
+  await new Promise((r) => setTimeout(r, 1500));
+  for (const id of ids) {
+    const after = await req('GET', `/api/tasks/${id}`, { headers: ALICE });
+    assert.equal(taskStatusOf(after.json), 'cancelled', `01-012: concurrent race task ${id} must stay cancelled`);
+  }
+  const orphans = countTaggedProcs(probeTag);
+  assert.equal(orphans, 0, `01-012: concurrent pre-spawn cancel leaked ${orphans} orphan acp-sim process(es)`);
 }
 
 const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'kipina-probe01-'));
 const dbPath = path.join(tmpDir, 'probe.sqlite');
-const acpCmd = `node ${path.join(ROOT, 'harness', 'simulators', 'acp-sim.mjs')}`;
+const probeTag = `kipina-probe01-${process.pid}-${Date.now()}`;
+const acpCmd = `node ${path.join(ROOT, 'harness', 'simulators', 'acp-sim.mjs')} --${probeTag}`;
 try {
   await withServer(dbPath, { KIPINA_ACP_CMD: '' }, async () => {
     await checkUiAuthAndTurns();
@@ -194,9 +218,9 @@ try {
   await withServer(dbPath, { KIPINA_ACP_CMD: acpCmd }, checkAcpRun);
   await withServer(dbPath, { KIPINA_ACP_CMD: acpCmd, ACP_SIM_MODE: 'slow' }, async () => {
     await checkCancelAndAudit();
-    await checkImmediateCancel();
+    await checkConcurrentPreSpawnCancel(probeTag);
   });
-  console.log('probe-slice01 OK (UI shell, cross-owner 404, turns readback, proxy auth, blank ACP fallback, live ACP, cancel + immediate race)');
+  console.log('probe-slice01 OK (UI shell, cross-owner 404, turns readback, proxy auth, blank ACP fallback, live ACP, cancel + concurrent zero-orphan race)');
 } finally {
   rmSync(tmpDir, { recursive: true, force: true });
 }
