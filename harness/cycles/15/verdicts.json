@@ -1,0 +1,106 @@
+{
+  "cycle": "15",
+  "candidateSha256": "7206d0a56deeb32398e458294b504ac25a37dab61f13283c74516b39217dd4d5",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "All 8 unauthenticated endpoints + invalid Bearer token returned 401 with zero leakage of Alice's conversations or tasks."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "Bob GET /api/workspace -> 200 isolated (0 Alice IDs); all 5 cross-owner conversation/task requests returned 404; Alice's conv/task unchanged."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "POST /api/conversations -> 201 (4e5170c0-379f-4695-99fb-901323b310f2); turn -> 200; GET /conversations/:id has 2 ordered turns; conv2 (a2f7613f-6b5c-4632-aae9-fcac37969282) switch preserves conv1 history; GET /api/workspace -> 200."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After SIGKILL + restart on /tmp/grade-db1/kipina.db, GET /api/workspace, /api/conversations/4e5170c0-379f-4695-99fb-901323b310f2, and /api/tasks/9c2360a5-2f39-4a2c-8218-f93776d4789a all returned exact same IDs and saved turns."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks (req-1, main) -> 201 (9c2360a5-2f39-4a2c-8218-f93776d4789a); GET /api/tasks/9c2360a5-2f39-4a2c-8218-f93776d4789a -> 200 with instruction=\"Check release notes\", workspace=\"main\"."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retrying req-1 with whitespace-padded instruction returned same taskId=9c2360a5-2f39-4a2c-8218-f93776d4789a (200); workspace contains exactly 1 task for req-1."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "5 concurrent POST /api/tasks for req-race all resolved to single taskId=25a87882-4cdf-4792-bc11-7ae8d01b40cd (statuses: 201,200,200,200,200); 1 task record persisted."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with reused req-1 & different instruction -> HTTP 409, includes AdmitTask offer and fresh request ID guidance (saved to blind-handoff/refusal-01-008.txt)."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback Tailscale-User-Login (alice/bob) -> 200 isolated; spoofed X-Owner, X-Forwarded-User, X-Tailscale-User, X-Auth-User -> all 401."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Task 8a52a4b3-8c8e-4ee6-94e4-2e92971db690 reached \"running\", survived SIGKILL mid-flight, resumed automatically on restart to \"completed\"; audit phases=[\"accepted\",\"running\",\"trace\",\"trace\",\"trace\",\"trace\",\"completed\"] (no duplicate accepted/completed)."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "Live ACP task 53caad41-8a9f-4d11-b41f-1f6a762fcfd0 -> completed with kipina-acp-sim + sim_tool(ok) in audit; unset (bc72834b-3934-49db-8b96-070365142d45), empty \"\" (96649bd9-d218-428a-bc78-25809450bf5f), and whitespace \"   \" (7759c4a3-9b13-4f94-a5a6-eaeb6d2b3172) all completed cleanly offline."
+    },
+    {
+      "id": "01-012",
+      "verdict": "fail",
+      "evidence": "Post-spawn cancel killed acp-sim in 55ms; cancelled->409 & completed->409; BUT pre-spawn 0/10/50ms race cancel failed: seq[0,10,50ms] orphans=0; concurrent[0,10,50ms] orphans=2 (pids=[487,488]); nonCancelled=[]; postRestart=[]."
+    },
+    {
+      "id": "02-001",
+      "verdict": "pass",
+      "evidence": "0 voice sessions before explicit action; POST /api/conversations/85d4995f-df6e-45ab-83e1-51d2e3140c83/voice -> 201 (c4e9f237-0eaf-4456-80bb-c8a90abc694b, state=\"listening\")."
+    },
+    {
+      "id": "02-002",
+      "verdict": "pass",
+      "evidence": "All 5 unauthenticated voice calls -> 401; all 5 cross-owner (Bob) calls -> 404; Alice session c4e9f237-0eaf-4456-80bb-c8a90abc694b remained \"listening\"."
+    },
+    {
+      "id": "02-003",
+      "verdict": "pass",
+      "evidence": "Spoken turn persisted in same conversation 85d4995f-df6e-45ab-83e1-51d2e3140c83 alongside typed turn (4 ordered turns; VOICE/TEXT modality pills rendered on GET /) and survived SIGKILL restart."
+    },
+    {
+      "id": "02-004",
+      "verdict": "pass",
+      "evidence": "POST /api/voice/c4e9f237-0eaf-4456-80bb-c8a90abc694b/stop (reason=\"barge-in\") -> 200 state=\"stopped\"; follow-up spoken turn -> HTTP 409 with StartVoiceSession guidance (saved to blind-handoff/refusal-02-004.txt)."
+    },
+    {
+      "id": "02-005",
+      "verdict": "pass",
+      "evidence": "Blank (\"   \") and empty (\"\") transcripts refused with HTTP 400 (saved to blind-handoff/refusal-02-005.txt); conversation 85d4995f-df6e-45ab-83e1-51d2e3140c83 turn count remained 4."
+    },
+    {
+      "id": "02-006",
+      "verdict": "pass",
+      "evidence": "Context \"loyly\" answered read-only citing [\"docs/sauna.md\",\"README.md\"]; allowedTools=[\"read\",\"grep\",\"find\",\"ls\"] verified on create, GET, and turn; GET omitted offerToken/offer_token; repo untouched; unknown contextId + repoRoot/repo_root/cwd/tools overrides all refused 400 without path leak."
+    },
+    {
+      "id": "02-007",
+      "verdict": "pass",
+      "evidence": "Unauth /api/voice/offer -> 401; X-Voice-Token offer -> 200 local SDP answer (127.0.0.1); X-Voice-Token replay -> 401; Bearer offer -> 200; barge-in completed in 11.8ms (<300ms) with ttsCancelled=true & state=listening; follow-up turn accepted."
+    },
+    {
+      "id": "02-008",
+      "verdict": "pass",
+      "evidence": "GET / links to /voice; GET /voice (200) renders Kipin\u00e4 Voice + all 4 phases + 3 contract forms + notice + cited files; GET /voice/deck-widget.js (200 application/javascript); Node VM execution made 0 getUserMedia, 0 RTCPeerConnection, and 0 auto-start POST calls on load, and 1 explicit getUserMedia+RTC on #kipina-mic click."
+    }
+  ]
+}

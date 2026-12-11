@@ -1,0 +1,23 @@
+{
+  "cycle": "15",
+  "reviews": [
+    {
+      "item": "01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Submit a new POST /api/tasks (AdmitTask) request using a fresh request ID instead of req-1.",
+      "notes": "HTTP 409 clearly states the reason (request ID req-1 was already used with different input) and the exact next action (submit a fresh request ID for new work; offers AdmitTask)."
+    },
+    {
+      "item": "02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) before submitting further voice turns.",
+      "notes": "HTTP 409 clearly states why the request was refused (voice session is stopped) and the exact next action (start a new voice session; offers StartVoiceSession), though the concrete HTTP endpoint path for StartVoiceSession is not included in the body."
+    },
+    {
+      "item": "02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Resend POST /api/voice/c4e9f237-0eaf-4456-80bb-c8a90abc694b/turns with a nonempty transcript.",
+      "notes": "HTTP 400 clearly indicates the refusal reason (empty/missing transcript) and corrective action (provide a nonempty transcript before sending), though no offers array or explicit JSON field name is shown and the phrasing is slightly UI-oriented."
+    }
+  ]
+}

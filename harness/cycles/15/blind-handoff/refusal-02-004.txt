@@ -1,0 +1,5 @@
+Request: POST /api/voice/c4e9f237-0eaf-4456-80bb-c8a90abc694b/turns
+HTTP/1.1 409
+Content-Type: application/json
+
+{"error":"Voice session is stopped. Start a new voice session to continue.","offers":["StartVoiceSession"]}
