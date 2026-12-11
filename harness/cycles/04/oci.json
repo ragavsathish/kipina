@@ -18,5 +18,8 @@
     "--security-opt no-new-privileges:true",
     "--network none"
   ],
-  "built_at": "2026-12-06T12:59:51.130558Z"
+  "built_at": "2026-12-06T12:59:51.130558Z",
+  "pushed": true,
+  "ghcr_image": "ghcr.io/ragavsathish/kipina:cycle-04",
+  "image_digest": "sha256:c353243c294b22f0d85ef7b5cd5241ce1ad84a44aea1171453e817c5084b779b"
 }

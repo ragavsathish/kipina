@@ -25,5 +25,7 @@
   "provenance_manifest_digest": "sha256:3cc604e2c241706d64ae16339ffd4814337854cc7faf7c0776dcaf328550307b",
   "builder_codescene_score": 10,
   "offline_verified": true,
-  "pushed": false
+  "pushed": true,
+  "ghcr_image": "ghcr.io/ragavsathish/kipina:cycle-14",
+  "image_digest": "sha256:b331538edf2d170cea424bca3d1bbe3ebd0d11005cfdc8f66d71b297fd6385c3"
 }

@@ -12,7 +12,12 @@
   "hardening": {
     "read_only_root": true,
     "network": "none",
-    "cap_drop": ["ALL"],
+    "cap_drop": [
+      "ALL"
+    ],
     "no_new_privileges": true
-  }
+  },
+  "pushed": true,
+  "ghcr_image": "ghcr.io/ragavsathish/kipina:cycle-03",
+  "image_digest": "sha256:92a249a93224f236e3844c602c988d78469455277452fb0c6f90a695d06996b9"
 }
