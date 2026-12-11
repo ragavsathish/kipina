@@ -121,9 +121,22 @@ async function checkSpokenTurns(vsId) {
   assert.ok(Array.isArray(filesUsed) && filesUsed.length > 0, '02-006: context-bound answer must cite filesUsed');
 }
 
+function extractId(json) {
+  return json?.id ?? json?.voiceSessionId ?? json?.voiceSession?.id ?? json?.conversation?.id;
+}
+
+async function checkVoiceReadback(vsId) {
+  const read = await req('GET', `/api/voice/${vsId}`, { headers: ALICE });
+  assert.equal(read.status, 200, '02-006: GET /api/voice/:id must return 200');
+  const tools = read.json?.allowedTools ?? read.json?.allowed_tools ?? [];
+  assert.deepEqual([...tools].sort(), ['find', 'grep', 'ls', 'read'], '02-006: GET /api/voice/:id must expose fixed read-only allowedTools');
+  assert.equal(read.json?.offer_token, undefined, '02-006: GET /api/voice/:id must not expose offer_token');
+  assert.equal(read.json?.offerToken, undefined, '02-006: GET /api/voice/:id must not expose offerToken');
+}
+
 async function checkCoreVoiceLifecycle() {
   const conv = await req('POST', '/api/conversations', { headers: ALICE, json: { title: 'Deck Q&A' } });
-  const convId = conv.json?.id ?? conv.json?.conversation?.id;
+  const convId = extractId(conv.json);
   assert.ok(convId, '02-001: conversation required');
 
   await checkVoiceStartGuards(convId);
@@ -132,27 +145,34 @@ async function checkCoreVoiceLifecycle() {
     json: { contextId: 'demo' },
   });
   assert.ok(isOkStatus(started.status), '02-001/02-006: explicit voice start must succeed');
-  const vsId = started.json?.id ?? started.json?.voiceSessionId ?? started.json?.voiceSession?.id;
+  const vsId = extractId(started.json);
   assert.ok(vsId, '02-001: voice session id missing');
   const voiceToken = started.json?.offerToken ?? started.json?.sessionToken;
 
+  await checkVoiceReadback(vsId);
   await checkSpokenTurns(vsId);
   return { convId, vsId, voiceToken };
 }
 
-async function checkWebRtcBargeInAndStop({ vsId, voiceToken }) {
+async function checkWebRtcOffer(vsId, voiceToken) {
   const unauthOffer = await req('POST', '/api/voice/offer', {
     json: { voiceSessionId: vsId, type: 'offer', sdp: 'v=0\r\n' },
   });
   assert.equal(unauthOffer.status, 401, '02-007: unauthenticated /api/voice/offer must return 401');
 
+  const sdpBody = { voiceSessionId: vsId, type: 'offer', sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' };
   const offerHeaders = voiceToken ? { 'X-Voice-Token': voiceToken } : ALICE;
-  const offer = await req('POST', '/api/voice/offer', {
-    headers: offerHeaders,
-    json: { voiceSessionId: vsId, type: 'offer', sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' },
-  });
+  const offer = await req('POST', '/api/voice/offer', { headers: offerHeaders, json: sdpBody });
   assert.equal(offer.status, 200, `02-007: /api/voice/offer must return 200 (got ${offer.status})`);
   assert.equal(offer.json?.type, 'answer', '02-007: /api/voice/offer must return SDP answer');
+  if (voiceToken) {
+    const replay = await req('POST', '/api/voice/offer', { headers: { 'X-Voice-Token': voiceToken }, json: sdpBody });
+    assert.equal(replay.status, 401, '02-007: replaying single-use X-Voice-Token must return 401');
+  }
+}
+
+async function checkWebRtcBargeInAndStop({ vsId, voiceToken }) {
+  await checkWebRtcOffer(vsId, voiceToken);
 
   const t0 = Date.now();
   const barge = await req('POST', `/api/voice/${vsId}/barge-in`, { headers: ALICE, json: {} });

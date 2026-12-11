@@ -83,13 +83,13 @@ Feature: Owner session and task core
       Given authenticated owner "alice" has admitted a durable task and "KIPINA_ACP_CMD" is set to an executable ACP JSON-RPC 2.0 stdio agent command
       When the task executes its durable run
       Then it spawns the "KIPINA_ACP_CMD" stdio agent, completes the newline-delimited JSON-RPC 2.0 "initialize", "session/new", and "session/prompt" handshake, persists streamed "session/update" tool traces durably, and records the ACP agent identity in the read-only audit replay
-      And when "KIPINA_ACP_CMD" is not set the task still completes cleanly offline
+      And when "KIPINA_ACP_CMD" is unset or blank the task still completes cleanly offline
 
     @item-01-012
     Scenario: Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts
       Given authenticated owner "alice" has an in-flight durable task (including a slow running ACP subprocess)
       When "alice" cancels the task via "POST /api/tasks/:id/cancel"
-      Then the service terminates any running worker/subprocess immediately, transitions the task durably to "cancelled", and appends a "cancelled" audit entry
-      And no further progress or completion overwrites the "cancelled" state, even after the service restarts abruptly
+      Then the service terminates any running worker/subprocess immediately (and if cancelled before the subprocess finishes spawning, aborts or kills it without leaving an orphan process), transitions the task durably to "cancelled", and appends a "cancelled" audit entry
+      And cancelling an already completed or cancelled task is refused with 409, and no further progress or completion overwrites the "cancelled" state, even after the service restarts abruptly
 
 

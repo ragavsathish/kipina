@@ -111,12 +111,24 @@ async function checkUiAuthAndTurns() {
   assert.ok(ws.text.includes('Summarize today'), '01-003: GET /api/workspace must include saved turns');
 }
 
+function taskIdOf(json) {
+  return json?.id ?? json?.task?.id;
+}
+
+function taskStatusOf(json) {
+  return json?.status ?? json?.task?.status;
+}
+
+function assertCancelAccepted(res, msg) {
+  assert.ok([200, 202].includes(res.status), msg);
+}
+
 async function checkAcpRun() {
   const t1 = await req('POST', '/api/tasks', {
     headers: ALICE,
     json: { requestId: 'probe-acp-1', instruction: 'Run ACP check', workspace: 'main' },
   });
-  const id1 = t1.json?.id ?? t1.json?.task?.id;
+  const id1 = taskIdOf(t1.json);
   assert.ok(id1, '01-011: POST /api/tasks must return task id');
   const done1 = await waitTaskDone(id1);
   assert.equal(done1.status, 'completed', '01-011: ACP task must complete');
@@ -128,31 +140,63 @@ async function checkAcpRun() {
   assert.equal(badCancel.status, 409, `01-012: cancel on completed task must return 409 (got ${badCancel.status})`);
 }
 
+async function checkBlankAcpFallback() {
+  const t = await req('POST', '/api/tasks', {
+    headers: ALICE,
+    json: { requestId: 'probe-acp-blank', instruction: 'Offline blank env', workspace: 'main' },
+  });
+  const id = taskIdOf(t.json);
+  assert.ok(id, '01-011: blank KIPINA_ACP_CMD task must be accepted');
+  const done = await waitTaskDone(id);
+  assert.equal(done.status, 'completed', `01-011: blank KIPINA_ACP_CMD must complete offline (got ${done.status})`);
+}
+
 async function checkCancelAndAudit() {
   const t2 = await req('POST', '/api/tasks', {
     headers: ALICE,
     json: { requestId: 'probe-cancel-1', instruction: 'Slow ACP task', workspace: 'main' },
   });
-  const id2 = t2.json?.id ?? t2.json?.task?.id;
+  const id2 = taskIdOf(t2.json);
   await new Promise((r) => setTimeout(r, 400));
   const bobCancel = await req('POST', `/api/tasks/${id2}/cancel`, { headers: BOB });
   assert.equal(bobCancel.status, 404, `01-002: cross-owner cancel on running task must return 404 (got ${bobCancel.status})`);
   const cancelled = await req('POST', `/api/tasks/${id2}/cancel`, { headers: ALICE });
-  assert.ok(cancelled.status === 200 || cancelled.status === 202, '01-012: cancel in-flight task must succeed');
+  assertCancelAccepted(cancelled, '01-012: cancel in-flight task must succeed');
   const after = await req('GET', `/api/tasks/${id2}`, { headers: ALICE });
-  assert.equal(after.json?.status ?? after.json?.task?.status, 'cancelled', '01-012: task status must be cancelled');
+  assert.equal(taskStatusOf(after.json), 'cancelled', '01-012: task status must be cancelled');
   const audit2 = await req('GET', `/api/tasks/${id2}/audit`, { headers: ALICE });
   assert.ok(audit2.text.includes('cancelled'), '01-012: audit must contain a cancelled entry');
+  const repeatCancel = await req('POST', `/api/tasks/${id2}/cancel`, { headers: ALICE });
+  assert.equal(repeatCancel.status, 409, `01-012: cancel on cancelled task must return 409 (got ${repeatCancel.status})`);
+}
+
+async function checkImmediateCancel() {
+  const t3 = await req('POST', '/api/tasks', {
+    headers: ALICE,
+    json: { requestId: 'probe-cancel-immediate', instruction: 'Immediate cancel race', workspace: 'main' },
+  });
+  const id3 = taskIdOf(t3.json);
+  const cancelled = await req('POST', `/api/tasks/${id3}/cancel`, { headers: ALICE });
+  assertCancelAccepted(cancelled, '01-012: immediate cancel must succeed');
+  await new Promise((r) => setTimeout(r, 700));
+  const after = await req('GET', `/api/tasks/${id3}`, { headers: ALICE });
+  assert.equal(taskStatusOf(after.json), 'cancelled', '01-012: immediately cancelled task must stay cancelled');
 }
 
 const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'kipina-probe01-'));
 const dbPath = path.join(tmpDir, 'probe.sqlite');
 const acpCmd = `node ${path.join(ROOT, 'harness', 'simulators', 'acp-sim.mjs')}`;
 try {
-  await withServer(dbPath, {}, checkUiAuthAndTurns);
+  await withServer(dbPath, { KIPINA_ACP_CMD: '' }, async () => {
+    await checkUiAuthAndTurns();
+    await checkBlankAcpFallback();
+  });
   await withServer(dbPath, { KIPINA_ACP_CMD: acpCmd }, checkAcpRun);
-  await withServer(dbPath, { KIPINA_ACP_CMD: acpCmd, ACP_SIM_MODE: 'slow' }, checkCancelAndAudit);
-  console.log('probe-slice01 OK (UI shell, cross-owner 404, turns readback, proxy auth, live ACP, cancel + audit)');
+  await withServer(dbPath, { KIPINA_ACP_CMD: acpCmd, ACP_SIM_MODE: 'slow' }, async () => {
+    await checkCancelAndAudit();
+    await checkImmediateCancel();
+  });
+  console.log('probe-slice01 OK (UI shell, cross-owner 404, turns readback, proxy auth, blank ACP fallback, live ACP, cancel + immediate race)');
 } finally {
   rmSync(tmpDir, { recursive: true, force: true });
 }

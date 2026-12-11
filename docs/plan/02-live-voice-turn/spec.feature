@@ -46,7 +46,7 @@ Feature: Live voice turn and explicit microphone lifecycle
   Scenario: Context-bound voice session answers read-only from a server-registered repository with cited files
     Given Kipinä Core has a server-registered read-only voice context "loyly" bound to a repository directory (via "KIPINA_VOICE_CONTEXTS")
     When authenticated owner "alice" starts a voice session with contextId "loyly" and asks a spoken question about that repository
-    Then the workspace answers read-only from files inside that registered directory, returns the cited "filesUsed" paths, and fixes the tool allowlist to read-only tools ("read", "grep", "find", "ls")
+    Then the workspace answers read-only from files inside that registered directory, returns the cited "filesUsed" paths, and exposes the fixed read-only tool allowlist ("read", "grep", "find", "ls") on voice session creation, voice session readback ("GET /api/voice/:voiceSessionId"), and turn responses without re-exposing single-use offer tokens on readback
     When "alice" attempts to start a voice session with an unknown contextId or supplies caller-specified "repoRoot" or "tools" overrides
     Then the workspace refuses the request without disclosing host filesystem state
 
