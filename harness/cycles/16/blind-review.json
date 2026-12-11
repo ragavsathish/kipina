@@ -1,0 +1,23 @@
+{
+  "cycle": "16",
+  "reviews": [
+    {
+      "item": "01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Call AdmitTask with a fresh/new request ID (different from req-1) to submit new work.",
+      "notes": "HTTP 409 clearly states that request ID req-1 was already used with different input, tells the caller to submit a fresh request ID for new work, and explicitly offers AdmitTask."
+    },
+    {
+      "item": "02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Call StartVoiceSession to start a new voice session before continuing.",
+      "notes": "HTTP 409 clearly states that the voice session is stopped, instructs the caller to start a new voice session to continue, and explicitly offers StartVoiceSession."
+    },
+    {
+      "item": "02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Resend the request with a nonempty (non-whitespace) transcript.",
+      "notes": "HTTP 400 across empty and whitespace-only transcript inputs (\"\", \"   \", \"\\n\\t\") clearly states the validation failure and exact corrective input needed: speak or enter a nonempty transcript before sending."
+    }
+  ]
+}

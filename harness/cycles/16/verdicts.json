@@ -1,0 +1,106 @@
+{
+  "cycle": "16",
+  "candidateSha256": "2616e8d4e9219d79aa5e1cd85b85d3483b2904f71bd8c39efdb151a48f6219c7",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "Seeded alice conv=63761d56-3343-41e3-b7bd-bff082d39844, task=e7c0583a-7fb4-430c-8788-cfb41a6f158c. Unauth: [GET /api/workspace->401, POST /api/conversations->401, GET /api/conversations/63761d56-3343-41e3-b7bd-bff082d39844->401, POST /api/conversations/63761d56-3343-41e3-b7bd-bff082d39844/turns->401, POST /api/tasks->401, GET /api/tasks/e7c0583a-7fb4-430c-8788-cfb41a6f158c->401, GET /api/tasks/e7c0583a-7fb4-430c-8788-cfb41a6f158c/audit->401, POST /api/tasks/e7c0583a-7fb4-430c-8788-cfb41a6f158c/cancel->401]; invalid Bearer: GET /api/workspace->401, POST /api/tasks->401; zero Alice IDs/data leaked (leakFound=false)."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "Bob cross-owner calls: [GET /api/conversations/63761d56-3343-41e3-b7bd-bff082d39844->404, POST /api/conversations/63761d56-3343-41e3-b7bd-bff082d39844/turns->404, GET /api/tasks/e7c0583a-7fb4-430c-8788-cfb41a6f158c->404, GET /api/tasks/e7c0583a-7fb4-430c-8788-cfb41a6f158c/audit->404, POST /api/tasks/e7c0583a-7fb4-430c-8788-cfb41a6f158c/cancel->404]; Bob GET /api/workspace->200 excludesAlice=true; Alice records unchanged (turns=2, taskInstruction=\"Seed task\")."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback Tailscale-User-Login: alice->200 (hasAliceConv=true); Bearer alice->200, bob->200; Spoofed X-Owner->401, X-Forwarded-User->401, X-Tailscale-User->401."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "conv1=03d5246c-4344-435f-b628-5f71ff03c455 submitted \"Summarize today's open tasks\", bounded replyLen=53 snippet=\"I recorded your message: Summarize today's open tasks\"; GET /api/conversations/03d5246c-4344-435f-b628-5f71ff03c455 orderedTurns=2; GET /api/workspace conv1OrderedTurns=2; switched to conv2=0e85cd53-c521-4ca3-9a4f-8bc19c44b2a8, re-read GET /api/conversations/03d5246c-4344-435f-b628-5f71ff03c455 after switch preserved=true (turns=2)."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "DB=/tmp/grade-a.sqlite; SIGKILL + restart verified: GET /api/workspace has conv1=03d5246c-4344-435f-b628-5f71ff03c455 (turns=2) & task1=e0292d5a-3880-4359-9e17-10dc5c0fc865 (request_id=req-1); GET /api/conversations/03d5246c-4344-435f-b628-5f71ff03c455->200 turns=2; GET /api/tasks/e0292d5a-3880-4359-9e17-10dc5c0fc865->200 status=completed."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "Admit req-1->201 taskId=e0292d5a-3880-4359-9e17-10dc5c0fc865; GET /api/tasks/e0292d5a-3880-4359-9e17-10dc5c0fc865 request_id=req-1, workspace=main, instruction=\"Check release notes\"; ineligible workspace \"../etc\"->400."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retry req-1 (\"  Check release notes  \")->200, returned taskId=e0292d5a-3880-4359-9e17-10dc5c0fc865 (identical to e0292d5a-3880-4359-9e17-10dc5c0fc865), workspace req-1 record count=1."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "5 concurrent req-race statuses=[201,200,200,200,200], uniqueTaskIds=[4a818cb5-ffa9-41e8-9f91-e320494595fa], workspace persisted req-race count=1."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Conflicting req-1 (\"Deploy to staging\")->HTTP 409; hasConflictExplain=true, hasAdmitTaskOffer=true, hasFreshGuidance=true; saved to /tmp/kipina-cycle-16/blind-handoff/refusal-01-008.txt."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Pre-SIGKILL task=8a47ded9-3a4b-4b66-8d1a-4510f93ecbd5 status=running, preAuditCount=2 [accepted->running]; Post-SIGKILL restart auto-resumed status=completed; postAuditCount=7 [accepted->running->trace->trace->trace->trace->completed], acceptedCount=1, completedCount=1, strictOrder=true."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "ACP stdio JSON-RPC 2.0 frames observed via wrapper (10 frames): initialize=true, session/new=true, session/prompt=true, session/update_count=4; audit entries=7, hasAgentIdentity=true, hasTraces=true; offline=[unset:completed, empty:completed, whitespace:completed]; stderrRunWarnings=0."
+    },
+    {
+      "id": "01-012",
+      "verdict": "pass",
+      "evidence": "Post-spawn cancel: prePIDs=[1495,1496], cancel->200 (59ms), postPIDs=0, status=cancelled, auditCancelled=true, postRestartStatus=cancelled; 3-round concurrent race (0ms,10ms,50ms): r1=[cancelled,cancelled,cancelled],orphans=0; r2=[cancelled,cancelled,cancelled],orphans=0; r3=[cancelled,cancelled,cancelled],orphans=0, auditAllCancelled=true, persistedAfterRestart=9/9; terminal re-cancel: completed->409, cancelled->409."
+    },
+    {
+      "id": "02-001",
+      "verdict": "pass",
+      "evidence": "GET /->200, GET /voice->200; initial voiceSessions=0, autoGetUserMediaInHtml=false; explicit POST /api/conversations/2b6eea23-57a3-401b-8d33-840554eeab70/voice->201 vsId=5f077bb4-a94a-4449-80ae-2619ff89e5b5 state=listening."
+    },
+    {
+      "id": "02-002",
+      "verdict": "pass",
+      "evidence": "Unauth voice: [POST /api/conversations/2b6eea23-57a3-401b-8d33-840554eeab70/voice->401, GET /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5->401, POST /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5/turns->401, POST /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5/barge-in->401, POST /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5/stop->401] leak=false; Bob cross-owner: [POST /api/conversations/2b6eea23-57a3-401b-8d33-840554eeab70/voice->404, GET /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5->404, POST /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5/turns->404, POST /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5/barge-in->404, POST /api/voice/5f077bb4-a94a-4449-80ae-2619ff89e5b5/stop->404]; Alice session 5f077bb4-a94a-4449-80ae-2619ff89e5b5 intact state=listening."
+    },
+    {
+      "id": "02-003",
+      "verdict": "pass",
+      "evidence": "Spoken turn->201, replyLen=47 (\"I recorded your message: Second spoken question\"); conv dae17283-4d41-4c75-8d7a-93e531d1deaf ordered turns before=4, after SIGKILL restart=4, orderedCorrectly=true ([owner:\"First typed message\", assistant, owner:\"Second spoken question\", assistant])."
+    },
+    {
+      "id": "02-004",
+      "verdict": "pass",
+      "evidence": "POST /api/voice/c356d92d-51dd-4a85-b926-12f7a0cc905d/stop (reason=\"barge-in\")->200 state=stopped; subsequent turn->HTTP 409, hasStartVoiceSessionOffer=true; saved to /tmp/kipina-cycle-16/blind-handoff/refusal-02-004.txt."
+    },
+    {
+      "id": "02-005",
+      "verdict": "pass",
+      "evidence": "Blank transcripts [\"\", \"   \", \"\\n\\t\"] -> statuses=[400,400,400], turns unchanged (4 -> 4); saved to /tmp/kipina-cycle-16/blind-handoff/refusal-02-005.txt."
+    },
+    {
+      "id": "02-006",
+      "verdict": "pass",
+      "evidence": "Context \"loyly\" reply filesUsed=[\"docs/research/open-source-alternatives.md\",\"docs/method-flow.html\",\"docs/juxtcast-agentic-engineering-at-scale.md\"]; repoSHA256Unchanged=true; allowedTools=[\"read\",\"grep\",\"find\",\"ls\"] on create=true, GET=true, turn=true; offerTokenAbsentOnGet=true; overrides refused: [unknownContextId->400, repoRoot->400, repo_root->400, cwd->400, tools->400], pathDisclosed=false."
+    },
+    {
+      "id": "02-007",
+      "verdict": "pass",
+      "evidence": "unauth /api/voice/offer->401; X-Voice-Token offer->200 (answer local=127.0.0.1); replay->401; Bearer offer->200; barge-in->200 (16ms <300ms), ttsCancelled=true, state=listening, sidecar bargeInCount=1; follow-up turn->201."
+    },
+    {
+      "id": "02-008",
+      "verdict": "pass",
+      "evidence": "GET / links /voice=true; GET /voice->200: title=true, phases=true, 3forms=true, privacy=true, cited=true, filledMic=true, outlinedStop=true, autoGumOnLoad=0; GET /voice/deck-widget.js->200 (application/javascript), VM onLoadCalls(gum=0,rtc=0,fetch=0)=true, phases=true, filledMic=true, outlinedStop=true, clickTriggered(gum=1,rtc=1,offerFetch=true)."
+    }
+  ]
+}

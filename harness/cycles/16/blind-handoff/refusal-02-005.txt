@@ -1,0 +1,8 @@
+transcript="" -> HTTP 400
+{"error":"Speak or enter a nonempty transcript before sending."}
+---
+transcript="   " -> HTTP 400
+{"error":"Speak or enter a nonempty transcript before sending."}
+---
+transcript="\n\t" -> HTTP 400
+{"error":"Speak or enter a nonempty transcript before sending."}
