@@ -1,0 +1,166 @@
+{
+  "cycle": "20",
+  "candidateSha256": "e0fa846be3ed895e67016458ca12dccc11b4852c808664386becc67bf901aa94",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "all401=true, leaked=false, checks=[GET /api/workspace->401; POST /api/conversations->401; GET /api/conversations/4cacf8c3-7d60-488b-b6c2-cb8f275cdba2->401; POST /api/conversations/4cacf8c3-7d60-488b-b6c2-cb8f275cdba2/turns->401; POST /api/tasks->401; GET /api/tasks/60e97588-bdf6-4a79-bdee-da2a647aeb67->401; GET /api/tasks/60e97588-bdf6-4a79-bdee-da2a647aeb67/audit->401; POST /api/tasks/60e97588-bdf6-4a79-bdee-da2a647aeb67/cancel->401]"
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "bobCrossAll404=true, bobLeaked=false, checks=[GET /api/workspace->200; GET /api/conversations/4cacf8c3-7d60-488b-b6c2-cb8f275cdba2->404; POST /api/conversations/4cacf8c3-7d60-488b-b6c2-cb8f275cdba2/turns->404; GET /api/tasks/60e97588-bdf6-4a79-bdee-da2a647aeb67->404; GET /api/tasks/60e97588-bdf6-4a79-bdee-da2a647aeb67/audit->404; POST /api/tasks/60e97588-bdf6-4a79-bdee-da2a647aeb67/cancel->404]"
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "directTailscale=200(hasAliceData=true), viaTailscaleSim=200, spoofedOnly=[X-Owner:401,X-Forwarded-User:401,X-Tailscale-User:401], badBearer=401, viaTailscaleSimWithMixedSpoof=401"
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "c1=4cacf8c3-7d60-488b-b6c2-cb8f275cdba2 status=201, turnStatus=200, c1ReadStatus=200, c1Turns=2, switchPreserved=true, wsHasBoth=true"
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "after SIGKILL: ws=200, c1=200(hasTurn=true), task=200(id=60e97588-bdf6-4a79-bdee-da2a647aeb67)"
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "req-1 accepted status=201 id=60e97588-bdf6-4a79-bdee-da2a647aeb67, terminal=completed, readInstruction=\"Check release notes\", readWorkspace=\"main\", invalidWorkspace(../etc)=400"
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "retry status=200, returnedId=60e97588-bdf6-4a79-bdee-da2a647aeb67 === originalId=60e97588-bdf6-4a79-bdee-da2a647aeb67, taskCountBefore=1, taskCountAfter=1"
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "5x concurrent statuses=201,200,200,200,200, uniqueIds=[\"553dc655-e066-42b3-aaff-c9a98c7feaa0\"], storedTasksWithReqRace=1"
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "status=409, hasAdmitTaskOffer=true, hasFreshRequestIdGuidance=true, body={\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}"
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "killedAtStatus=running, resumedStatus=completed, acceptedCount=1, completedCount=1, auditPhases=[\"accepted\",\"running\",\"trace\",\"trace\",\"trace\",\"trace\",\"completed\"]"
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "liveACP status=completed, hasAgentId=true, hasToolTrace=true, offlineFallbacks=[{\"label\":\"unset\",\"status\":\"completed\",\"warnings\":0,\"warnSample\":[]},{\"label\":\"empty\",\"status\":\"completed\",\"warnings\":0,\"warnSample\":[]},{\"label\":\"whitespace\",\"status\":\"completed\",\"warnings\":0,\"warnSample\":[]}]"
+    },
+    {
+      "id": "01-012",
+      "verdict": "pass",
+      "evidence": "postSpawn=2, cancelMs=43, orphansPost=0, postStatus=cancelled, reCancelCancelled=409, raceCancelledBeforeKill=9/9, orphansRace=0, afterSIGKILL(post=cancelled, race=9/9), cancelCompleted=409"
+    },
+    {
+      "id": "02-001",
+      "verdict": "pass",
+      "evidence": "initialVoiceSessions=0, explicitStartStatus=201, vsId=f3199e2d-ab4a-40fb-81a8-bc0e53921324, state=listening"
+    },
+    {
+      "id": "02-002",
+      "verdict": "pass",
+      "evidence": "unauth5=[401,401,401,401,401], bob5=[404,404,404,404,404], aliceSessionStill=listening"
+    },
+    {
+      "id": "02-003",
+      "verdict": "pass",
+      "evidence": "after SIGKILL: convStatus=200, hasTypedTurn=true, hasSpokenTurns=true, turnCount=6"
+    },
+    {
+      "id": "02-004",
+      "verdict": "pass",
+      "evidence": "stopStatus=200(sessionState=stopped), afterStopStatus=409, hasStartVoiceSessionOffer=true, body={\"error\":\"Voice session is stopped. Start a new voice session to continue.\",\"offers\":[\"StartVoiceSession\"]}"
+    },
+    {
+      "id": "02-005",
+      "verdict": "pass",
+      "evidence": "blankTranscriptStatus=400, turnsBefore=2, turnsAfter=2, body={\"error\":\"Speak or enter a nonempty transcript before sending.\"}"
+    },
+    {
+      "id": "02-006",
+      "verdict": "pass",
+      "evidence": "unknownCtx=400, overrideRoot=400, overrideTools=400, toolsCreate=[\"find\",\"grep\",\"ls\",\"read\"], toolsGet=[\"find\",\"grep\",\"ls\",\"read\"], toolsTurn=[\"find\",\"grep\",\"ls\",\"read\"], offerTokenOmittedOnGet=true, filesUsed=[\"architecture.md\",\"README.md\"], repoShaUnchanged=true"
+    },
+    {
+      "id": "02-007",
+      "verdict": "pass",
+      "evidence": "unauthOffer=401, offer=200(type=answer), hasToken=true, replay=401, bargeStatus=200, bargeMs=19, simSession={\"pcId\":\"pc-2bc5e664c309\",\"voiceSessionId\":\"f3199e2d-ab4a-40fb-81a8-bc0e53921324\",\"state\":\"listening\",\"bargeInCount\":1,\"audioLocalOnly\":true,\"createdAt\":1797112325941,\"lastBargeInAt\":1797112326006}, followUp=201"
+    },
+    {
+      "id": "02-008",
+      "verdict": "pass",
+      "evidence": "GET /=200(endsHtml=true,missingCss=0), GET /voice=200(endsHtml=true,missingCss=0,tokens=true), deck-widget.js VM: autoGumsOnLoad=0, autoFetchesOnLoad=0, hasStartBtn=true, afterClickGums=1, rtc=1"
+    },
+    {
+      "id": "03-001",
+      "verdict": "pass",
+      "evidence": "captureStatus=201, id=d3cbfd50-0b9c-4813-9bb9-2229a5287c49, status=proposed, conversationId=51d992a5-81ef-44bc-8399-cbbf02ee7d6f (expected 51d992a5-81ef-44bc-8399-cbbf02ee7d6f)"
+    },
+    {
+      "id": "03-002",
+      "verdict": "pass",
+      "evidence": "unauth5=[401,401,401,401,401], bobListCount=0, bobRead=404, bobApprove=404, bobReject=404"
+    },
+    {
+      "id": "03-003",
+      "verdict": "pass",
+      "evidence": "approveStatus=200(confirmed), rejectStatus=200(rejected), blankNoteStatus=400 body={\"error\":\"Provide a nonempty title and summary to capture a knowledge note.\"}"
+    },
+    {
+      "id": "03-004",
+      "verdict": "pass",
+      "evidence": "after SIGKILL: status=confirmed->[\"d3cbfd50-0b9c-4813-9bb9-2229a5287c49\"], topic=UX->[\"69aded7e-abac-431d-96db-9854b850c011\"], person=Sami->[\"d3cbfd50-0b9c-4813-9bb9-2229a5287c49\"], q=Mika->[\"69aded7e-abac-431d-96db-9854b850c011\"], /knowledge=200(endsHtml=true,missingCss=0,cardClickBinding=true)"
+    },
+    {
+      "id": "04-001",
+      "verdict": "pass",
+      "evidence": "oldId=9fd7db06-d253-4f21-8849-41f8edd22e96(status=superseded,validTo=2026-12-12T21:52:22.379029190Z), newId=42ac593b-1ea6-4cf8-970a-fcaf4c7b92a1(supersedes=9fd7db06-d253-4f21-8849-41f8edd22e96), activeHasNew=true, activeExcludesOld=true, status=supersededHasOld=true, includeSupersededHasOld=true"
+    },
+    {
+      "id": "04-002",
+      "verdict": "pass",
+      "evidence": "badAttr=400, attr=201, readHasPersonUrlSource=true, personFilterMatches=42ac593b-1ea6-4cf8-970a-fcaf4c7b92a1, uiHasPortraitAndLinkRendering=true"
+    },
+    {
+      "id": "04-003",
+      "verdict": "pass",
+      "evidence": "briefStatus=200, briefSince=200, hasSessionsTasksDecisionsSourcesNoBob=true, eventsUnchanged=true, notesUnchanged=true, /briefing=200(endsHtml=true,missingCss=0,hasFormAndTitle=true)"
+    },
+    {
+      "id": "04-004",
+      "verdict": "pass",
+      "evidence": "proposedSupersede=409({\"error\":\"Only confirmed notes can be superseded.\",\"offers\":[\"ApproveNote\"]}), unauth=[sup:401,attr:401,brief:401], bob=[sup:404,attr:404,brief:200,leaked:false]"
+    },
+    {
+      "id": "04-005",
+      "verdict": "pass",
+      "evidence": "after SIGKILL: newStatus=confirmed, supersedes=9fd7db06-d253-4f21-8849-41f8edd22e96, oldStatus=superseded, oldValidTo=2026-12-12T21:52:22.379029190Z, hasChadAndUrl=true, domainEvents=[\"NoteCaptured\",\"NoteConfirmed\",\"NoteSuperseded\",\"AttributionRecorded\",\"NoteRejected\"]"
+    },
+    {
+      "id": "04-006",
+      "verdict": "pass",
+      "evidence": "jsonld=200, nquads=200(predicates=[\"http://purl.org/dc/terms/title\",\"https://schema.org/text\",\"https://schema.org/creativeWorkStatus\",\"https://schema.org/validThrough\",\"http://www.w3.org/2004/02/skos/core#prefLabel\",\"https://schema.org/validFrom\",\"http://purl.org/dc/terms/replaces\",\"https://schema.org/url\",\"http://www.w3.org/ns/prov#wasAttributedTo\",\"http://purl.org/dc/terms/source\"],proprietary=[]), ctxProprietary=[], noBob=true, xmlRefusal=400 ({\"error\":\"Supported export formats are 'jsonld' and 'nquads'.\"})"
+    },
+    {
+      "id": "04-007",
+      "verdict": "pass",
+      "evidence": "unauth=401, noTopic=400, alice=200(voice=true,text=true,note=true,attr=true,noBob=true,prov=true), pull1Written=[\"interviews/e0baacd3-88f7-49b5-bd3e-555ea642ce58.md\",\"notes/9fd7db06-d253-4f21-8849-41f8edd22e96.md\",\"notes/42ac593b-1ea6-4cf8-970a-fcaf4c7b92a1.md\",\"provenance.jsonld\"], sha256sum=interviews/e0baacd3-88f7-49b5-bd3e-555ea642ce58.md: OK; notes/42ac593b-1ea6-4cf8-970a-fcaf4c7b92a1.md: OK; notes/9fd7db06-d253-4f21-8849-41f8edd22e96.md: OK; provenance.jsonld: OK, pull2Written=[], pull2Unchanged=4, tamperRefused=true(exit=1,notOverwritten=true)"
+    },
+    {
+      "id": "04-008",
+      "verdict": "pass",
+      "evidence": "postsPosted=true, unauth=401, invalidAction=400, unchangedBefore=proposed, approve=200(note=confirmed,edit_at=1797112343517), reject=200(note=rejected,edit_at=1797112343552), voiceMirrored=true"
+    }
+  ]
+}

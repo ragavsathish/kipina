@@ -1,0 +1,24 @@
+{
+  "cycle": "20",
+  "approved": true,
+  "regen_scope": "C2-slice-04-on-promoted-slices-01-03-clj",
+  "ratification_scope": "slices-01-02-03-04",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "20800442c85579a02e76c827aee4ad3d0818f961",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "5634318eb3caaaa0ccdee85fe64cdd9ce91033bf",
+  "slices": ["01-owner-session-task-core", "02-live-voice-turn", "03-personal-knowledge-capture", "04-digital-twin-and-attribution"],
+  "item_count": 32,
+  "builder_tools": ["read", "bash", "edit", "write", "ls", "find", "grep", "code_health_review"],
+  "runtime_pins": {
+    "builder_image": "loyly-builder-clj:latest",
+    "clojure": "1.12.0",
+    "pi_durable": "1.5.1"
+  },
+  "models": {
+    "builder": "openai-codex/gpt-6-luna",
+    "grader": "flash",
+    "blind_reviewer": "flash",
+    "evidence_auditor": "flash"
+  }
+}

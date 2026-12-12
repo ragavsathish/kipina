@@ -1,0 +1,7 @@
+HTTP/1.1 409
+content-length: 107
+content-type: application/json
+date: Sat, 12 Dec 2026 21:52:10 GMT
+server: http-kit
+
+{"error":"Voice session is stopped. Start a new voice session to continue.","offers":["StartVoiceSession"]}

@@ -1,0 +1,41 @@
+{
+  "cycle": "20",
+  "reviews": [
+    {
+      "item": "01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Submit a fresh request ID for new work via AdmitTask instead of reusing req-1 with different input.",
+      "notes": "HTTP 409 clearly states why it was refused ('Request ID req-1 was already used with different input'), instructs to submit a fresh request ID for new work, and offers 'AdmitTask'."
+    },
+    {
+      "item": "02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session via StartVoiceSession before continuing.",
+      "notes": "HTTP 409 clearly states the voice session is stopped, instructs to start a new voice session to continue, and offers 'StartVoiceSession'."
+    },
+    {
+      "item": "02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Speak or enter a nonempty transcript and resend the request.",
+      "notes": "HTTP 400 clearly indicates the transcript was empty and states the exact action required ('Speak or enter a nonempty transcript before sending')."
+    },
+    {
+      "item": "03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Provide a nonempty title and nonempty summary and resend the request to capture the knowledge note.",
+      "notes": "HTTP 400 clearly identifies the missing or empty required inputs ('Provide a nonempty title and summary to capture a knowledge note')."
+    },
+    {
+      "item": "04-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Confirm the note via ApproveNote before attempting to supersede it.",
+      "notes": "HTTP 409 clearly states why it was refused ('Only confirmed notes can be superseded') and offers 'ApproveNote' as the exact next valid action."
+    },
+    {
+      "item": "04-006",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry the export request specifying either 'jsonld' or 'nquads' as the export format.",
+      "notes": "HTTP 400 clearly indicates an unsupported export format was given by enumerating the exact supported formats ('jsonld' and 'nquads')."
+    }
+  ]
+}
