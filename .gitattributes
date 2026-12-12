@@ -1,0 +1,2 @@
+*.qdpx filter=lfs diff=lfs merge=lfs -text
+*.qdc filter=lfs diff=lfs merge=lfs -text

@@ -30,3 +30,11 @@ Captured directly from `ragavsathish/agent-workload-platform-v2` as immutable vi
 - `ux-goldens/awp-v2-knowledge-mobile.png` — Personal Knowledge light mobile: crisp light palette, topic chips, map, and note detail card.
 - `ux-goldens/awp-v2-diagnostics-desktop.png` — Audio Diagnostics dark desktop (`1320×840`): recorded voice sessions, filter variants (`raw` / `voxlock` / `rnnoise`), waveform, RMS/SNR charts, and VAD timeline.
 - `ux-goldens/awp-v2-diagnostics-mobile.png` — Audio Diagnostics mobile (`390×844`): responsive audio diagnostics summary and charts.
+
+## Qualitative Coding Archives (`raw/qda/`, Git LFS)
+
+Immutable REFI-QDA project and codebook exports tracked via Git LFS (`.gitattributes`: `*.qdpx`, `*.qdc`) with matching checksums in `raw/qda/SHA256SUMS`:
+
+- `qda/2026-12-kipina.qdpx` — QualCoder / REFI-QDA project archive for the December 2026 Kipinä dual-coder session synthesis (5 sources, 59 verbatim excerpts, 214 codings, 14 codes, 2 cases, 3 notes: `agreement.md`, `evidence.md`, `synthesis.md`).
+- `qda/2026-12-kipina.qdc` — Standalone REFI-QDA codebook export (`2026-12-kipina`).
+- `qda/SHA256SUMS` — Immutable SHA-256 digests for the archived QDA artifacts.
