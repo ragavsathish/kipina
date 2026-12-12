@@ -1,8 +1,10 @@
-(ns kipina.acp (:require [cheshire.core :as j] [kipina.db :as db]) (:import [java.io BufferedReader InputStreamReader OutputStreamWriter]))
+(ns kipina.acp (:refer-clojure :exclude [run!]) (:require [cheshire.core :as j] [kipina.db :as db] [clojure.string :as str]) (:import [java.io BufferedReader InputStreamReader OutputStreamWriter]))
 (defn kill! [p]
   (when (and p (.isAlive p))
     (let [it (.iterator (.descendants p))] (while (.hasNext it) (.destroyForcibly (.next it))))
-    (.destroyForcibly p)))
+    (.destroyForcibly p)
+    (.waitFor p 500 java.util.concurrent.TimeUnit/MILLISECONDS)
+    (let [it (.iterator (.descendants p))] (while (.hasNext it) (.destroyForcibly (.next it))))))
 (defn- send! [w seqn method params]
   (let [id (swap! seqn inc)]
     (.write w (str (j/generate-string {:jsonrpc "2.0" :id id :method method :params params}) "\n"))
@@ -25,17 +27,25 @@
       (if (= "session/update" (:method msg))
         (do (db/audit! task-id "trace" {:agent "ACP" :update (get-in msg [:params :update])}) (recur))
         (check-error! msg)))))
-(defn- run-command! [task-id instruction cmd proc-ref]
-  (let [p (.start (ProcessBuilder. (into-array String ["sh" "-c" cmd])))]
-    (reset! proc-ref p)
-    (let [w (OutputStreamWriter. (.getOutputStream p))
-          r (BufferedReader. (InputStreamReader. (.getInputStream p)))
-          seqn (atom 0)]
-      (start-session! w r seqn instruction)
-      (consume-updates! r task-id)
-      (.waitFor p)
-      {:agent "ACP"})))
+(defn- start-process! [cmd state]
+  (locking (:lock @state)
+    (when-not (:cancelled? @state)
+      (let [proc (.start (ProcessBuilder. (into-array String ["sh" "-c" cmd])))]
+        (swap! state assoc :proc proc)
+        proc))))
+(defn- run-protocol! [task-id instruction proc]
+  (let [writer (OutputStreamWriter. (.getOutputStream proc))
+        reader (BufferedReader. (InputStreamReader. (.getInputStream proc)))
+        seqn (atom 0)]
+    (start-session! writer reader seqn instruction)
+    (consume-updates! reader task-id)
+    (.waitFor proc)
+    {:agent "ACP"}))
+(defn- run-command! [task-id instruction cmd state]
+  (if-let [proc (start-process! cmd state)]
+    (run-protocol! task-id instruction proc)
+    (throw (InterruptedException. "Task cancelled"))))
 (defn run! [task-id instruction proc-ref]
-  (if-let [cmd (System/getenv "KIPINA_ACP_CMD")]
+  (if-let [cmd (let [v (System/getenv "KIPINA_ACP_CMD")] (when-not (str/blank? v) v))]
     (run-command! task-id instruction cmd proc-ref)
     (do (db/audit! task-id "trace" {:agent "simulated-offline" :tool "workspace-inspection"}) {:agent "offline"})))

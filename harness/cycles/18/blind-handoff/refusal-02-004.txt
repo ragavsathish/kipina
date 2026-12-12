@@ -1,0 +1,2 @@
+HTTP 409
+{"error":"Voice session f40f73af-6f98-4174-b647-9bd2ece076d0 is stopped. Start a new voice session to continue.","offers":["StartVoiceSession"]}

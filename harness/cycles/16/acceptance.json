@@ -1,0 +1,20 @@
+{
+  "schema": "loyly.acceptance.v1",
+  "cycle": "16",
+  "accepted": true,
+  "accepted_by": "operator",
+  "accepted_at": "2026-12-12T18:13:29Z",
+  "slice": "slices-01-and-02-clj",
+  "issue": "ragavsathish/kipina#1",
+  "score": "20/20",
+  "blind_review": "3/3 USABLE",
+  "code_health": "11/11 .clj at 10.00",
+  "candidate_sha256": "2616e8d4e9219d79aa5e1cd85b85d3483b2904f71bd8c39efdb151a48f6219c7",
+  "image": "ghcr.io/ragavsathish/kipina:cycle-16",
+  "image_digest": "sha256:0e1be8b23a16aa364b2ef0b761cc88a415a67b921b3b11794de746e12625caa0",
+  "provenance_manifest_digest": "sha256:99a45cf7574eb2a10a18c58e96999235dc1a2cdd2af0d9e571468ea0e6692037",
+  "notes": [
+    "Promoted JVM Clojure 1.12 Slices 01 + 02 (20/20 PASS, 3/3 USABLE blind review, 11/11 CodeScene 10.00, 9/9 concurrent pre-spawn cancel zero-orphan race PASS).",
+    "Two minor 02-008 HTML/CSS cosmetics from evidence-audit.md (--color-primary in /voice :root and stray trailing quote on GET /) queued for Cycle 19 polish alongside Slice 03."
+  ]
+}
