@@ -36,13 +36,13 @@ RUN clojure -Spath > /app/impl/classpath.txt \
  && rm -rf /app/impl/.cpcache \
  && chown kipina:kipina /app/impl/classpath.txt
 
-# Bake immutable Cycle 16 evidence into /cycle/
-COPY --chown=kipina:kipina harness/cycles/16/scores.json \
-     harness/cycles/16/checklist.json \
-     harness/cycles/16/verdicts.json \
-     harness/cycles/16/contract.json \
-     harness/cycles/16/acceptance.json \
-     harness/cycles/16/candidate.sha256 \
+# Bake immutable Cycle 19 evidence into /cycle/
+COPY --chown=kipina:kipina harness/cycles/19/scores.json \
+     harness/cycles/19/checklist.json \
+     harness/cycles/19/verdicts.json \
+     harness/cycles/19/contract.json \
+     harness/cycles/19/acceptance.json \
+     harness/cycles/19/candidate.sha256 \
      /cycle/
 
 USER kipina

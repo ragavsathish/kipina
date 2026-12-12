@@ -1,0 +1,19 @@
+{
+  "schema": "loyly.acceptance.v1",
+  "cycle": "19",
+  "accepted": true,
+  "accepted_by": "operator",
+  "accepted_at": "2026-12-12T21:20:14Z",
+  "slice": "slices-01-02-03-clj",
+  "score": "24/24",
+  "blind_review": "4/4 USABLE",
+  "evidence_audit": "ACCEPTABLE",
+  "code_health": "13/13 .clj at 10.00",
+  "candidate_sha256": "9d4254765bc5f0903dcba30a2533b8542d34d3f9f9231c5379fd0a779fe1f6ce",
+  "image": "ghcr.io/ragavsathish/kipina:cycle-19",
+  "image_digest": "sha256:3a5f234e669d2cdd59a998664a8a9542325666b5e4c0cdf724833ef4440429ac",
+  "provenance_manifest_digest": "sha256:a53ae273f9a6d24b0f8126b4c1955e4ad6c1b1eee9a180eccf42890ed64d94a1",
+  "notes": [
+    "Promoted JVM Clojure 1.12 Slices 01 + 02 + 03 (24/24 PASS, 4/4 USABLE blind review, ACCEPTABLE evidence audit, 13/13 CodeScene 10.00)."
+  ]
+}

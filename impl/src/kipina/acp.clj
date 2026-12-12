@@ -14,18 +14,19 @@
   (when-let [line (.readLine r)] (j/parse-string line true)))
 (defn- start-session! [w r seqn instruction]
   (send! w seqn "initialize" {:protocolVersion 1})
-  (read-msg r)
+  (let [agent (or (get-in (read-msg r) [:result :agentInfo :name]) "ACP")]
   (send! w seqn "session/new" {:cwd "."})
   (let [session (:sessionId (:result (read-msg r)))]
     (send! w seqn "session/prompt" {:sessionId session :prompt instruction}))
-  (.close w))
+  (.close w)
+  agent))
 (defn- check-error! [msg]
   (when (and (:id msg) (:error msg)) (throw (ex-info "ACP failed" {}))))
-(defn- consume-updates! [r task-id]
+(defn- consume-updates! [r task-id agent]
   (loop []
     (when-let [msg (read-msg r)]
       (if (= "session/update" (:method msg))
-        (do (db/audit! task-id "trace" {:agent "ACP" :update (get-in msg [:params :update])}) (recur))
+        (do (db/audit! task-id "trace" {:agent agent :update (get-in msg [:params :update])}) (recur))
         (check-error! msg)))))
 (defn- start-process! [cmd state]
   (locking (:lock @state)
@@ -37,10 +38,10 @@
   (let [writer (OutputStreamWriter. (.getOutputStream proc))
         reader (BufferedReader. (InputStreamReader. (.getInputStream proc)))
         seqn (atom 0)]
-    (start-session! writer reader seqn instruction)
-    (consume-updates! reader task-id)
-    (.waitFor proc)
-    {:agent "ACP"}))
+    (let [agent (start-session! writer reader seqn instruction)]
+      (consume-updates! reader task-id agent)
+      (.waitFor proc)
+      {:agent agent})))
 (defn- run-command! [task-id instruction cmd state]
   (if-let [proc (start-process! cmd state)]
     (run-protocol! task-id instruction proc)

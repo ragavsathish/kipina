@@ -1,7 +1,7 @@
 services:
   kipina-core:
     build: .
-    image: kipina:cycle-16
+    image: kipina:cycle-19
     restart: unless-stopped
     ports:
       - "127.0.0.1:8921:8921"

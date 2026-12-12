@@ -1,4 +1,4 @@
-(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes]) (:import [java.util UUID]))
+(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui]) (:import [java.util UUID]))
 (defn response [status value] {:status status :headers {"Content-Type" "application/json"} :body (j/generate-string value)})
 (defn body [r] (if (:body r) (j/parse-string (slurp (:body r)) true) {}))
 (defn owned [owner table id] (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
@@ -6,38 +6,75 @@
 (defn conversation [r owner p]
   (let [uri (:uri r) method (:request-method r)]
     (cond
-      (and (= method :post) (= uri "/api/conversations"))
-      (let [id (str (UUID/randomUUID))] (db/exec! "INSERT INTO conversations(id,owner,title) VALUES(?,?,?)" id owner (or (:title p) "Conversation")) (response 201 {:id id :title (:title p) :turns []}))
+      (and (= method :post) (= uri "/api/conversations")) (let [id (str (UUID/randomUUID))] (db/exec! "INSERT INTO conversations(id,owner,title) VALUES(?,?,?)" id owner (or (:title p) "Conversation")) (response 201 {:id id :title (:title p) :turns []}))
       (= uri "/api/workspace") (response 200 {:conversations (mapv #(assoc % :turns (turns (:id %))) (db/query "SELECT * FROM conversations WHERE owner=? ORDER BY rowid" owner)) :tasks (db/query "SELECT * FROM tasks WHERE owner=? ORDER BY rowid" owner)})
-      (re-matches #"/api/conversations/([^/]+)/turns" uri)
-      (let [[_ id] (re-matches #"/api/conversations/([^/]+)/turns" uri) msg (str/trim (or (:message p) (:content p) ""))]
-        (cond (nil? (owned owner "conversations" id)) (response 404 {:error "Conversation not found" :offers ["StartConversation"]})
-              (empty? msg) (response 400 {:error "Enter a nonempty message before sending."})
-              :else (do (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "owner" msg)
-                        (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "assistant" (str "I recorded your message: " (subs msg 0 (min 450 (count msg)))))
-                        (response 200 {:id id :turns (turns id) :message (str "Recorded turn in conversation " id ".")}))))
-      (re-matches #"/api/conversations/[^/]+" uri)
-      (let [id (last (str/split uri #"/")) c (owned owner "conversations" id)] (if c (response 200 (assoc c :turns (turns id))) (response 404 {:error "Not found"})))
+      (re-matches #"/api/conversations/([^/]+)/turns" uri) (let [[_ id] (re-matches #"/api/conversations/([^/]+)/turns" uri) msg (str/trim (or (:message p) (:content p) ""))] (cond (nil? (owned owner "conversations" id)) (response 404 {:error "Conversation not found" :offers ["StartConversation"]}) (empty? msg) (response 400 {:error "Enter a nonempty message before sending."}) :else (do (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "owner" msg) (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "assistant" (str "I recorded your message: " (subs msg 0 (min 450 (count msg))))) (response 200 {:id id :turns (turns id) :message (str "Recorded turn in conversation " id ".")}))))
+      (re-matches #"/api/conversations/[^/]+" uri) (let [id (last (str/split uri #"/")) c (owned owner "conversations" id)] (if c (response 200 (assoc c :turns (turns id))) (response 404 {:error "Not found"})))
       :else nil)))
 (defn task-route [r owner p]
-  (let [uri (:uri r) method (:request-method r)]
+  (let [uri (:uri r)]
+    (cond (= uri "/api/tasks") (let [x (tasks/admit! owner p)] (response (:status x) (:body x)))
+          (re-matches #"/api/tasks/[^/]+/audit" uri) (let [id (nth (str/split uri #"/") 3) t (owned owner "tasks" id)] (if t (response 200 {:audit (db/query "SELECT phase,data FROM audit WHERE task_id=? ORDER BY id" id)}) (response 404 {:error "Not found"})))
+          (re-matches #"/api/tasks/[^/]+/cancel" uri) (let [id (nth (str/split uri #"/") 3) t (owned owner "tasks" id)] (if t (let [x (tasks/cancel! t)] (response (:status x) (:body x))) (response 404 {:error "Not found"})))
+          (re-matches #"/api/tasks/[^/]+" uri) (let [id (last (str/split uri #"/")) t (owned owner "tasks" id)] (if t (response 200 t) (response 404 {:error "Not found"})))
+          :else nil)))
+(defn- query-filters [r]
+  (if (seq (:query-params r))
+    (into {} (map (fn [[k v]] [(keyword (name k)) v]) (:query-params r)))
+    (reduce (fn [result part]
+              (let [[key value] (str/split part #"=" 2)]
+                (if key
+                  (assoc result (keyword (java.net.URLDecoder/decode key "UTF-8"))
+                         (java.net.URLDecoder/decode (or value "") "UTF-8"))
+                  result)))
+            {} (str/split (or (:query-string r) "") #"&"))))
+(defn- knowledge-list-route [r owner]
+  (response 200 {:notes (knowledge/list-notes owner (query-filters r))}))
+
+(defn- knowledge-item-route [owner method match]
+  (let [id (second match) action (nth match 2)]
     (cond
-      (= uri "/api/tasks") (let [x (tasks/admit! owner p)] (response (:status x) (:body x)))
-      (re-matches #"/api/tasks/[^/]+/audit" uri) (let [id (nth (str/split uri #"/") 3) t (owned owner "tasks" id)] (if t (response 200 {:audit (db/query "SELECT phase,data FROM audit WHERE task_id=? ORDER BY id" id)}) (response 404 {:error "Not found"})))
-      (re-matches #"/api/tasks/[^/]+/cancel" uri) (let [id (nth (str/split uri #"/") 3) t (owned owner "tasks" id)] (if t (let [x (tasks/cancel! t)] (response (:status x) (:body x))) (response 404 {:error "Not found"})))
-      (re-matches #"/api/tasks/[^/]+" uri) (let [id (last (str/split uri #"/")) t (owned owner "tasks" id)] (if t (response 200 t) (response 404 {:error "Not found"})))
+      (and (= method :get) (nil? action))
+      (if-let [n (knowledge/get-note owner id)] (response 200 n)
+              (response 404 {:error "Knowledge note was not found for this owner."}))
+      (and (= method :post) action)
+      (let [status (if (= action "approve") "confirmed" "rejected")]
+        (if-let [n (knowledge/transition! owner id status)] (response 200 n)
+                (response 404 {:error "Knowledge note was not found for this owner."})))
       :else nil)))
 
+(defn- knowledge-route [r owner p]
+  (let [uri (:uri r) method (:request-method r)
+        match (re-matches #"/api/knowledge/([^/]+)(?:/(approve|reject))?" uri)]
+    (cond
+      (= uri "/api/knowledge")
+      (case method
+        :post (let [x (knowledge/create! owner p)] (response (:status x) (:body x)))
+        :get (knowledge-list-route r owner)
+        nil)
+      match (knowledge-item-route owner method match)
+      :else nil)))
 (defn- static-route [uri]
- (case uri "/health" (response 200 {:ok true}) "/" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (ui/page)} "/voice" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (voice-ui/page)} "/voice/deck-widget.js" {:status 200 :headers {"Content-Type" "application/javascript"} :body (voice-ui/widget)} nil))
+  (case uri "/health" (response 200 {:ok true}) "/" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (ui/page)} "/voice" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (voice-ui/page)} "/voice/deck-widget.js" {:status 200 :headers {"Content-Type" "application/javascript"} :body (voice-ui/widget)} "/knowledge" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (knowledge-ui/page)} nil))
 (defn- api-route [r owner]
- (let [p (body r) uri (:uri r)]
-  (or (when (and (= uri "/api/voice/offer") (= :post (:request-method r))) (voice-routes/offer r p))
-      (conversation r owner p) (voice-routes/handle r owner p) (task-route r owner p) (response 404 {:error "Not found"}))))
+  (let [p (body r) uri (:uri r)]
+    (or (knowledge-route r owner p) (when (and (= uri "/api/voice/offer") (= :post (:request-method r))) (voice-routes/offer r p)) (conversation r owner p) (voice-routes/handle r owner p) (task-route r owner p) (response 404 {:error "Not found"}))))
+(defn- unauthenticated [request]
+  (let [knowledge? (str/starts-with? (:uri request) "/api/knowledge")
+        post? (= :post (:request-method request))]
+    (response 401 {:error (cond
+                            (and knowledge? post?) "Sign in as the workspace owner to capture knowledge notes."
+                            knowledge? "Sign in as the workspace owner to search knowledge notes."
+                            :else "Unauthenticated")})))
+
 (defn route [r]
- (let [uri (:uri r)]
-  (or (static-route uri)
-      (when (and (= uri "/api/voice/offer") (= :post (:request-method r))) (voice-routes/offer r (body r)))
-      (if-let [owner (auth/owner r)] (api-route r owner)
-       (if (str/starts-with? uri "/api/") (response 401 {:error "Unauthenticated"}) (response 404 {:error "Not found"}))))))
+  (let [uri (:uri r)]
+    (or (static-route uri)
+        (when (and (= uri "/api/voice/offer") (= :post (:request-method r)))
+          (voice-routes/offer r (body r)))
+        (if-let [owner (auth/owner r)]
+          (api-route r owner)
+          (if (str/starts-with? uri "/api/")
+            (unauthenticated r)
+            (response 404 {:error "Not found"}))))))
 (defn start! [port] (http/run-server route {:port port}))
