@@ -1,0 +1,29 @@
+{
+  "cycle": "19",
+  "reviews": [
+    {
+      "item": "01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Call AdmitTask with a fresh request ID for new work instead of reusing req-1.",
+      "notes": "HTTP 409 Conflict clearly states why the request was refused (Request ID req-1 was already used with different input) and specifies the exact recovery action both in prose and via offers: [\"AdmitTask\"]."
+    },
+    {
+      "item": "02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Call StartVoiceSession to start a new voice session before continuing.",
+      "notes": "HTTP 409 Conflict clearly states why the request was refused (Voice session is stopped) and specifies the exact next valid action both in prose and via offers: [\"StartVoiceSession\"]."
+    },
+    {
+      "item": "02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Provide a nonempty transcript (by speaking or entering text) and re-send the request.",
+      "notes": "HTTP 400 Bad Request clearly indicates the transcript was empty/missing and tells the caller to provide a nonempty transcript before sending. No offers field is present, which is acceptable for a self-contained input validation correction on the same request."
+    },
+    {
+      "item": "03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Provide both a nonempty title and a nonempty summary and re-submit the request to capture the knowledge note.",
+      "notes": "HTTP 400 Bad Request clearly indicates missing/empty title and summary fields and states the exact required fields to capture a knowledge note. No offers field is present, which is acceptable for a self-contained input validation correction on the same request."
+    }
+  ]
+}

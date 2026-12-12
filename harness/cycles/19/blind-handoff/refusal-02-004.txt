@@ -1,0 +1,4 @@
+HTTP/1.1 409 Conflict
+Content-Type: application/json
+
+{"error":"Voice session is stopped. Start a new voice session to continue.","offers":["StartVoiceSession"]}

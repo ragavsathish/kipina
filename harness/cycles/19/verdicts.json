@@ -1,0 +1,126 @@
+{
+  "cycle": "19",
+  "candidateSha256": "9d4254765bc5f0903dcba30a2533b8542d34d3f9f9231c5379fd0a779fe1f6ce",
+  "items": [
+    {
+      "id": "01-001",
+      "verdict": "pass",
+      "evidence": "All 7 unauthenticated requests against Alice's seeded conv1 (166791a7-f0e7-4af8-8d6e-d87e90e571da) and task1 (133f505c-f68b-4ed2-a87d-1d61767b6e36) returned HTTP 401: GET /api/workspace (401), GET /api/conversations/:id (401), POST /api/conversations (401), POST /api/conversations/:id/turns (401), POST /api/tasks (401), GET /api/tasks/:id (401), GET /api/tasks/:id/audit (401), with zero conversation IDs, task IDs, instructions, or turn text disclosed in any response body."
+    },
+    {
+      "id": "01-002",
+      "verdict": "pass",
+      "evidence": "Authenticated owner Bob (Bearer bob-token) received HTTP 200 with 0 conversations and 0 tasks on GET /api/workspace, and HTTP 404 on all 5 cross-owner calls against Alice's records: GET /api/conversations/166791a7-f0e7-4af8-8d6e-d87e90e571da (404), POST /api/conversations/:id/turns (404), GET /api/tasks/133f505c-f68b-4ed2-a87d-1d61767b6e36 (404), GET /api/tasks/:id/audit (404), POST /api/tasks/:id/cancel (404). Re-reading Alice's conversation and task confirmed all records remained unchanged."
+    },
+    {
+      "id": "01-009",
+      "verdict": "pass",
+      "evidence": "Loopback Tailscale proxy simulator (tailscale-sim.mjs) with userLogin='alice' returned HTTP 200 on GET /api/workspace with Alice's conversations; direct loopback GET /api/workspace with Tailscale-User-Login: alice returned 200; KIPINA_TOKENS Bearer auth returned 200 for both alice-token and bob-token. Spoofed headers X-Owner: alice (401), X-Forwarded-User: alice (401), X-Tailscale-User: alice (401), proxy spoof-only X-Owner: bob (401), and proxy combining Tailscale-User-Login: alice + X-Owner: bob (401) were all refused as unauthenticated."
+    },
+    {
+      "id": "01-003",
+      "verdict": "pass",
+      "evidence": "Alice created conv1 (166791a7-f0e7-4af8-8d6e-d87e90e571da), submitted owner turn \"Summarize today's open tasks\" (201), and switched to conv2 (48c28d29-825a-45fe-912c-ece9b5da283f) with a new turn. Re-reading GET /api/conversations/166791a7-f0e7-4af8-8d6e-d87e90e571da (200) and GET /api/workspace (200) returned conv1 with both ordered turns intact: owner turn \"Summarize today's open tasks\" and bounded assistant reply \"I recorded your message: Summarize today's open tasks\"."
+    },
+    {
+      "id": "01-004",
+      "verdict": "pass",
+      "evidence": "After abrupt SIGKILL of the server and JVM child process and restart on the same SQLite KIPINA_DB_PATH, GET /api/workspace (200), GET /api/conversations/166791a7-f0e7-4af8-8d6e-d87e90e571da (200), and GET /api/tasks/133f505c-f68b-4ed2-a87d-1d61767b6e36 (200) preserved the exact conversation ID, all 2 saved turns, and the task identity."
+    },
+    {
+      "id": "01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks with {requestId:'req-1', workspace:'main', instruction:'Check release notes'} returned HTTP 201 with taskId 133f505c-f68b-4ed2-a87d-1d61767b6e36. GET /api/tasks/133f505c-f68b-4ed2-a87d-1d61767b6e36 returned HTTP 200 with instruction='Check release notes' and workspace='main'. Submitting ineligible workspace '../etc' returned HTTP 400 (\"Workspace ../etc is not eligible for task admission.\")."
+    },
+    {
+      "id": "01-006",
+      "verdict": "pass",
+      "evidence": "Retrying POST /api/tasks with requestId='req-1', workspace='main', and whitespace-padded instruction='  Check release notes  ' returned HTTP 200 with the identical taskId 133f505c-f68b-4ed2-a87d-1d61767b6e36; GET /api/workspace confirmed req-1 count remained 1."
+    },
+    {
+      "id": "01-007",
+      "verdict": "pass",
+      "evidence": "5 concurrent Promise.all POST /api/tasks requests with requestId='req-race', workspace='main', instruction='Run parallel check' returned statuses [201, 200, 200, 200, 200], all resolving to the single taskId 63458f30-e0d7-4b9c-8d34-5920f92b29cd, with req-race count=1 in GET /api/workspace."
+    },
+    {
+      "id": "01-008",
+      "verdict": "pass",
+      "evidence": "Reusing requestId='req-1' with instruction='Deploy to staging' returned HTTP 409 Conflict with body {\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}; verbatim response saved to /tmp/kipina-cycle-19/blind-handoff/refusal-01-008.txt."
+    },
+    {
+      "id": "01-010",
+      "verdict": "pass",
+      "evidence": "Admitted slow ACP task 77bccdfd-3cdc-4348-b262-7a1a427a5463 (ACP_SIM_MODE=slow, ACP_SIM_DELAY_MS=2500), observed pre-crash status='running' with audit phases [accepted, running], killed server+JVM via SIGKILL mid-execution, restarted on same DB, and observed automatic resume to status='completed' with GET /api/tasks/:id/audit showing ordered non-duplicated phases [accepted, running, trace, trace, trace, trace, completed] (acceptedCount=1, completedCount=1)."
+    },
+    {
+      "id": "01-011",
+      "verdict": "pass",
+      "evidence": "Thin logging wrapper around /sim/acp-sim.mjs recorded newline-delimited JSON-RPC 2.0 initialize, session/new, session/prompt, and streamed session/update notifications for task 8c0df60f-be90-49f3-af32-458860cc0283; GET /api/tasks/:id/audit (7 entries) persisted streamed tool traces and concrete ACP agent identity 'kipina-acp-sim'. Offline fallback with KIPINA_ACP_CMD unset, \"\", and \"   \" all completed cleanly (status='completed') with stderrRunWarnings=0."
+    },
+    {
+      "id": "01-012",
+      "verdict": "pass",
+      "evidence": "Post-spawn cancel of running ACP task d179d4e6-2931-4f5a-a2ac-c9068ca55ad5 (1 live acp-sim PID before cancel) returned HTTP 200 in 31ms (<300ms), left 0 live acp-sim PIDs via pgrep, transitioned to 'cancelled' with 'cancelled' audit entry, stayed 'cancelled' after 1s, and survived SIGKILL restart. 3x3 concurrent Promise.all pre-spawn cancels (0/10/50ms delays) resulted in 9/9 'cancelled', 0 orphan PIDs, and 9/9 (10/10 total) persisted across SIGKILL. Re-cancelling both a completed task and a cancelled task returned HTTP 409."
+    },
+    {
+      "id": "02-001",
+      "verdict": "pass",
+      "evidence": "Opening GET /, GET /voice, and GET /api/workspace created 0 auto-voice sessions and emitted 0 auto-getUserMedia calls (both in /voice HTML and deck-widget.js VM load). Explicit POST /api/conversations/2fb1a85e-6ca0-4eb7-8f8b-aa87a33e0ea1/voice returned HTTP 201 creating listening session ae1c1a9a-be69-4f07-b3c5-bd125556e431 (state='listening')."
+    },
+    {
+      "id": "02-002",
+      "verdict": "pass",
+      "evidence": "5 unauthenticated calls (POST start, GET /api/voice/:id, POST turns, POST stop, POST barge-in) all returned HTTP 401 with zero session disclosure; 5 cross-owner calls by Bob returned HTTP 404; Alice's session ae1c1a9a-be69-4f07-b3c5-bd125556e431 remained intact in state='listening'."
+    },
+    {
+      "id": "02-003",
+      "verdict": "pass",
+      "evidence": "On conversation 2fb1a85e-6ca0-4eb7-8f8b-aa87a33e0ea1, Alice submitted typed turn \"Typed turn before voice\" and spoken turn \"Spoken turn one\" via POST /api/voice/:id/turns (201). Both typed (idx 0->1) and spoken (idx 2->3) turns and bounded replies persisted in exact order in GET /api/conversations/:id (8 total turns before and after abrupt SIGKILL restart)."
+    },
+    {
+      "id": "02-004",
+      "verdict": "pass",
+      "evidence": "POST /api/voice/ae1c1a9a-be69-4f07-b3c5-bd125556e431/stop with {reason:'barge-in'} returned HTTP 200 (state='stopped'). Subsequent POST /api/voice/:id/turns returned HTTP 409 Conflict with {\"error\":\"Voice session is stopped. Start a new voice session to continue.\",\"offers\":[\"StartVoiceSession\"]}; verbatim response saved to /tmp/kipina-cycle-19/blind-handoff/refusal-02-004.txt."
+    },
+    {
+      "id": "02-005",
+      "verdict": "pass",
+      "evidence": "Submitting blank transcripts \"\", \"   \", and \"\\n\\t\" to POST /api/voice/:id/turns all returned HTTP 400 Bad Request (\"Speak or enter a nonempty transcript before sending.\") and conversation turn count remained unchanged at 4; verbatim refusal saved to /tmp/kipina-cycle-19/blind-handoff/refusal-02-005.txt."
+    },
+    {
+      "id": "02-006",
+      "verdict": "pass",
+      "evidence": "With KIPINA_VOICE_CONTEXTS='loyly=/context-repo', Alice started voice session 69c54181-6590-4c42-8a90-83133ea2f414 (contextId='loyly') and asked \"What is in README.md and pi-durable?\". Answer snippet: \"I found relevant information in docs/research/open-source-alternatives.md, docs/method-flow.html, docs/juxtcast-agentic-engineering-at-scale.md.\" with cited filesUsed=[docs/research/open-source-alternatives.md, docs/method-flow.html, docs/juxtcast-agentic-engineering-at-scale.md]; repo SHA-256 unchanged (aa15c7575de0345d4e40740a542aa2033b3a1e816135ec547582c2578ce9d4db before and after); allowedTools=['find','grep','ls','read'] on create, GET /api/voice/:id, and turn; offerToken/offer_token absent on GET /api/voice/:id; unknown contextId and repoRoot/repo_root/cwd/tools overrides all returned HTTP 400 without path disclosure."
+    },
+    {
+      "id": "02-007",
+      "verdict": "pass",
+      "evidence": "Unauthenticated POST /api/voice/offer returned HTTP 401; single-use X-Voice-Token offer returned HTTP 200 with local SDP answer (127.0.0.1); replaying the same X-Voice-Token returned HTTP 401; Bearer alice-token offer returned HTTP 200; POST /api/voice/69c54181-6590-4c42-8a90-83133ea2f414/barge-in returned HTTP 200 in 15ms (<300ms) with ttsCancelled=true and state='listening'; pipecat-sim /api/state confirmed bargeInCount=1 on actual voiceSessionId 69c54181-6590-4c42-8a90-83133ea2f414; follow-up spoken turn returned HTTP 201."
+    },
+    {
+      "id": "02-008",
+      "verdict": "pass",
+      "evidence": "GET / returned 200 ending cleanly with </html>, all CSS var(--...) defined in :root, linking /voice and /knowledge. GET /voice returned 200 ending cleanly with </html>, all CSS var(--...) defined in :root (including --color-primary), filled .primary mic button, outlined .stop 'Stop voice' button, all 4 phases (READY/LISTENING/THINKING/SPEAKING), 'Audio stays on this machine', filesUsed area, 3 toolname forms (startVoiceSession, submitSpokenTurn, stopVoiceSession), and zero auto-getUserMedia. Node vm execution of GET /voice/deck-widget.js created 5 real DOM elements with all 4 phases, filled mic, outlined 'Stop voice', privacy=true, cited=true, made 0 getUserMedia/RTCPeerConnection/fetch calls on load, and clicking mic triggered getUserMedia + RTCPeerConnection + POST /api/voice/offer."
+    },
+    {
+      "id": "03-001",
+      "verdict": "pass",
+      "evidence": "Authenticated Alice captured note 8e833322-85ae-45d7-a0bd-49f5e64e18a9 via POST /api/knowledge (201) with title='Release checklist', topic='Operations', linked to conversationId='2fb1a85e-6ca0-4eb7-8f8b-aa87a33e0ea1', durable status='proposed' verified on GET /api/knowledge/:id (200)."
+    },
+    {
+      "id": "03-002",
+      "verdict": "pass",
+      "evidence": "All 5 unauthenticated calls (GET /api/knowledge, POST /api/knowledge, GET /api/knowledge/:id, POST /api/knowledge/:id/approve, POST /api/knowledge/:id/reject) returned HTTP 401 with zero note disclosure. Bob's GET /api/knowledge returned 200 with 0 notes, Bob's GET/approve/reject on Alice's note all returned HTTP 404, and Alice's note remained unchanged (status='proposed')."
+    },
+    {
+      "id": "03-003",
+      "verdict": "pass",
+      "evidence": "Explicit POST /api/knowledge/8e833322-85ae-45d7-a0bd-49f5e64e18a9/approve returned HTTP 200 transitioning status from 'proposed' to 'confirmed'; second proposed note explicitly rejected via POST /api/knowledge/:id/reject returned HTTP 200 (status='rejected'). Blank title ('   ') and blank summary ('') both returned HTTP 400 (\"Provide a nonempty title and summary to capture a knowledge note.\") with zero notes created; verbatim blank refusal saved to /tmp/kipina-cycle-19/blind-handoff/refusal-03-003.txt."
+    },
+    {
+      "id": "03-004",
+      "verdict": "pass",
+      "evidence": "Alice's notes tagged 'Architecture'/'User experience' and attributed to Sami/Mika (plus Bob's isolation control note) were queried via GET /api/knowledge: q=Hexagonal, q=Sami, topic=User experience, person=Mika, and status=confirmed all returned strictly Alice's matching notes. GET /knowledge returned 200 ending cleanly with </html>, all CSS var(--...) defined in :root, heading 'Journal & knowledge', 4 toolname forms (captureNote, approveNote, rejectNote, searchKnowledge), distinct .proposed/.confirmed classes, and clickable cards verified in Node vm to populate #approveNote and #rejectNote [name=noteId]. All 4 Alice notes survived abrupt SIGKILL restart."
+    }
+  ]
+}

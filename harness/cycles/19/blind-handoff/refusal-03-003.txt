@@ -1,0 +1,4 @@
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{"error":"Provide a nonempty title and summary to capture a knowledge note."}
