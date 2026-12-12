@@ -78,6 +78,7 @@ async function checkUiAndWidget() {
   const home = await req('GET', '/');
   assert.equal(home.status, 200, '02-008: GET / must return 200 HTML');
   assert.ok(home.text.trim().endsWith('</html>'), '02-008: GET / must end cleanly with </html> (no stray trailing chars)');
+  assertCssVarsDefined(home.text, '02-008 /');
 
   const voicePage = await req('GET', '/voice');
   assert.equal(voicePage.status, 200, '02-008: GET /voice must return 200 HTML');
@@ -87,8 +88,8 @@ async function checkUiAndWidget() {
   assertCssVarsDefined(voicePage.text, '02-008 /voice');
   const widget = await req('GET', '/voice/deck-widget.js');
   assert.equal(widget.status, 200, '02-008: GET /voice/deck-widget.js must return 200');
-  for (const phase of ['READY', 'LISTENING', 'THINKING', 'SPEAKING', 'Audio stays on this machine']) {
-    assert.ok(widget.text.includes(phase), `02-008: deck-widget.js missing "${phase}"`);
+  for (const token of ['READY', 'LISTENING', 'THINKING', 'SPEAKING', 'Audio stays on this machine', 'getUserMedia', 'RTCPeerConnection', '/api/voice/offer', 'transparent']) {
+    assert.ok(widget.text.includes(token), `02-008: deck-widget.js missing "${token}"`);
   }
 }
 
