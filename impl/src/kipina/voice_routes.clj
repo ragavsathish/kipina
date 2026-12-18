@@ -1,4 +1,4 @@
-(ns kipina.voice-routes (:require [kipina.voice :as voice] [kipina.auth :as auth] [kipina.db :as db] [cheshire.core :as json] [clojure.string :as str]))
+(ns kipina.voice-routes (:require [kipina.voice :as voice] [kipina.voice-proxy :as voice-proxy] [kipina.auth :as auth] [kipina.db :as db] [cheshire.core :as json] [clojure.string :as str]))
 (defn response [status value] {:status status :headers {"Content-Type" "application/json"} :body (json/generate-string value)})
 (defn body [r] (if (:body r) (json/parse-string (slurp (:body r)) true) {}))
 (defn- owned [owner table id] (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
@@ -37,4 +37,6 @@
   (if-not authorized (response 401 {:error "Unauthenticated"})
    (try (response 200 (voice/proxy! "/api/offer" (select-keys p [:type :sdp :voiceSessionId])))
         (catch Exception _ (response 502 {:error "Voice sidecar unavailable"}))))))
+(defn transcribe [r] (voice-proxy/transcribe r))
+(defn speech [p] (voice-proxy/speech p))
 (defn unauthenticated? [uri] (or (re-matches #"/api/(?:conversations/.*/voice|voice/.*)" uri) (str/starts-with? uri "/api/voice/")))

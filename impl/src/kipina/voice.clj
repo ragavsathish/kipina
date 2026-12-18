@@ -28,7 +28,10 @@
 (defn consume-token! [token]
   (let [found (atom false)] (swap! tokens (fn [set] (if (contains? set token) (do (reset! found true) (disj set token)) set))) @found))
 (defn proxy! [path payload]
-  (let [url (str (or (System/getenv "KIPINA_VOICE_SIDECAR_URL") "http://127.0.0.1:18940") path)
-        req (-> (HttpRequest/newBuilder (URI/create url)) (.header "Content-Type" "application/json") (.POST (HttpRequest$BodyPublishers/ofString (json/generate-string payload))) .build)
-        response (.send (HttpClient/newHttpClient) req (HttpResponse$BodyHandlers/ofString))]
-    (json/parse-string (.body response) true)))
+  (let [base (or (not-empty (System/getenv "KIPINA_VOICE_SIDECAR_URL")) "http://127.0.0.1:18940")
+        url (str (str/replace base #"/+$" "") path)
+        token (System/getenv "KIPINA_VOICE_SIDECAR_TOKEN")
+        builder (-> (HttpRequest/newBuilder (URI/create url)) (.header "Content-Type" "application/json") (.POST (HttpRequest$BodyPublishers/ofString (json/generate-string payload))))]
+    (when (and token (not (str/blank? token))) (.header builder "X-Voice-Sidecar-Token" token))
+    (let [response (.send (HttpClient/newHttpClient) (.build builder) (HttpResponse$BodyHandlers/ofString))]
+      (json/parse-string (.body response) true))))

@@ -1,8 +1,11 @@
 services:
   kipina-core:
     build: .
-    image: kipina:cycle-19
+    image: kipina:cycle-20
     restart: unless-stopped
+    depends_on:
+      kipina-voice:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8921:8921"
     environment:
@@ -10,8 +13,9 @@ services:
       KIPINA_DB_PATH: /data/kipina.sqlite
       # Override in .env for your private Tailscale host
       KIPINA_TOKENS: '${KIPINA_TOKENS:-owner=owner-token}'
-      # Slice 02 Live Pipecat SmallWebRTC voice sidecar & read-only contexts (ADR-013)
-      KIPINA_VOICE_SIDECAR_URL: '${KIPINA_VOICE_SIDECAR_URL:-}'
+      # Slice 02 voice sidecar (internal Compose network only) & read-only contexts (ADR-013, Issue #2)
+      KIPINA_VOICE_SIDECAR_URL: '${KIPINA_VOICE_SIDECAR_URL:-http://kipina-voice:18940}'
+      KIPINA_VOICE_SIDECAR_TOKEN: '${KIPINA_VOICE_SIDECAR_TOKEN:-}'
       KIPINA_VOICE_CONTEXTS: '${KIPINA_VOICE_CONTEXTS:-}'
       # Set KIPINA_OXIGRAPH_URL=http://oxigraph:7878 when running with --profile kg
       KIPINA_OXIGRAPH_URL: '${KIPINA_OXIGRAPH_URL:-}'
@@ -25,6 +29,29 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,exec
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  kipina-voice:
+    build: ./sidecar
+    image: kipina-voice:latest
+    restart: unless-stopped
+    # No host ports published: reachable only from kipina-core on Compose's private network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      KIPINA_CORE_URL: "http://kipina-core:8921"
+      KIPINA_VOICE_BIND: "0.0.0.0"
+      KIPINA_VOICE_PORT: "18940"
+      KIPINA_VOICE_SIDECAR_TOKEN: '${KIPINA_VOICE_SIDECAR_TOKEN:-}'
+      # Private host-provisioned native MLX Parakeet/Kokoro broker (never public; no Whisper fallback)
+      MLX_BROKER_URL: '${MLX_BROKER_URL:-http://host.docker.internal:8787/v1}'
+      MLX_BROKER_TOKEN: '${MLX_BROKER_TOKEN:-}'
+      KIPINA_STT_MODEL: '${KIPINA_STT_MODEL:-parakeet-tdt-0.6b-v3}'
+      KIPINA_TTS_MODEL: '${KIPINA_TTS_MODEL:-kokoro}'
+    read_only: true
     cap_drop:
       - ALL
     security_opt:

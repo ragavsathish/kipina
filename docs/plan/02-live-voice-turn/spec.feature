@@ -67,3 +67,16 @@ Feature: Live voice turn and explicit microphone lifecycle
     Then the interface displays the status phases ("READY", "LISTENING", "THINKING", "SPEAKING"), a filled mic control, an outlined "Stop voice" control, the "Audio stays on this machine" notice, and a cited files area
     And loading the page or widget never requests microphone capture or starts a voice session until the owner explicitly triggers it
 
+  @item-02-009
+  Scenario: Authenticated Compose voice transcription calls private Parakeet broker with no Whisper fallback, no audio persistence, and preserved speech output
+    Given Kipinä runs in Docker Compose with the voice sidecar pointed at a private host MLX speech broker
+    When an authenticated owner submits a synthetic 16kHz mono 16-bit WAV to "POST /api/voice/transcribe"
+    Then Kipinä returns the Parakeet transcription text with provider "parakeet" and neither logs nor persists the submitted audio or transcript
+    When an unauthenticated caller posts to "POST /api/voice/transcribe" or "POST /api/voice/speech"
+    Then the workspace refuses the request with 401
+    When the private MLX speech broker is stopped and the authenticated owner submits a WAV to "POST /api/voice/transcribe"
+    Then Kipinä returns 503 with an explicit unavailable error and never falls back to Whisper
+    When the private MLX speech broker is running and the authenticated owner posts text to "POST /api/voice/speech"
+    Then Kipinä returns a browser-playable WAV synthesized by Kokoro without logging or persisting the audio
+
+

@@ -56,9 +56,23 @@
       :else nil)))
 (defn- static-route [uri]
   (case uri "/health" (response 200 {:ok true}) "/" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (ui/page)} "/voice" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (voice-ui/page)} "/voice/deck-widget.js" {:status 200 :headers {"Content-Type" "application/javascript"} :body (voice-ui/widget)} "/knowledge" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (knowledge-ui/page)} nil))
+(defn- voice-json-route [r p]
+  (when (= :post (:request-method r))
+    (case (:uri r)
+      "/api/voice/offer" (voice-routes/offer r p)
+      "/api/voice/speech" (voice-routes/speech p)
+      nil)))
+
 (defn- api-route [r owner]
-  (let [p (body r) uri (:uri r)]
-    (or (knowledge-route r owner p) (when (and (= uri "/api/voice/offer") (= :post (:request-method r))) (voice-routes/offer r p)) (conversation r owner p) (voice-routes/handle r owner p) (task-route r owner p) (response 404 {:error "Not found"}))))
+  (if (and (= (:uri r) "/api/voice/transcribe") (= :post (:request-method r)))
+    (voice-routes/transcribe r)
+    (let [p (body r)]
+      (or (knowledge-route r owner p)
+          (voice-json-route r p)
+          (conversation r owner p)
+          (voice-routes/handle r owner p)
+          (task-route r owner p)
+          (response 404 {:error "Not found"})))))
 (defn- unauthenticated [request]
   (let [knowledge? (str/starts-with? (:uri request) "/api/knowledge")
         post? (= :post (:request-method request))]

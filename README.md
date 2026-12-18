@@ -26,6 +26,7 @@ Everything outside these 3 slices lives in [`PARKING_LOT.md`](PARKING_LOT.md).
 2. **User journey & invariants (Allium 3):** [`specs/owner-workspace.allium`](specs/owner-workspace.allium)
 3. **Slice 01 contract:** [`docs/plan/01-owner-session-task-core/spec.feature`](docs/plan/01-owner-session-task-core/spec.feature) + [`affordances.yaml`](docs/plan/01-owner-session-task-core/affordances.yaml)
 4. **Architecture, OSS eval & ADRs (Clojure accepted):** [`docs/architecture/c4-architecture.md`](docs/architecture/c4-architecture.md), [`stack-and-oss-eval.md`](docs/architecture/stack-and-oss-eval.md), [`decisions.md`](docs/architecture/decisions.md)
+5. **Voice Compose & Apple Silicon MLX broker:** [`docs/voice-compose.md`](docs/voice-compose.md)
 
 ## Quick Verification
 

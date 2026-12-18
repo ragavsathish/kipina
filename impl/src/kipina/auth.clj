@@ -1,16 +1,32 @@
-(ns kipina.auth (:require [clojure.string :as str]))
+(ns kipina.auth
+  (:require [clojure.string :as str]))
+
+(defn- parse-pair [line]
+  (let [[owner token] (str/split (str line) #"=" 2)]
+    (when (and (not (str/blank? owner)) (not (str/blank? token)))
+      [(str/trim token) (str/trim owner)])))
+
 (defn file-tokens []
-  (into {} (map (fn [line] (let [[owner token] (str/split line #"=" 2)] [token owner]))
-                (str/split-lines (slurp (System/getenv "KIPINA_TOKENS_PATH"))))))
+  (into {} (keep parse-pair (str/split-lines (slurp (System/getenv "KIPINA_TOKENS_PATH"))))))
+
 (defn tokens []
   (let [pairs (str/split (or (System/getenv "KIPINA_TOKENS") "") #",")
-        parsed (into {} (keep (fn [pair] (let [[owner token] (str/split pair #"=" 2)] (when token [token owner]))) pairs))
-        single (System/getenv "KIPINA_TOKEN")]
-    (merge parsed (if single {single (or (System/getenv "KIPINA_OWNER") "owner")} {})
-           (if (System/getenv "KIPINA_TOKENS_PATH") (try (file-tokens) (catch Exception _ {})) {}))))
+        parsed (into {} (keep parse-pair pairs))
+        single (not-empty (System/getenv "KIPINA_TOKEN"))
+        from-file (if (not-empty (System/getenv "KIPINA_TOKENS_PATH"))
+                    (try (file-tokens) (catch Exception _ {}))
+                    {})]
+    (merge parsed
+           (if single {single (or (System/getenv "KIPINA_OWNER") "owner")} {})
+           from-file)))
+
 (defn owner [req]
-  (let [h (:headers req) authorization (get h "authorization") token (when (and authorization (str/starts-with? authorization "Bearer ")) (subs authorization 7)) ip (:remote-addr req)]
-    (or (get (tokens) token)
+  (let [h (:headers req)
+        authorization (get h "authorization")
+        token (when (and authorization (str/starts-with? authorization "Bearer "))
+                (str/trim (subs authorization 7)))
+        ip (:remote-addr req)]
+    (or (when (not (str/blank? token)) (get (tokens) token))
         (when (and (contains? #{"127.0.0.1" "::1" "0:0:0:0:0:0:0:1"} ip)
                    (not-any? #(get h %) ["x-owner" "x-forwarded-user" "x-tailscale-user"]))
-          (get h "tailscale-user-login")))))
+          (not-empty (get h "tailscale-user-login"))))))

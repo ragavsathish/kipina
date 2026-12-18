@@ -49,7 +49,7 @@ USER kipina
 ENV PORT=8921 \
     KIPINA_HOST=0.0.0.0 \
     KIPINA_DB_PATH=/data/kipina.sqlite \
-    KIPINA_TOKENS_PATH=/app/docs/plan/tokens.json
+    KIPINA_DESIGN_TOKENS_PATH=/app/docs/plan/tokens.json
 
 EXPOSE 8921
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \

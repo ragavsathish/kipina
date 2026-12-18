@@ -19,6 +19,8 @@ surface LiveVoiceTurn {
         StartVoiceSession(caller, conversation_id, context_id)
         ExchangeWebRtcOffer(caller, voice_session_id, sdp_offer)
         SubmitSpokenTurn(caller, voice_session_id, transcript)
+        TranscribeAudio(caller, wav_audio)
+        SynthesizeSpeech(caller, text)
         BargeInVoiceSession(caller, voice_session_id)
         StopVoiceSession(caller, voice_session_id, reason)
 
@@ -65,4 +67,11 @@ surface LiveVoiceTurn {
         for all caller, vs in VoiceSession:
             vs.state = "stopped" implies
                 refused_with_next_action(SubmitSpokenTurn(caller, vs.id, _))
+
+    @guarantee PrivateParakeetTranscriptionNoFallback
+        -- @item-02-009: Authenticated audio transcription calls only the private
+        -- Parakeet MLX broker with zero silent Whisper fallback, zero audio/transcript
+        -- logging or persistence, and preserved Kokoro speech output.
+        for all caller, wav in AudioPayload:
+            not caller.authenticated implies refused(TranscribeAudio(caller, wav))
 }
