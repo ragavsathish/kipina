@@ -27,10 +27,14 @@
   (and (string? ip)
        (boolean (re-matches #"^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.).+" ip))))
 
+(defn- tailscale-ip? [ip]
+  (and (string? ip)
+       (boolean (re-matches #"^(?:100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|fd7a:115c:a1e0:.*)$" ip))))
+
 (defn- trusted-tailscale-peer? [ip]
   (or (loopback-ip? ip)
       (and (= "1" (System/getenv "KIPINA_TRUST_TAILSCALE_PROXY"))
-           (private-docker-ip? ip))))
+           (or (private-docker-ip? ip) (tailscale-ip? ip)))))
 
 (defn owner [req]
   (let [h (:headers req)

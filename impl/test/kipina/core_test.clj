@@ -43,8 +43,10 @@
     (is (= 200 (:status (server/route (req :get "/assets/kipina.css" {} nil)))))
     (is (= 200 (:status (server/route (req :get "/assets/wav-recorder.js" {} nil))))))
 
-  (testing "loopback Tailscale header authenticates and spoofed forwarding headers are rejected"
+  (testing "loopback Tailscale header authenticates and spoofed/public requests are rejected"
     (is (= "alice@example.com"
            (auth/owner (req :get "/api/workspace" {"tailscale-user-login" "alice@example.com"} nil))))
+    (is (nil? (auth/owner (assoc (req :get "/api/workspace" {"tailscale-user-login" "alice@example.com"} nil)
+                                 :remote-addr "203.0.113.9"))))
     (is (nil? (auth/owner (req :get "/api/workspace"
                                {"tailscale-user-login" "alice@example.com" "x-forwarded-user" "spoof"} nil))))))
