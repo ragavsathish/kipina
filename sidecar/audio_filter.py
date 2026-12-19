@@ -270,7 +270,7 @@ def _voxlock_cache_key() -> tuple[str, str, int, int]:
 
 
 def _new_voxlock_stream(flt: Any, vl: Any) -> Any:
-    for attr in ("_embedding", "_emb", "_speaker_emb", "_target_embedding", "_voice_emb"):
+    for attr in ("_voice_sample", "_embedding", "_emb", "_speaker_emb", "_target_embedding", "_voice_emb"):
         emb = getattr(flt, attr, None)
         if emb is not None:
             return vl.stream(emb)
@@ -278,16 +278,19 @@ def _new_voxlock_stream(flt: Any, vl: Any) -> Any:
 
 
 async def _call_reset_if_present(obj: Any) -> bool:
-    reset = getattr(obj, "reset", None)
-    if not callable(reset):
-        return False
-    res = reset()
-    if inspect.isawaitable(res):
-        await res
-    return True
+    for attr in ("_reset", "reset"):
+        reset = getattr(obj, attr, None)
+        if callable(reset):
+            res = reset()
+            if inspect.isawaitable(res):
+                await res
+            return True
+    return False
 
 
 async def _reset_voxlock_stream(flt: Any) -> None:
+    if getattr(flt, "_vl", None) is not None and await _call_reset_if_present(flt):
+        return
     vl = getattr(flt, "_vl", None)
     if vl is not None and callable(getattr(vl, "stream", None)):
         try:
@@ -295,8 +298,6 @@ async def _reset_voxlock_stream(flt: Any) -> None:
             return
         except TypeError:
             pass
-    if await _call_reset_if_present(flt):
-        return
     if await _call_reset_if_present(getattr(flt, "_stream", None)):
         return
     await flt.start(TARGET_SAMPLE_RATE)
