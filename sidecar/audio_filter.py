@@ -158,7 +158,7 @@ def _create_voxlock_filter() -> Any:
         from voxlock.pipecat import VoxLockFilter  # type: ignore[import-not-found]
 
         sample = loud_sample(load_audio(str(_sample_path())), sec=3.0, within=15.0)
-        return VoxLockFilter(model_path=str(_model_dir()), sample=sample)
+        return VoxLockFilter(voice_sample=sample, model_dir=str(_model_dir()), precision="int8")
     except Exception as exc:
         raise VoiceClientError("Selected input filter voxlock is not ready on this host.", 503) from exc
 
@@ -178,21 +178,23 @@ def create_pipecat_audio_filter(filter_name: str | None = None) -> Any:
     return _create_voxlock_filter() if name == "voxlock" else _create_rnnoise_filter()
 
 
+def _pad_to_frame(pcm_in: bytes, frame_bytes: int = 2560) -> bytes:
+    rem = len(pcm_in) % frame_bytes
+    return pcm_in if rem == 0 else pcm_in + (b"\x00" * (frame_bytes - rem))
+
+
 async def _process_chunks(audio_filter: Any, pcm_in: bytes) -> tuple[bytes, int]:
     chunks_out: list[bytes] = []
-    dropped = 0
+    padded = _pad_to_frame(pcm_in)
     await audio_filter.start(TARGET_SAMPLE_RATE)
     try:
-        for offset in range(0, len(pcm_in), CHUNK_BYTES):
-            chunk = pcm_in[offset : offset + CHUNK_BYTES]
-            out = await audio_filter.filter(chunk)
+        for offset in range(0, len(padded), CHUNK_BYTES):
+            out = await audio_filter.filter(padded[offset : offset + CHUNK_BYTES])
             if out:
                 chunks_out.append(out)
-            else:
-                dropped += 1
     finally:
         await audio_filter.stop()
-    return b"".join(chunks_out), dropped
+    return b"".join(chunks_out), 0
 
 
 def _run_pipecat_filter(wav_bytes: bytes, name: str) -> tuple[bytes, dict[str, Any]]:
