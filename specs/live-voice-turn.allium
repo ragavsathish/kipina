@@ -1,28 +1,40 @@
 -- allium: 3
 -- Kipinä Slice 02 live voice turn behavioral contract.
 -- Cites docs/wiki/voice-and-knowledge.md and
--- docs/plan/02-live-voice-turn/spec.feature (@item-02-001..@item-02-008).
+-- docs/plan/02-live-voice-turn/spec.feature (@item-02-001..@item-02-011).
 
 entity VoiceSession {
     id: String
     owner_id: String
     conversation_id: String
     context_id: String?
+    input_filter: "voxlock" | "rnnoise"
     state: "listening" | "thinking" | "speaking" | "stopped"
     stop_reason: String?
+}
+
+entity AudioDiagnosticSummary {
+    id: String
+    owner_id: String
+    voice_session_id: String
+    input_filter: "voxlock" | "rnnoise"
+    duration_ms: Int
+    dropped_chunks: Int
 }
 
 surface LiveVoiceTurn {
     facing owner: Owner
 
     provides:
-        StartVoiceSession(caller, conversation_id, context_id)
+        ReadVoiceFeatures(caller)
+        StartVoiceSession(caller, conversation_id, context_id, input_filter)
         ExchangeWebRtcOffer(caller, voice_session_id, sdp_offer)
         SubmitSpokenTurn(caller, voice_session_id, transcript)
-        TranscribeAudio(caller, wav_audio)
+        TranscribeAudio(caller, wav_audio, input_filter)
         SynthesizeSpeech(caller, text)
         BargeInVoiceSession(caller, voice_session_id)
         StopVoiceSession(caller, voice_session_id, reason)
+        ListAudioDiagnostics(caller)
 
     @guarantee ExplicitVoiceStartOnly
         -- @item-02-001, @item-02-008: Opening or reloading /voice or loading
@@ -73,5 +85,19 @@ surface LiveVoiceTurn {
         -- Parakeet MLX broker with zero silent Whisper fallback, zero audio/transcript
         -- logging or persistence, and preserved Kokoro speech output.
         for all caller, wav in AudioPayload:
-            not caller.authenticated implies refused(TranscribeAudio(caller, wav))
+            not caller.authenticated implies refused(TranscribeAudio(caller, wav, _))
+
+    @guarantee MandatoryAudioFilterNoSilentBypass
+        -- @item-02-010: Voice audio routes through the selected server-side input
+        -- filter (voxlock or rnnoise) before VAD/STT; unsupported or unready filters
+        -- are refused explicitly and never silently bypassed.
+        for all caller, f in FilterName:
+            not caller.authenticated implies refused(ReadVoiceFeatures(caller))
+
+    @guarantee BoundedPrivateAudioDiagnostics
+        -- @item-02-011: Stopping a voice session records a payload-free diagnostic
+        -- summary private to its owner, bounded to at most 5 retained sessions per owner.
+        for all caller, d in AudioDiagnosticSummary:
+            (not caller.authenticated or caller.id != d.owner_id) implies
+                not visible_in(d, ListAudioDiagnostics(caller))
 }

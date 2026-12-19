@@ -89,8 +89,13 @@ Every major tie-breaker is recorded here with an explicit **Accepted / Rejected 
   5. **Offline simulator:** Ship [`harness/simulators/pipecat-sim.mjs`](../../harness/simulators/pipecat-sim.mjs) so clean-room cycles and black-box graders verify WebRTC SDP offer/answer, `< 300 ms` barge-in, and read-only context answering with zero MLX hardware or internet access.
 - **Consequences:** Audio never leaves the owner's machine/tailnet; zero cloud media SDKs; read-only safety enforced structurally in Kipinä Core; any narrated HTML deck gains live interruptible Q&A via one `<script>` tag.
 
-
-
-
-
-
+## ADR-014 — Pipecat Input Audio Filter (`VoxLock` Target-Speaker Isolation & `RNNoise`) + Bounded Audio Diagnostics
+- **Status:** **Accepted** (Slice `02`, `@item-02-010`, `@item-02-011`)
+- **Context:** In a shared or television-lit room, raw microphone audio forwarded straight to Parakeet STT produces false turns from background speech. AWP v2 proved `voxlock[pipecat]==1.1.0` as an opt-in server-side Pipecat `audio_in_filter` alongside `RNNoiseFilter` as the rollback alternative, with immutable ONNX artifact pinning and payload-free post-session audio diagnostics.
+- **Decision:**
+  1. **Real Pipecat input audio filter pipeline (`sidecar/`):** Install `pipecat-ai[openai,rnnoise,runner,silero,webrtc]` and `voxlock[pipecat]==1.1.0` inside `kipina-voice`. Route both `SmallWebRTCTransport` streams (`/api/offer`) and HTTP WAV transcription requests (`/api/transcribe`) through the selected server-side filter (`voxlock` or `rnnoise`) before VAD/STT — never silently bypassing filtering.
+  2. **Reproducible offline model delivery:** Download `enroll.onnx` (`86645cba23f207def0b31a6e74a615d3b7a813b4fdf957c53b3af2905ba2ffd3`) and `chunk_int8.onnx` (`f0d2b0aaf95affe8894ea008d0105be4f5f5354f7244835534c31b1a7dd4699a`) from `arbazsiddiqui/voxlock` revision `a50f4e1d109301d4b6f61dec57ebb1a61e7d8f03` at image build time, verify SHA-256 digests, write `/app/models/voxlock/provenance.json`, and run with `HF_HUB_OFFLINE=1`.
+  3. **Owner voice sample secret:** Mount the owner's `>= 3s` mono 16 kHz PCM16 WAV sample read-only into `kipina-voice` at `/run/secrets/voxlock-voice-sample` (mode `0600`, gitignored). Never log, persist, or expose sample paths, audio bytes, or speaker embeddings.
+  4. **Explicit readiness & fail-closed selection (`GET /api/voice/features`):** Surface `audioFilter: {name, ready, supported}` cleanly without leaking secrets. Unsupported filter names return `400`; requesting `voxlock` when model files or enrollment sample are missing returns `503` without silently dropping back to unfiltered audio.
+  5. **Bounded private audio diagnostics (`GET /api/voice/diagnostics`):** Stopping a voice session persists a payload-free diagnostic summary (`voiceSessionId`, `inputFilter`, `durationMs`, `droppedChunks`, latency/suppression metrics) private to its owner, bounded to the 5 most recent sessions per owner (6th evicts the oldest).
+- **Consequences:** Real Pipecat + VoxLock target-speaker isolation protects Kipinä on Apple Silicon while remaining 100% testable offline via [`harness/simulators/pipecat-sim.mjs`](../../harness/simulators/pipecat-sim.mjs) during Löyly clean-room cycles.

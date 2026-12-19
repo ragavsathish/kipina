@@ -79,4 +79,26 @@ Feature: Live voice turn and explicit microphone lifecycle
     When the private MLX speech broker is running and the authenticated owner posts text to "POST /api/voice/speech"
     Then Kipinä returns a browser-playable WAV synthesized by Kokoro without logging or persisting the audio
 
+  @item-02-010
+  Scenario: Voice input routes through the selected Pipecat audio filter (VoxLock or RNNoise), surfaces readiness, and refuses unready or unsupported filters without silent bypass
+    Given Kipinä Core is connected to the local voice sidecar supporting selectable input audio filters ("voxlock" target-speaker isolation and "rnnoise" background noise suppression)
+    When an authenticated owner reads "GET /api/voice/features"
+    Then Kipinä returns the active "audioFilter" name, "ready" boolean, "supported" filter list, and local-only pipeline metadata without disclosing audio samples, embeddings, or enrollment file paths
+    When an authenticated owner starts a voice session or posts a WAV to "POST /api/voice/transcribe" with a ready "inputFilter" ("voxlock" or "rnnoise")
+    Then the sidecar filters the audio through that selected input filter before speech transcription and reports "inputFilter" and bounded filter metrics on the response
+    When an authenticated owner requests an unsupported "inputFilter" or requests "voxlock" while enrollment sample or pinned model files are missing or unready
+    Then Kipinä refuses the request with an explicit client or service-unavailable error (400 unsupported, 503 unready) and never silently bypasses audio filtering
+    When an unauthenticated caller calls "GET /api/voice/features"
+    Then the workspace refuses the request with 401
 
+  @item-02-011
+  Scenario: Stopping a voice session records private audio diagnostics bounded to the 5 most recent sessions per owner
+    Given an authenticated owner "alice" has an active voice session with a selected input filter ("voxlock" or "rnnoise")
+    When "alice" stops the voice session
+    Then Kipinä records a private audio diagnostic summary for "alice" containing "voiceSessionId", "inputFilter", "durationMs", "droppedChunks", and bounded filter metrics without storing raw audio bytes, transcripts, or embeddings
+    When "alice" queries "GET /api/voice/diagnostics"
+    Then Kipinä returns "alice"'s recorded audio diagnostic summaries ordered newest-first
+    When another authenticated owner "bob" queries "GET /api/voice/diagnostics" or an unauthenticated caller calls "GET /api/voice/diagnostics"
+    Then "bob" sees none of "alice"'s diagnostics and unauthenticated callers are refused with 401
+    When "alice" completes 6 voice sessions
+    Then Kipinä retains only the 5 most recent audio diagnostic summaries for "alice" and evicts the oldest one

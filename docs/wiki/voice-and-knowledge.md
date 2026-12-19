@@ -16,6 +16,12 @@
   fresh voice session.
 - Replies may include a visual presentation rendered on the live response canvas
   alongside spoken output without mutating the underlying conversation history.
+- Spoken audio passes through the owner's selected server-side input audio filter
+  (enrolled target-speaker isolation or background noise suppression) before voice
+  activity detection, turn detection, and speech transcription; filter readiness
+  is surfaced explicitly without exposing enrollment samples or embeddings, and
+  selecting an unsupported or unready filter is refused without silently
+  bypassing filtering.
 
 ## Personal Knowledge and Journal Review (Slice 03 & Discovery)
 
