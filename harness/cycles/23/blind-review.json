@@ -1,0 +1,47 @@
+{
+  "cycle": "23",
+  "reviews": [
+    {
+      "item": "item-01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Submit the task again with a new, unused request ID.",
+      "notes": "Clearly explains that request ID req-1 was already used with different input and instructs the user to submit a fresh request ID."
+    },
+    {
+      "item": "item-02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Speak aloud or enter a non-empty transcript and send it again.",
+      "notes": "Clearly indicates a non-empty transcript is required before sending and tells the user to speak or enter text."
+    },
+    {
+      "item": "item-02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session before submitting a spoken turn.",
+      "notes": "Clearly explains the voice session is stopped (noting barge-in) and directs the user to start a new voice session."
+    },
+    {
+      "item": "item-02-010-unsupported",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry transcription choosing either 'voxlock' or 'rnnoise' as the input filter.",
+      "notes": "Clearly explains that 'bogus' is unsupported and lists the exact supported filter options ('voxlock' or 'rnnoise')."
+    },
+    {
+      "item": "item-02-012-stopped-stream",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session and open the WebSocket voice stream on that new session.",
+      "notes": "Clearly states the specific voice session is stopped and instructs the user to start a new voice session to continue."
+    },
+    {
+      "item": "item-02-010-unready",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry with the ready filter 'rnnoise', or inspect GET /api/voice/features and provide a valid 3-second mono 16kHz enrollment sample before using 'voxlock'.",
+      "notes": "Clearly states why 'voxlock' is unready (missing or invalid enrollment sample) and gives a directly usable fallback ('rnnoise') plus sample format requirements and diagnostics endpoint, though it does not name the exact upload endpoint for providing the enrollment sample."
+    },
+    {
+      "item": "item-03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Enter both a non-empty title and a non-empty summary and submit the knowledge note again.",
+      "notes": "Clearly communicates that both a non-empty title and summary are required to capture a knowledge note."
+    }
+  ]
+}

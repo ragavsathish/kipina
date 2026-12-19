@@ -1,0 +1,80 @@
+{
+  "item-01-008": {
+    "itemId": "item-01-008",
+    "userGoal": "Reuse an existing task requestId with a different instruction.",
+    "httpStatus": 409,
+    "body": {
+      "error": "Request ID req-1 was already used with different input. Submit a fresh request ID for new work.",
+      "offers": [
+        "AdmitTask"
+      ]
+    }
+  },
+  "item-02-005": {
+    "itemId": "item-02-005",
+    "userGoal": "Submit a blank spoken transcript to an active voice session.",
+    "httpStatus": 400,
+    "body": {
+      "error": "Speak or enter a nonempty transcript before sending."
+    }
+  },
+  "item-02-004": {
+    "itemId": "item-02-004",
+    "userGoal": "Submit a spoken turn to a voice session that has already been stopped.",
+    "httpStatus": 409,
+    "body": {
+      "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  "item-02-010-unsupported": {
+    "itemId": "item-02-010",
+    "case": "unsupported_filter",
+    "userGoal": "Transcribe voice audio using an unsupported input audio filter (\"bogus\").",
+    "httpStatus": 400,
+    "body": {
+      "error": "Input filter bogus is not supported; choose voxlock or rnnoise.",
+      "provider": "parakeet"
+    }
+  },
+  "item-02-012-stopped-stream": {
+    "itemId": "item-02-012",
+    "case": "stopped_voice_session_stream",
+    "userGoal": "Open a continuous WebSocket voice stream on a stopped voice session.",
+    "httpStatus": 409,
+    "body": {
+      "error": "Voice session is stopped (diag-session-6). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  "item-02-010-unready": {
+    "itemId": "item-02-010",
+    "case": "unready_voxlock_filter",
+    "userGoal": "Transcribe voice audio with VoxLock when enrollment sample is missing or unready.",
+    "httpStatus": 503,
+    "body": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.",
+      "provider": "parakeet",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  },
+  "item-03-003": {
+    "itemId": "item-03-003",
+    "userGoal": "Capture a personal knowledge note with a blank title and summary.",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a nonempty title and summary to capture a knowledge note."
+    }
+  }
+}
