@@ -1,36 +1,53 @@
-"""Unit & HTTP integration tests for Kipinä's private Parakeet/Kokoro voice sidecar."""
+"""Unit & HTTP integration tests for Kipinä's private Parakeet/Kokoro + VoxLock/RNNoise sidecar."""
 from __future__ import annotations
 
 import contextlib
 import io
 import json
 import os
+import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
+import audio_filter
+import fetch_voxlock_model
 import mlx_client
 import pipecat_voice
 
 
-def make_synthetic_wav(duration_ms: int = 100, rate: int = 16000) -> bytes:
+def make_synthetic_wav(duration_ms: int = 100, rate: int = 16000, amp: int = 1000) -> bytes:
     """Generate a valid mono 16-bit PCM WAV payload in memory."""
     frames = int(rate * duration_ms / 1000)
+    sample = int(amp).to_bytes(2, byteorder="little", signed=True)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as dst:
         dst.setnchannels(1)
         dst.setsampwidth(2)
         dst.setframerate(rate)
-        dst.writeframes(b"\x01\x00" * frames)
+        dst.writeframes(sample * frames)
     return buf.getvalue()
+
+
+def _create_voxlock_fixture(root: Path, sample_duration_ms: int = 3200) -> tuple[Path, Path]:
+    model_dir = root / "models"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    (model_dir / "enroll.onnx").write_bytes(b"fake-enroll-onnx")
+    (model_dir / "chunk_int8.onnx").write_bytes(b"fake-chunk-onnx")
+    (model_dir / "provenance.json").write_text(json.dumps({"revision": "pinned"}), encoding="utf-8")
+    sample_path = root / "owner-sample.wav"
+    sample_path.write_bytes(make_synthetic_wav(duration_ms=sample_duration_ms))
+    return model_dir, sample_path
 
 
 class _FakeMlxBroker(BaseHTTPRequestHandler):
     token = "test-private-broker-token-0123456789abcdef"
     expected_text = "parakeet private transcription ok"
+    calls = 0
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         return None
@@ -45,6 +62,7 @@ class _FakeMlxBroker(BaseHTTPRequestHandler):
             self.send_response(401)
             self.end_headers()
             return
+        _FakeMlxBroker.calls += 1
         if self.path == "/v1/audio/transcriptions":
             out = json.dumps({"text": self.expected_text}).encode("utf-8")
             self.send_response(200)
@@ -67,6 +85,21 @@ class _FakeMlxBroker(BaseHTTPRequestHandler):
 class VoiceSidecarTest(unittest.TestCase):
     def setUp(self) -> None:
         self._old_env = dict(os.environ)
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp_root = Path(self._tmp.name)
+        self.model_dir, self.sample_path = _create_voxlock_fixture(self.tmp_root)
+        _FakeMlxBroker.calls = 0
+        self.filter_invocations: list[str] = []
+
+        def _fake_runner(name: str):
+            def _run(wav: bytes) -> tuple[bytes, dict[str, object]]:
+                self.filter_invocations.append(name)
+                return wav, {"suppressionDb": 6.5, "droppedChunks": 0}
+            return _run
+
+        audio_filter.register_filter_runner("voxlock", _fake_runner("voxlock"))
+        audio_filter.register_filter_runner("rnnoise", _fake_runner("rnnoise"))
+
         self.broker = ThreadingHTTPServer(("127.0.0.1", 0), _FakeMlxBroker)
         self.broker_port = self.broker.server_address[1]
         self.broker_thread = threading.Thread(target=self.broker.serve_forever, daemon=True)
@@ -77,6 +110,9 @@ class VoiceSidecarTest(unittest.TestCase):
         os.environ["KIPINA_STT_MODEL"] = "parakeet-tdt-0.6b-v3"
         os.environ["KIPINA_TTS_MODEL"] = "kokoro"
         os.environ["KIPINA_VOICE_SIDECAR_TOKEN"] = "internal-sidecar-secret"
+        os.environ["VOICE_INPUT_FILTER"] = "voxlock"
+        os.environ["VOXLOCK_MODEL_PATH"] = str(self.model_dir)
+        os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.sample_path)
 
         self.sidecar = pipecat_voice.create_server("127.0.0.1", 0)
         self.sidecar_port = self.sidecar.server_address[1]
@@ -84,21 +120,41 @@ class VoiceSidecarTest(unittest.TestCase):
         self.sidecar_thread.start()
 
     def tearDown(self) -> None:
+        audio_filter.reset_filter_runners()
         self.sidecar.shutdown()
         self.sidecar.server_close()
         self.broker.shutdown()
         self.broker.server_close()
+        self._tmp.cleanup()
         os.environ.clear()
         os.environ.update(self._old_env)
 
-    def _post(self, path: str, body: bytes, content_type: str, token: str | None = "internal-sidecar-secret") -> tuple[int, bytes, str]:
-        headers = {"Content-Type": content_type}
-        if token is not None:
-            headers["X-Voice-Sidecar-Token"] = token
+    def _get(self, path: str, token: str | None = "internal-sidecar-secret") -> tuple[int, bytes]:
+        headers = {"X-Voice-Sidecar-Token": token} if token is not None else {}
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.sidecar_port}{path}", headers=headers, method="GET"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status, resp.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read()
+
+    def _post(
+        self,
+        path: str,
+        body: bytes,
+        content_type: str,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[int, bytes, str]:
+        merged = {"Content-Type": content_type, "X-Voice-Sidecar-Token": "internal-sidecar-secret"}
+        if headers is not None:
+            merged.update(headers)
+        merged = {k: v for k, v in merged.items() if v is not None}
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.sidecar_port}{path}",
             data=body,
-            headers=headers,
+            headers=merged,
             method="POST",
         )
         try:
@@ -106,6 +162,23 @@ class VoiceSidecarTest(unittest.TestCase):
                 return resp.status, resp.read(), resp.headers.get("Content-Type", "")
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read(), exc.headers.get("Content-Type", "")
+
+    def test_features_exposes_readiness_without_leaking_paths(self) -> None:
+        status_unauth, _ = self._get("/api/features", token=None)
+        self.assertEqual(status_unauth, 401)
+        status, body = self._get("/api/features")
+        self.assertEqual(status, 200)
+        text = body.decode("utf-8")
+        data = json.loads(text)
+        self.assertTrue(data["audioLocalOnly"])
+        self.assertEqual(data["sttProvider"], "parakeet")
+        self.assertFalse(data["whisperFallbackEnabled"])
+        self.assertEqual(data["audioFilter"]["name"], "voxlock")
+        self.assertTrue(data["audioFilter"]["ready"])
+        self.assertEqual(data["audioFilter"]["supported"], ["voxlock", "rnnoise"])
+        self.assertEqual(data["audioFilter"]["readiness"], {"voxlock": True, "rnnoise": True})
+        self.assertNotIn(str(self.tmp_root), text)
+        self.assertNotIn("owner-sample.wav", text)
 
     def test_parakeet_transcribe_raw_wav_and_no_logging(self) -> None:
         wav = make_synthetic_wav()
@@ -116,11 +189,89 @@ class VoiceSidecarTest(unittest.TestCase):
         data = json.loads(body.decode("utf-8"))
         self.assertEqual(data["text"], _FakeMlxBroker.expected_text)
         self.assertEqual(data["provider"], "parakeet")
+        self.assertEqual(data["inputFilter"], "voxlock")
+        self.assertEqual(data["filterMetrics"]["suppressionDb"], 6.5)
+        self.assertEqual(self.filter_invocations, ["voxlock"])
         self.assertNotIn(_FakeMlxBroker.expected_text, stdout_buf.getvalue())
         self.assertNotIn(_FakeMlxBroker.expected_text, stderr_buf.getvalue())
 
+    def test_transcribe_routes_through_rnnoise_when_requested(self) -> None:
+        status, body, _ = self._post(
+            "/api/transcribe",
+            make_synthetic_wav(),
+            "audio/wav",
+            {"X-Voice-Input-Filter": "rnnoise"},
+        )
+        self.assertEqual(status, 200)
+        data = json.loads(body.decode("utf-8"))
+        self.assertEqual(data["inputFilter"], "rnnoise")
+        self.assertEqual(self.filter_invocations, ["rnnoise"])
+        self.assertIn("latencyMs", data["filterMetrics"])
+
+    def test_unsupported_filter_returns_400_without_calling_broker(self) -> None:
+        status, body, _ = self._post(
+            "/api/transcribe",
+            make_synthetic_wav(),
+            "audio/wav",
+            {"X-Voice-Input-Filter": "bogus"},
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("not supported", json.loads(body.decode("utf-8"))["error"].lower())
+        self.assertEqual(_FakeMlxBroker.calls, 0)
+
+    def test_unready_voxlock_missing_sample_or_model_returns_503_no_bypass(self) -> None:
+        os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.tmp_root / "missing.wav")
+        s1, b1 = self._get("/api/features")
+        self.assertEqual(s1, 200)
+        self.assertFalse(json.loads(b1.decode("utf-8"))["audioFilter"]["readiness"]["voxlock"])
+        status, body, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
+        self.assertEqual(status, 503)
+        self.assertIn("not ready", json.loads(body.decode("utf-8"))["error"].lower())
+        self.assertEqual(_FakeMlxBroker.calls, 0)
+
+        short_sample = self.tmp_root / "short.wav"
+        short_sample.write_bytes(make_synthetic_wav(duration_ms=1000))
+        os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(short_sample)
+        s_short, _, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
+        self.assertEqual(s_short, 503)
+
+        os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.sample_path)
+        os.environ["VOXLOCK_MODEL_PATH"] = str(self.tmp_root / "no-models")
+        s_model, _, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
+        self.assertEqual(s_model, 503)
+        self.assertEqual(_FakeMlxBroker.calls, 0)
+
+    def test_offer_validates_filter_and_echoes_selected_filter(self) -> None:
+        ok_status, ok_body, _ = self._post(
+            "/api/offer",
+            json.dumps({"sdp": "v=0\r\n", "voiceSessionId": "vs-1", "inputFilter": "rnnoise"}).encode("utf-8"),
+            "application/json",
+        )
+        self.assertEqual(ok_status, 200)
+        self.assertEqual(json.loads(ok_body.decode("utf-8"))["inputFilter"], "rnnoise")
+
+        bad_status, _, _ = self._post(
+            "/api/offer",
+            json.dumps({"sdp": "v=0\r\n", "inputFilter": "invalid"}).encode("utf-8"),
+            "application/json",
+        )
+        self.assertEqual(bad_status, 400)
+
+        os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.tmp_root / "missing.wav")
+        unready_status, _, _ = self._post(
+            "/api/offer",
+            json.dumps({"sdp": "v=0\r\n", "inputFilter": "voxlock"}).encode("utf-8"),
+            "application/json",
+        )
+        self.assertEqual(unready_status, 503)
+
     def test_sidecar_denies_unauthorized_caller(self) -> None:
-        status, _, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav", token=None)
+        status, _, _ = self._post(
+            "/api/transcribe",
+            make_synthetic_wav(),
+            "audio/wav",
+            {"X-Voice-Sidecar-Token": ""},
+        )
         self.assertEqual(status, 401)
 
     def test_stopped_broker_returns_503_without_whisper_fallback(self) -> None:
@@ -153,6 +304,24 @@ class VoiceSidecarTest(unittest.TestCase):
             mlx_client.validate_broker_url("http://host.docker.internal:8787/v1"),
             "http://host.docker.internal:8787/v1",
         )
+
+    def test_audio_filter_sha256_pins_and_runner_exception_fails_closed(self) -> None:
+        self.assertEqual(
+            fetch_voxlock_model.PINNED_FILES["enroll.onnx"],
+            "86645cba23f207def0b31a6e74a615d3b7a813b4fdf957c53b3af2905ba2ffd3",
+        )
+        self.assertEqual(
+            fetch_voxlock_model.PINNED_FILES["chunk_int8.onnx"],
+            "f0d2b0aaf95affe8894ea008d0105be4f5f5354f7244835534c31b1a7dd4699a",
+        )
+
+        def _boom(_wav: bytes) -> tuple[bytes, dict[str, object]]:
+            raise RuntimeError("boom")
+
+        audio_filter.register_filter_runner("rnnoise", _boom)
+        with self.assertRaises(mlx_client.VoiceClientError) as ctx:
+            audio_filter.filter_wav_bytes(make_synthetic_wav(), "rnnoise")
+        self.assertEqual(ctx.exception.status, 503)
 
 
 if __name__ == "__main__":

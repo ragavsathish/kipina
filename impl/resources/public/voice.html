@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Kipinä private voice workspace powered by local Apple Silicon Parakeet STT and Kokoro TTS.">
+  <meta name="description" content="Kipinä private voice workspace powered by local Apple Silicon Parakeet STT, Kokoro TTS, and VoxLock/RNNoise filtering.">
   <title>Kipinä Voice — Local Speech Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600;700&display=swap">
@@ -21,6 +21,7 @@
     </div>
     <nav class="header-actions" aria-label="Voice navigation">
       <span class="status-pill" id="phasePill"><span class="status-dot" id="phaseDot"></span><span id="phaseLabel">READY</span></span>
+      <span class="filter-badge" id="filterReadinessBadge">VoxLock · UNKNOWN</span>
       <button type="button" class="btn" data-theme-toggle>Light</button>
       <a class="btn" href="/">Workspace</a>
       <a class="btn active" href="/voice">Voice</a>
@@ -38,9 +39,18 @@
 
   <main class="voice-shell">
     <section class="live-canvas" aria-label="Live voice response">
-      <div>
-        <div class="eyebrow">Live response</div>
-        <h2 style="margin:6px 0 0;font-size:17px" id="canvasHeadline">Interactive voice canvas</h2>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div>
+          <div class="eyebrow">Live response</div>
+          <h2 style="margin:6px 0 0;font-size:17px" id="canvasHeadline">Interactive voice canvas</h2>
+        </div>
+        <div class="filter-controls">
+          <label for="inputFilterSelect" style="font-size:11.5px;color:var(--text-muted)">Input filter</label>
+          <select id="inputFilterSelect" class="filter-select" aria-label="Input audio filter">
+            <option value="voxlock">VoxLock (target speaker)</option>
+            <option value="rnnoise">RNNoise (noise suppression)</option>
+          </select>
+        </div>
       </div>
 
       <div class="voice-flow" id="voiceFlow">
@@ -82,12 +92,33 @@
       </div>
     </section>
 
+    <section class="panel diagnostics-card" aria-label="Audio diagnostics">
+      <form toolname="readVoiceDiagnostics" id="readVoiceDiagnostics" class="diagnostics-head">
+        <div>
+          <div class="eyebrow">Audio diagnostics</div>
+          <div style="font-size:12px;color:var(--text-muted)">Up to 5 most recent sessions (payload-free metrics only)</div>
+        </div>
+        <button type="submit" class="btn">Refresh diagnostics</button>
+        <div role="alert" class="alert-msg" style="width:100%;margin:0"></div>
+      </form>
+      <div id="diagnosticsList" class="diagnostics-list">
+        <div class="rail-empty">No audio diagnostics recorded yet.</div>
+      </div>
+    </section>
+
     <details class="dev-tools">
       <summary>Manual session &amp; WebMCP voice tools</summary>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px">
         <form toolname="startVoiceSession" id="startVoiceSession" class="panel">
           <div class="field"><label>Conversation<input name="conversationId" aria-label="Conversation"></label></div>
           <div class="field"><label>Context<input name="contextId" aria-label="Context" placeholder="Optional registered context"></label></div>
+          <div class="field">
+            <label>Input filter<input name="inputFilter" list="inputFilterOptions" value="voxlock" aria-label="Input filter" placeholder="voxlock or rnnoise"></label>
+            <datalist id="inputFilterOptions">
+              <option value="voxlock"></option>
+              <option value="rnnoise"></option>
+            </datalist>
+          </div>
           <button type="submit" class="btn primary">Start voice</button>
           <div role="alert" class="alert-msg"></div>
         </form>

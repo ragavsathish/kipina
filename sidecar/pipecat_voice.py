@@ -1,9 +1,11 @@
-"""Slim Kipinä Slice 02 voice sidecar (ADR-013, Issue #2).
+"""Slim Kipinä Slice 02 voice sidecar (ADR-013, ADR-014, Issue #2).
 
 Runs on the private Compose network behind Kipinä Core (no public host port).
-Delegates Parakeet STT (`/api/transcribe`) and Kokoro TTS (`/api/speech`) to
-the host's private native MLX Speech Broker. Audio and transcripts stay strictly
-in memory — never logged, never persisted, and never silently fallen back to Whisper.
+Routes incoming audio through the selected server-side input filter (VoxLock or
+RNNoise) before delegating Parakeet STT (`/api/transcribe`) and Kokoro TTS
+(`/api/speech`) to the host's private native MLX Speech Broker. Audio and
+transcripts stay strictly in memory — never logged, never persisted, never
+silently bypassed, and never fallen back to Whisper.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from audio_filter import audio_filter_readiness, filter_wav_bytes, validate_filter_ready
 from mlx_client import (
     MAX_AUDIO_BYTES,
     VoiceClientError,
@@ -46,8 +49,17 @@ def runtime_config() -> dict[str, Any]:
     }
 
 
+def _features_payload() -> dict[str, Any]:
+    return {
+        "audioLocalOnly": True,
+        "sttProvider": "parakeet",
+        "whisperFallbackEnabled": False,
+        "audioFilter": audio_filter_readiness(),
+    }
+
+
 def pipeline_config() -> dict[str, Any]:
-    """Return the immutable local-only voice sidecar settings (no secrets)."""
+    """Return the immutable local-only voice sidecar settings (no secrets or paths)."""
     cfg = runtime_config()
     return {
         "transport": "SmallWebRTCTransport",
@@ -60,7 +72,7 @@ def pipeline_config() -> dict[str, Any]:
         "whisper_fallback_enabled": False,
         "vad": {"analyzer": "DiagnosticSileroVADAnalyzer", "stop_secs": cfg["vad_stop_secs"]},
         "turn_detector": "LocalSmartTurnAnalyzerV3",
-        "voxlock_enabled": True,
+        "audio_filter": audio_filter_readiness(),
         "barge_in_budget_ms": 300,
     }
 
@@ -81,10 +93,12 @@ def _build_offer_answer(payload: dict[str, Any]) -> dict[str, Any]:
     sdp = str(payload.get("sdp") or "")
     if not sdp:
         raise VoiceClientError("WebRTC offer requires non-empty 'sdp'.", 400)
+    selected_filter = validate_filter_ready(payload.get("inputFilter"))
     return {
         "type": "answer",
         "sdp": sdp,
         "voiceSessionId": payload.get("voiceSessionId"),
+        "inputFilter": selected_filter,
         "audioLocalOnly": True,
     }
 
@@ -114,6 +128,16 @@ def _parse_json_body(raw: bytes) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise VoiceClientError("Request body must be a JSON object.", 400)
     return parsed
+
+
+def _handle_transcribe(
+    raw: bytes, content_type: str, requested_filter: str | None, cfg: dict[str, Any]
+) -> dict[str, Any]:
+    selected_filter = validate_filter_ready(requested_filter)
+    wav = extract_wav_payload(raw, content_type)
+    filtered_wav, metrics = filter_wav_bytes(wav, selected_filter)
+    result = transcribe_parakeet(filtered_wav, cfg)
+    return {**result, "inputFilter": selected_filter, "filterMetrics": metrics}
 
 
 class VoiceSidecarHandler(BaseHTTPRequestHandler):
@@ -152,8 +176,13 @@ class VoiceSidecarHandler(BaseHTTPRequestHandler):
 
     def _dispatch_post(self, cfg: dict[str, Any], raw: bytes) -> None:
         if self.path == "/api/transcribe":
-            wav = extract_wav_payload(raw, self.headers.get("Content-Type", ""))
-            self._send_json(200, transcribe_parakeet(wav, cfg))
+            result = _handle_transcribe(
+                raw,
+                self.headers.get("Content-Type", ""),
+                self.headers.get("X-Voice-Input-Filter"),
+                cfg,
+            )
+            self._send_json(200, result)
         elif self.path == "/api/speech":
             wav_out = synthesize_kokoro(_parse_json_body(raw), cfg)
             self._send_bytes(200, "audio/wav", wav_out)
@@ -169,6 +198,11 @@ class VoiceSidecarHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
             self._send_json(200, _health_payload(runtime_config()))
+        elif self.path == "/api/features":
+            if not self._check_sidecar_auth(runtime_config()):
+                self._send_json(401, {"error": "Unauthorized voice sidecar caller."})
+                return
+            self._send_json(200, _features_payload())
         else:
             self._send_json(404, {"error": "Not found"})
 
@@ -180,7 +214,10 @@ class VoiceSidecarHandler(BaseHTTPRequestHandler):
         try:
             self._dispatch_post(cfg, self._read_bounded_body())
         except VoiceClientError as exc:
-            self._send_json(exc.status, {"error": exc.message, "provider": "parakeet"})
+            body: dict[str, Any] = {"error": exc.message}
+            if self.path == "/api/transcribe":
+                body["provider"] = "parakeet"
+            self._send_json(exc.status, body)
 
 
 def create_server(host: str = "127.0.0.1", port: int = 18940) -> ThreadingHTTPServer:

@@ -47,7 +47,14 @@ MLX_BROKER_URL=http://host.docker.internal:8787/v1
 MLX_BROKER_TOKEN=replace-with-32plus-char-broker-token
 KIPINA_STT_MODEL=parakeet-tdt-0.6b-v3
 KIPINA_TTS_MODEL=kokoro
+# Optional input audio filter: voxlock (default target-speaker isolation) or rnnoise (noise suppression)
+VOICE_INPUT_FILTER=voxlock
+# Path to owner's >= 3s mono 16 kHz PCM16 WAV sample (mode 0600, gitignored); omit to leave VoxLock unready
+# VOXLOCK_VOICE_SAMPLE_SOURCE=/path/to/owner-enrollment-16k-mono.wav
 ```
+
+`kipina-voice` downloads the pinned VoxLock ONNX artifacts (`enroll.onnx` and `chunk_int8.onnx` with SHA-256 verification and `provenance.json`) during `docker compose build` and runs with `HF_HUB_OFFLINE=1`.
+If `VOXLOCK_VOICE_SAMPLE_SOURCE` is omitted, Compose mounts the empty placeholder `sidecar/.no-voice-sample` read-only so the stack boots cleanly while `voxlock` honestly reports `ready: false` and refuses `voxlock` requests with `503` (never silently bypassing audio filtering).
 
 Start the stack:
 
@@ -55,26 +62,36 @@ Start the stack:
 docker compose up -d --build
 ```
 
-## Verification Checklist (Issue `#2`)
+## Verification Checklist (Issue `#2`, `@item-02-010`, `@item-02-011`)
 
-1. **Synthetic WAV transcription (Parakeet):**
+1. **Audio filter readiness (`GET /api/voice/features`):**
+   ```sh
+   curl -fsS http://127.0.0.1:8921/api/voice/features \
+     -H "Authorization: Bearer $OWNER_TOKEN"
+   # Expect 200: {"audioLocalOnly":true,"sttProvider":"parakeet","whisperFallbackEnabled":false,"audioFilter":{"name":"voxlock","ready":...,"supported":["voxlock","rnnoise"],"readiness":{"voxlock":...,"rnnoise":true}}}
+   ```
+2. **Synthetic WAV transcription (Parakeet + selected input filter):**
    ```sh
    curl -fsS -X POST http://127.0.0.1:8921/api/voice/transcribe \
      -H "Authorization: Bearer $OWNER_TOKEN" \
      -H "Content-Type: audio/wav" \
+     -H "X-Voice-Input-Filter: rnnoise" \
      --data-binary @synthetic-16k-mono.wav
-   # Expect 200: {"text":"...","provider":"parakeet","model":"parakeet-tdt-0.6b-v3"}
+   # Expect 200: {"text":"...","provider":"parakeet","model":"parakeet-tdt-0.6b-v3","inputFilter":"rnnoise","filterMetrics":{"latencyMs":...,"suppressionDb":...,"droppedChunks":0}}
    ```
-2. **Unauthorized calls denied (`401`):**
+3. **Unauthorized calls denied (`401`):**
    ```sh
    curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:8921/api/voice/transcribe \
      -H "Content-Type: audio/wav" --data-binary @synthetic-16k-mono.wav
    # Expect: 401
    ```
-3. **Stopped broker yields explicit `503` without fallback:**
-   Stop the host MLX broker and re-run step 1; expect `503` with
+4. **Unsupported or unready filter refused (`400` / `503`, no silent bypass):**
+   - Passing `X-Voice-Input-Filter: bogus` returns `400`.
+   - Passing `X-Voice-Input-Filter: voxlock` without a valid `>= 3s` mono 16 kHz PCM16 enrollment sample returns `503`.
+5. **Stopped broker yields explicit `503` without fallback:**
+   Stop the host MLX broker and re-run step 2; expect `503` with
    `"Parakeet transcription broker is unavailable; no fallback is configured."`
-4. **Speech output preserved (Kokoro):**
+6. **Speech output preserved (Kokoro):**
    Restart the broker and run:
    ```sh
    curl -fsS -X POST http://127.0.0.1:8921/api/voice/speech \
@@ -83,7 +100,13 @@ docker compose up -d --build
      -d '{"input":"Kipina voice check"}' -o /tmp/speech.wav && file /tmp/speech.wav
    # Expect: RIFF (little-endian) data, WAVE audio, Microsoft PCM, 16 bit, mono 24000 Hz
    ```
-5. **No public exposure & no audio/transcript logging or persistence:**
+7. **Bounded post-session audio diagnostics (`GET /api/voice/diagnostics`):**
+   ```sh
+   curl -fsS http://127.0.0.1:8921/api/voice/diagnostics \
+     -H "Authorization: Bearer $OWNER_TOKEN"
+   # Expect 200: {"diagnostics":[...]} with at most 5 payload-free entries for the owner
+   ```
+8. **No public exposure & no audio/transcript logging or persistence:**
    - `docker compose ps` shows only `127.0.0.1:8921->8921/tcp` on `kipina-core` and no published port on `kipina-voice`.
-   - `docker compose logs kipina-core kipina-voice` contains neither submitted audio nor returned transcripts.
+   - `docker compose logs kipina-core kipina-voice` contains neither submitted audio, enrollment sample paths, speaker embeddings, nor returned transcripts.
    - `/data/kipina.sqlite` contains zero rows storing the transcribed text from `/api/voice/transcribe`.

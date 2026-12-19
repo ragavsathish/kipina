@@ -52,6 +52,11 @@ services:
       MLX_BROKER_TOKEN: '${MLX_BROKER_TOKEN:-}'
       KIPINA_STT_MODEL: '${KIPINA_STT_MODEL:-parakeet-tdt-0.6b-v3}'
       KIPINA_TTS_MODEL: '${KIPINA_TTS_MODEL:-kokoro}'
+      VOICE_INPUT_FILTER: '${VOICE_INPUT_FILTER:-voxlock}'
+      VOXLOCK_MODEL_PATH: /app/models/voxlock
+      VOXLOCK_VOICE_SAMPLE_PATH: /run/secrets/voxlock-voice-sample
+    volumes:
+      - '${VOXLOCK_VOICE_SAMPLE_SOURCE:-./sidecar/.no-voice-sample}:/run/secrets/voxlock-voice-sample:ro'
     read_only: true
     cap_drop:
       - ALL

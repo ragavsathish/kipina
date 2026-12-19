@@ -37,10 +37,12 @@
 (defn- run-protocol! [task-id instruction proc]
   (let [writer (OutputStreamWriter. (.getOutputStream proc))
         reader (BufferedReader. (InputStreamReader. (.getInputStream proc)))
-        seqn (atom 0)]
-    (let [agent (start-session! writer reader seqn instruction)]
-      (consume-updates! reader task-id agent)
-      (.waitFor proc)
+        seqn (atom 0)
+        agent (start-session! writer reader seqn instruction)]
+    (consume-updates! reader task-id agent)
+    (let [exit (.waitFor proc)]
+      (when-not (zero? exit)
+        (throw (ex-info "ACP process exited non-zero" {:exit exit})))
       {:agent agent})))
 (defn- run-command! [task-id instruction cmd state]
   (if-let [proc (start-process! cmd state)]

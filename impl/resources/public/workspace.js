@@ -14,6 +14,8 @@
   const composerInput = el("composerInput");
   const composerAlert = el("composerAlert");
   const composerMicBtn = el("composerMicBtn");
+  const filterSelect = el("workspaceFilterSelect");
+  let selectedFilter = "voxlock";
 
   function setStatus(msg, kind = "") {
     composerAlert.textContent = msg || "";
@@ -143,6 +145,20 @@
     renderThread();
   }
 
+  async function loadVoiceFilterDefault() {
+    try {
+      const res = await apiFetch("/api/voice/features");
+      if (!res.ok) return;
+      const name = (await res.json()).audioFilter?.name;
+      if (name === "voxlock" || name === "rnnoise") {
+        selectedFilter = name;
+        if (filterSelect) filterSelect.value = name;
+      }
+    } catch (_err) {
+      // Optional sidecar metadata; ignore offline errors on workspace load.
+    }
+  }
+
   async function loadWorkspace() {
     const res = await apiFetch("/api/workspace");
     if (!res.ok) return;
@@ -154,6 +170,7 @@
     }
     renderSidebar();
     renderThread();
+    loadVoiceFilterDefault();
   }
 
   async function ensureActiveConversation(defaultTitle = "New session") {
@@ -280,7 +297,10 @@
     try {
       const res = await apiFetch("/api/voice/transcribe", {
         method: "POST",
-        headers: { "Content-Type": "audio/wav" },
+        headers: {
+          "Content-Type": "audio/wav",
+          "X-Voice-Input-Filter": selectedFilter,
+        },
         body: recorder.stop(),
       });
       const json = await res.json();
@@ -291,10 +311,17 @@
       const prefix = composerInput.value ? `${composerInput.value} ` : "";
       composerInput.value = prefix + (json.text || "");
       composerInput.focus();
-      setStatus(`Transcribed via ${json.provider} (${json.model}).`, "ok");
+      const usedFilter = json.inputFilter || selectedFilter;
+      setStatus(`Transcribed via ${json.provider} (${usedFilter}).`, "ok");
     } catch (err) {
       setStatus(err.message || "Transcription failed.", "error");
     }
+  }
+
+  if (filterSelect) {
+    filterSelect.onchange = () => {
+      selectedFilter = filterSelect.value || "voxlock";
+    };
   }
 
   composerMicBtn.onclick = () => (recording ? stopAndTranscribeMic() : startMicRecording());

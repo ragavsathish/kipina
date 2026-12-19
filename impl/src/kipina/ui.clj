@@ -14,11 +14,32 @@
         (when (string? raw) raw)
         (when (sequential? raw) (str/join ", " raw)))))
 
+(def ^:private color-aliases
+  {:bg :canvas
+   :surface :surface
+   :surface-raised :surface-raised
+   :border :border
+   :border-strong :border-strong
+   :text :text
+   :text-muted :text-muted
+   :accent :accent
+   :accent-strong :accent-strong
+   :accent-text :accent-text
+   :warning :warning
+   :danger :danger
+   :info :info
+   :focus :focus})
+
 (defn css-vars []
   (let [data (j/parse-string (slurp (tokens-file)) true)
         colors (:color data)
+        aliases (into {} (keep (fn [[alias src]]
+                                 (when-let [v (get colors src)]
+                                   [alias v]))
+                               color-aliases))
         flat (merge (dissoc data :color)
                     (into {} (map (fn [[k v]] [(keyword (str "color-" (name k))) v]) colors))
+                    aliases
                     {:color-primary (get colors :accent)})]
     (apply str
            (for [[k v] flat

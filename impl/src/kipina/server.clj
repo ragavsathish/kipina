@@ -70,23 +70,39 @@
       "/api/voice/speech" (voice-routes/speech p)
       nil)))
 
+(defn- voice-direct-route [r owner]
+  (let [uri (:uri r)
+        method (:request-method r)]
+    (cond
+      (and (= uri "/api/voice/transcribe") (= method :post)) (voice-routes/transcribe r)
+      (and (= uri "/api/voice/features") (= method :get)) (voice-routes/features)
+      (and (= uri "/api/voice/diagnostics") (= method :get)) (voice-routes/diagnostics owner)
+      :else nil)))
+
 (defn- api-route [r owner]
-  (if (and (= (:uri r) "/api/voice/transcribe") (= :post (:request-method r)))
-    (voice-routes/transcribe r)
-    (let [p (body r)]
-      (or (knowledge-route r owner p)
-          (voice-json-route r p)
-          (conversation r owner p)
-          (voice-routes/handle r owner p)
-          (task-route r owner p)
-          (response 404 {:error "Not found"})))))
+  (or (voice-direct-route r owner)
+      (let [p (body r)]
+        (or (knowledge-route r owner p)
+            (voice-json-route r p)
+            (conversation r owner p)
+            (voice-routes/handle r owner p)
+            (task-route r owner p)
+            (response 404 {:error "Not found"})))))
+
+(defn- unauthenticated-message [uri method]
+  (cond
+    (and (str/starts-with? uri "/api/knowledge") (= method :post))
+    "Sign in as the workspace owner to capture knowledge notes."
+    (str/starts-with? uri "/api/knowledge")
+    "Sign in as the workspace owner to search knowledge notes."
+    (= uri "/api/voice/diagnostics")
+    "Sign in as the workspace owner to view audio diagnostics."
+    (and (re-matches #"/api/conversations/[^/]+/voice" uri) (= method :post))
+    "Sign in as the workspace owner to start a voice session."
+    :else "Unauthenticated"))
+
 (defn- unauthenticated [request]
-  (let [knowledge? (str/starts-with? (:uri request) "/api/knowledge")
-        post? (= :post (:request-method request))]
-    (response 401 {:error (cond
-                            (and knowledge? post?) "Sign in as the workspace owner to capture knowledge notes."
-                            knowledge? "Sign in as the workspace owner to search knowledge notes."
-                            :else "Unauthenticated")})))
+  (response 401 {:error (unauthenticated-message (:uri request) (:request-method request))}))
 
 (defn route [r]
   (let [uri (:uri r)]

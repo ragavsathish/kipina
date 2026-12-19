@@ -76,7 +76,13 @@
       <div class="composer-dock">
         <div class="composer-inner">
           <div class="composer-meta">
-            <span id="composerMeta">TEXT · VOICE (Parakeet local STT)</span>
+            <span class="filter-controls">
+              <span id="composerMeta">TEXT · VOICE (Parakeet local STT)</span>
+              <select id="workspaceFilterSelect" class="filter-select" aria-label="Input audio filter" style="height:24px;font-size:11px">
+                <option value="voxlock">voxlock</option>
+                <option value="rnnoise">rnnoise</option>
+              </select>
+            </span>
             <span id="composerAlert" role="alert" class="alert-msg" style="margin:0"></span>
           </div>
           <form toolname="submitTurn" id="submitTurn" class="composer-bar">

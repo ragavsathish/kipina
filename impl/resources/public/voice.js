@@ -4,6 +4,8 @@
   let recording = false;
   let sessionId = null;
   let conversationId = null;
+  let selectedFilter = "voxlock";
+  let readiness = {};
 
   const el = (id) => document.getElementById(id);
   const phaseLabel = el("phaseLabel");
@@ -18,6 +20,11 @@
   const filesUsed = el("filesUsed");
   const voiceFlow = el("voiceFlow");
   const liveExchange = el("liveExchange");
+  const filterSelect = el("inputFilterSelect");
+  const filterBadge = el("filterReadinessBadge");
+  const diagList = el("diagnosticsList");
+
+  const FILTER_LABELS = { voxlock: "VoxLock", rnnoise: "RNNoise" };
 
   async function postJson(url, body) {
     const res = await apiFetch(url, {
@@ -49,10 +56,102 @@
     voiceAlert.className = "alert-msg" + (kind ? ` ${kind}` : "");
   }
 
+  function updateFilterBadge() {
+    const label = FILTER_LABELS[selectedFilter] || selectedFilter;
+    const isReady = readiness[selectedFilter];
+    if (isReady === true) {
+      filterBadge.textContent = `${label} · READY`;
+      filterBadge.className = "filter-badge ready";
+    } else if (isReady === false) {
+      filterBadge.textContent = `${label} · UNREADY`;
+      filterBadge.className = "filter-badge unready";
+    } else {
+      filterBadge.textContent = `${label} · UNKNOWN`;
+      filterBadge.className = "filter-badge";
+    }
+  }
+
+  function isSupportedFilter(value) {
+    return value === "voxlock" || value === "rnnoise";
+  }
+
+  function syncFilterInputs(value) {
+    selectedFilter = value || "voxlock";
+    if (filterSelect && isSupportedFilter(selectedFilter)) {
+      filterSelect.value = selectedFilter;
+    }
+    const formInput = document.querySelector("#startVoiceSession [name=inputFilter]");
+    if (formInput) formInput.value = selectedFilter;
+    updateFilterBadge();
+  }
+
   function syncForms() {
     document.querySelector("#startVoiceSession [name=conversationId]").value = conversationId || "";
+    document.querySelector("#startVoiceSession [name=inputFilter]").value = selectedFilter;
     document.querySelector("#submitSpokenTurn [name=voiceSessionId]").value = sessionId || "";
     document.querySelector("#stopVoiceSession [name=voiceSessionId]").value = sessionId || "";
+  }
+
+  function formatMetric(label, val, unit) {
+    return val == null ? "" : `<span>${label}: ${esc(val)}${unit}</span>`;
+  }
+
+  function renderDiagnosticRow(item) {
+    const filter = FILTER_LABELS[item.inputFilter] || item.inputFilter || "unknown";
+    const shortId = String(item.voiceSessionId || "").slice(0, 8);
+    const metrics = [
+      `<span>Duration: ${esc(item.durationMs ?? 0)} ms</span>`,
+      `<span>Dropped: ${esc(item.droppedChunks ?? 0)}</span>`,
+      formatMetric("Latency", item.latencyMs, " ms"),
+      formatMetric("Suppression", item.suppressionDb, " dB"),
+    ].filter(Boolean).join("");
+    return `<div class="diag-row">
+      <div><strong>${esc(filter)}</strong> · <span style="color:var(--text-muted)">${esc(shortId)}</span></div>
+      <div class="diag-meta">${metrics}</div>
+    </div>`;
+  }
+
+  function renderDiagnostics(items) {
+    if (!items.length) {
+      diagList.innerHTML = `<div class="rail-empty">No audio diagnostics recorded yet.</div>`;
+      return;
+    }
+    diagList.innerHTML = items.slice(0, 5).map(renderDiagnosticRow).join("");
+  }
+
+  async function loadVoiceFeatures() {
+    try {
+      const res = await apiFetch("/api/voice/features");
+      if (!res.ok) {
+        readiness = { [selectedFilter]: false };
+        updateFilterBadge();
+        return;
+      }
+      const af = (await res.json()).audioFilter || {};
+      readiness = af.readiness || { [af.name || "voxlock"]: Boolean(af.ready) };
+      if (af.name) syncFilterInputs(af.name);
+      else updateFilterBadge();
+    } catch (_err) {
+      updateFilterBadge();
+    }
+  }
+
+  async function loadDiagnostics() {
+    const res = await apiFetch("/api/voice/diagnostics");
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || "Sign in as the workspace owner to view audio diagnostics.");
+    const items = json.diagnostics || [];
+    renderDiagnostics(items);
+    return items.length;
+  }
+
+  async function hydrateOnAuth() {
+    await loadVoiceFeatures();
+    try {
+      await loadDiagnostics();
+    } catch (_err) {
+      // Auth banner handles unauthenticated state without requesting mic access.
+    }
   }
 
   async function resolveConversationId() {
@@ -72,9 +171,14 @@
   }
 
   function voiceSessionPayload() {
-    const input = document.querySelector("#startVoiceSession [name=contextId]");
-    const ctx = input ? input.value.trim() : "";
-    return ctx ? { contextId: ctx } : {};
+    const ctxInput = document.querySelector("#startVoiceSession [name=contextId]");
+    const filterInput = document.querySelector("#startVoiceSession [name=inputFilter]");
+    const ctx = ctxInput ? ctxInput.value.trim() : "";
+    const inputFilter = filterInput ? filterInput.value.trim() : selectedFilter;
+    const payload = {};
+    if (ctx) payload.contextId = ctx;
+    if (inputFilter) payload.inputFilter = inputFilter;
+    return payload;
   }
 
   async function ensureVoiceSession() {
@@ -83,6 +187,7 @@
     const { res, json } = await postJson(`/api/conversations/${encodeURIComponent(convId)}/voice`, voiceSessionPayload());
     if (!res.ok) throw new Error(json.error || "Unable to start voice session.");
     sessionId = json.voiceSessionId || json.id;
+    if (json.inputFilter) syncFilterInputs(json.inputFilter);
     syncForms();
     return sessionId;
   }
@@ -109,14 +214,18 @@
   async function transcribeAudio(wavBlob) {
     const res = await apiFetch("/api/voice/transcribe", {
       method: "POST",
-      headers: { "Content-Type": "audio/wav" },
+      headers: {
+        "Content-Type": "audio/wav",
+        "X-Voice-Input-Filter": selectedFilter,
+      },
       body: wavBlob,
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || "Parakeet transcription broker unavailable.");
     const transcript = (json.text || "").trim();
     if (!transcript) throw new Error("No speech detected in audio.");
-    setAlert(`Parakeet (${json.model}) transcribed cleanly.`, "ok");
+    const usedFilter = json.inputFilter || selectedFilter;
+    setAlert(`Parakeet (${json.model}, ${usedFilter}) transcribed cleanly.`, "ok");
     return transcript;
   }
 
@@ -178,6 +287,17 @@
     setPhase("READY", "Stopped — ready when you are");
   };
 
+  if (filterSelect) {
+    filterSelect.onchange = () => syncFilterInputs(filterSelect.value);
+  }
+  const formFilterInput = document.querySelector("#startVoiceSession [name=inputFilter]");
+  if (formFilterInput) {
+    formFilterInput.onchange = () => {
+      selectedFilter = formFilterInput.value.trim() || "voxlock";
+      updateFilterBadge();
+    };
+  }
+
   function bindToolForm(formId, handler) {
     el(formId).onsubmit = async (e) => {
       e.preventDefault();
@@ -193,9 +313,10 @@
 
   bindToolForm("startVoiceSession", async (f) => {
     conversationId = f.conversationId.value.trim();
+    selectedFilter = f.inputFilter.value.trim() || selectedFilter;
     sessionId = null;
     await ensureVoiceSession();
-    return `Started session ${sessionId}`;
+    return `Voice session ${sessionId} listening on ${conversationId}.`;
   });
 
   bindToolForm("submitSpokenTurn", async (f) => {
@@ -213,9 +334,20 @@
     sessionId = null;
     syncForms();
     setPhase("READY", "Session stopped");
-    return "Voice session stopped.";
+    await hydrateOnAuth();
+    return `Stopped voice session ${sid}.`;
+  });
+
+  bindToolForm("readVoiceDiagnostics", async () => {
+    await loadVoiceFeatures();
+    const count = await loadDiagnostics();
+    return `Loaded ${count} audio diagnostic summaries.`;
   });
 
   initTheme();
-  initAuthBanner(() => setAlert("Unlocked.", "ok"));
+  initAuthBanner(() => {
+    setAlert("Unlocked.", "ok");
+    hydrateOnAuth();
+  });
+  hydrateOnAuth();
 })();

@@ -1,0 +1,10 @@
+{
+  "cycle": "21",
+  "decision": "accepted-slices-01-03",
+  "acceptedBy": "operator",
+  "acceptedAt": "2026-12-19T11:57:00Z",
+  "candidateSha256": "d5f21cf9662da0b5c930155a4e098ffb185eff78b915b60d79a659d323417891",
+  "score": "27/35 (27/27 across promoted slices 01-03; 11/11 slice 02)",
+  "blindReview": "5/6 USABLE (item-02-010-unready wording tracked as follow-up)",
+  "notes": "Promoted sealed Cycle 21 Clojure core + AWP v2 UI + real Pipecat VoxLock/RNNoise sidecar to main and live Mac mini deployment."
+}
