@@ -27,6 +27,12 @@
   turns submit hands-free without requiring a manual stop click, and speaking
   during an active reply automatically interrupts playback and returns to
   listening.
+- If end-of-turn transcription yields no recognizable speech (for example after
+  input-filter suppression of background noise), the stream signals an empty
+  transcript cleanly and the voice interface returns immediately from thinking
+  to listening with live payload-free microphone/stream feedback. Starting voice
+  explicitly unlocks both capture and spoken reply playback within the click
+  gesture without ever capturing audio on page load.
 
 ## Personal Knowledge and Journal Review (Slice 03 & Discovery)
 

@@ -104,9 +104,13 @@ Feature: Live voice turn and explicit microphone lifecycle
     Then Kipinä retains only the 5 most recent audio diagnostic summaries for "alice" and evicts the oldest one
 
   @item-02-012
-  Scenario: Continuous hands-free voice streaming runs Pipecat Silero VAD and Smart Turn v3 after input filtering and triggers automatic barge-in
+  Scenario: Continuous hands-free voice streaming runs Pipecat Silero VAD and Smart Turn v3 after input filtering, recovers cleanly from empty transcripts, and plays replies reliably
     Given Kipinä Core is connected to the local voice sidecar configured with selectable input audio filters ("voxlock" or "rnnoise"), Silero VAD ("stop_secs=0.2"), and "LocalSmartTurnAnalyzerV3"
     When an authenticated owner opens an authenticated WebSocket stream at "GET /api/voice/stream" for an owned listening "voiceSessionId" and ready "inputFilter" and sends 16kHz mono PCM16 speech frames followed by silence
     Then the sidecar filters each chunk through the selected input filter, emits a "vad" ("speaking") event on speech onset for automatic barge-in, detects semantic end-of-turn via "LocalSmartTurnAnalyzerV3", transcribes the filtered utterance via Parakeet with no Whisper fallback, and emits a "transcript" event containing "text", "provider", "inputFilter", "filterMetrics", and "turnDetector" without logging or persisting raw audio or transcripts
+    When end-of-turn transcription returns an empty or whitespace-only transcript (for example after filter suppression of background noise)
+    Then the sidecar emits a payload-free "transcript_empty" event containing "inputFilter", "turnDetector", and "filterMetrics" so Kipinä Core records those filter metrics and the "/voice" UI returns cleanly from "THINKING" back to "LISTENING" instead of stalling
+    When the owner starts hands-free listening in "/voice" via the explicit "Start voice" button
+    Then the browser unlocks both audio capture ("AudioContext") and a reusable Kokoro reply audio element within the click gesture (never on page load), displays payload-free live microphone and stream activity feedback, plays Kokoro replies without premature self-barge-in on playback start, and still honors automatic voice barge-in while speaking
     When an unauthenticated caller, another owner "bob", a stopped voice session, or a caller requesting an unsupported or unready "inputFilter" attempts to open "GET /api/voice/stream"
     Then Kipinä refuses the connection (401 unauthenticated, 404 cross-owner, 409 stopped, 400 unsupported, 503 unready with actionable guidance) without opening a stream or bypassing audio filtering

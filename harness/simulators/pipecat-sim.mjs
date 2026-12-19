@@ -254,17 +254,42 @@ function pcmRms(pcm) {
   return Math.sqrt(sumSq / n);
 }
 
-function createStreamState(socket, inputFilter) {
+const SIM_EMPTY_TRANSCRIPT = process.env.PIPECAT_SIM_EMPTY_TRANSCRIPT === '1';
+
+function parseControlType(payload) {
+  try {
+    const parsed = JSON.parse(payload.toString('utf8'));
+    return parsed && typeof parsed.type === 'string' ? parsed.type.trim().toLowerCase() : '';
+  } catch {
+    return '';
+  }
+}
+
+function createStreamState(socket, inputFilter, emptyMode) {
   let speaking = false;
   let speechChunks = 0;
   let quietChunks = 0;
 
-  function completeTurn() {
+  function resetTurn() {
     speaking = false;
     speechChunks = 0;
     quietChunks = 0;
+  }
+
+  function completeTurn() {
+    resetTurn();
+    const metrics = { latencyMs: 4.2, suppressionDb: 6.5, droppedChunks: 0 };
     socket.write(wsTextFrame({ type: 'vad', state: 'quiet' }));
     socket.write(wsTextFrame({ type: 'turn_complete', phase: 'thinking', turnDetector: 'LocalSmartTurnAnalyzerV3' }));
+    if (emptyMode) {
+      socket.write(wsTextFrame({
+        type: 'transcript_empty',
+        inputFilter,
+        turnDetector: 'LocalSmartTurnAnalyzerV3',
+        filterMetrics: metrics,
+      }));
+      return;
+    }
     socket.write(wsTextFrame({
       type: 'transcript',
       text: 'Simulated hands-free Parakeet transcript after Smart Turn completion.',
@@ -272,11 +297,11 @@ function createStreamState(socket, inputFilter) {
       model: 'parakeet-tdt-0.6b-v3',
       inputFilter,
       turnDetector: 'LocalSmartTurnAnalyzerV3',
-      filterMetrics: { latencyMs: 4.2, suppressionDb: 6.5, droppedChunks: 0 },
+      filterMetrics: metrics,
     }));
   }
 
-  return function onBinary(pcm) {
+  function onBinary(pcm) {
     const loud = pcmRms(pcm) >= 0.02;
     if (loud) {
       if (!speaking) {
@@ -290,7 +315,36 @@ function createStreamState(socket, inputFilter) {
     if (!speaking) return;
     quietChunks += 1;
     if (speechChunks >= 2 && quietChunks >= 8) completeTurn();
-  };
+  }
+
+  function onText(payload) {
+    const kind = parseControlType(payload);
+    if (kind === 'barge_in') resetTurn();
+    else if (kind === 'flush' && speaking) completeTurn();
+  }
+
+  return { onBinary, onText };
+}
+
+function dispatchWsFrame(socket, handlers, frame) {
+  if (frame.opcode === 0x8) {
+    socket.end();
+    return false;
+  }
+  if (frame.opcode === 0x2) handlers.onBinary(frame.payload);
+  else if (frame.opcode === 0x1) handlers.onText(frame.payload);
+  return true;
+}
+
+function attachWsHandlers(socket, handlers) {
+  let rx = Buffer.alloc(0);
+  socket.on('data', (chunk) => {
+    rx = Buffer.concat([rx, chunk]);
+    for (let f = decodeWsFrame(rx); f; f = decodeWsFrame(rx)) {
+      rx = f.rest;
+      if (!dispatchWsFrame(socket, handlers, f)) return;
+    }
+  });
 }
 
 function handleUpgrade(req, socket) {
@@ -308,16 +362,8 @@ function handleUpgrade(req, socket) {
     vad: { analyzer: 'DiagnosticSileroVADAnalyzer', stopSecs: 0.2 },
     turnDetector: 'LocalSmartTurnAnalyzerV3',
   }));
-  const onBinary = createStreamState(socket, checked.name);
-  let rx = Buffer.alloc(0);
-  socket.on('data', (chunk) => {
-    rx = Buffer.concat([rx, chunk]);
-    for (let f = decodeWsFrame(rx); f; f = decodeWsFrame(rx)) {
-      rx = f.rest;
-      if (f.opcode === 0x8) { socket.end(); return; }
-      if (f.opcode === 0x2) onBinary(f.payload);
-    }
-  });
+  const emptyMode = SIM_EMPTY_TRANSCRIPT || url.searchParams.get('simEmpty') === '1';
+  attachWsHandlers(socket, createStreamState(socket, checked.name, emptyMode));
 }
 
 const ROUTES = {

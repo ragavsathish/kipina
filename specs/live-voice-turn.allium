@@ -106,7 +106,9 @@ surface LiveVoiceTurn {
     @guarantee HandsFreeTurnDetectionAfterFilter
         -- @item-02-012: Continuous audio streams apply the selected input filter
         -- before VAD and semantic end-of-turn detection, emitting speech onset for
-        -- barge-in and transcribing completed turns via Parakeet without silent bypass.
+        -- barge-in, transcribing completed turns via Parakeet without silent bypass,
+        -- and emitting payload-free transcript_empty recovery (returning to listening)
+        -- whenever filtered end-of-turn audio yields no recognizable speech.
         for all caller, vs in VoiceSession:
             vs.state = "stopped" implies refused(StreamVoiceAudio(caller, vs.id, _))
 }
