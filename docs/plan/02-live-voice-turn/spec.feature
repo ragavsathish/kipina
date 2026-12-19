@@ -83,22 +83,23 @@ Feature: Live voice turn and explicit microphone lifecycle
   Scenario: Voice input routes through the selected Pipecat audio filter (VoxLock or RNNoise), surfaces readiness, and refuses unready or unsupported filters without silent bypass
     Given Kipinä Core is connected to the local voice sidecar supporting selectable input audio filters ("voxlock" target-speaker isolation and "rnnoise" background noise suppression)
     When an authenticated owner reads "GET /api/voice/features"
-    Then Kipinä returns the active "audioFilter" name, "ready" boolean, "supported" filter list, and local-only pipeline metadata without disclosing audio samples, embeddings, or enrollment file paths
+    Then Kipinä returns the active "audioFilter" name, "ready" boolean, "supported" filter list, per-filter "readiness", and safe path-free readiness reasons without disclosing audio samples, embeddings, or enrollment file paths
     When an authenticated owner starts a voice session or posts a WAV to "POST /api/voice/transcribe" with a ready "inputFilter" ("voxlock" or "rnnoise")
-    Then the sidecar filters the audio through that selected input filter before speech transcription and reports "inputFilter" and bounded filter metrics on the response
+    Then the sidecar filters the audio through that selected input filter (reusing warmed in-memory filter state across turns) before speech transcription and reports "inputFilter" and bounded filter metrics ("latencyMs", "suppressionDb", "droppedChunks") on the response
     When an authenticated owner requests an unsupported "inputFilter" or requests "voxlock" while enrollment sample or pinned model files are missing or unready
-    Then Kipinä refuses the request with an explicit client or service-unavailable error (400 unsupported, 503 unready) and never silently bypasses audio filtering
+    Then Kipinä refuses the request (400 unsupported, 503 unready) without silently bypassing audio filtering, and a 503 refusal states a safe path-free cause, lists any "readyAlternatives" (such as "rnnoise"), and guides the user to switch to a ready filter or provide a valid enrollment sample and check "GET /api/voice/features"
     When an unauthenticated caller calls "GET /api/voice/features"
     Then the workspace refuses the request with 401
 
   @item-02-011
   Scenario: Stopping a voice session records private audio diagnostics bounded to the 5 most recent sessions per owner
-    Given an authenticated owner "alice" has an active voice session with a selected input filter ("voxlock" or "rnnoise")
+    Given an authenticated owner "alice" has an active voice session with a selected input filter ("voxlock" or "rnnoise") and completes at least one filtered voice turn
     When "alice" stops the voice session
-    Then Kipinä records a private audio diagnostic summary for "alice" containing "voiceSessionId", "inputFilter", "durationMs", "droppedChunks", and bounded filter metrics without storing raw audio bytes, transcripts, or embeddings
+    Then Kipinä records a private audio diagnostic summary for "alice" containing "voiceSessionId", "inputFilter", "durationMs", "droppedChunks", and concrete numeric "latencyMs" and "suppressionDb" filter metrics without storing raw audio bytes, transcripts, or embeddings
     When "alice" queries "GET /api/voice/diagnostics"
     Then Kipinä returns "alice"'s recorded audio diagnostic summaries ordered newest-first
     When another authenticated owner "bob" queries "GET /api/voice/diagnostics" or an unauthenticated caller calls "GET /api/voice/diagnostics"
     Then "bob" sees none of "alice"'s diagnostics and unauthenticated callers are refused with 401
     When "alice" completes 6 voice sessions
     Then Kipinä retains only the 5 most recent audio diagnostic summaries for "alice" and evicts the oldest one
+

@@ -20,7 +20,7 @@ actions:
       UnknownConversation: {must: "Conversation {conversationId} was not found for this owner."}
       UnknownContext: {must: "Voice context {contextId} is not registered on this host."}
       UnsupportedFilter: {must: "Input filter {inputFilter} is not supported; choose voxlock or rnnoise."}
-      FilterNotReady: {must: "Selected input filter {inputFilter} is not ready on this host."}
+      FilterNotReady: {must: "Selected input filter {inputFilter} is not ready ({reason}). Retry with a ready filter ({readyAlternatives}) or configure the required voice sample/model and check GET /api/voice/features.", offers: [StartVoiceSession, ReadVoiceDiagnostics]}
     call: {method: POST, path: "/api/conversations/{conversationId}/voice", body: {contextId: "{contextId}", inputFilter: "{inputFilter}"}}
     tool: {name: startVoiceSession}
 

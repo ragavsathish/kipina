@@ -39,13 +39,30 @@ function filterReady(name) {
   return name === 'rnnoise' ? true : name === 'voxlock' && VOXLOCK_READY;
 }
 
+function readyAlternatives(exclude) {
+  return SUPPORTED_FILTERS.filter((f) => f !== exclude && filterReady(f));
+}
+
+function unreadyReason(name) {
+  return name === 'voxlock' ? 'enrollment sample missing or invalid' : 'filter runtime unavailable';
+}
+
 function validateFilter(requested) {
   const name = (requested || DEFAULT_FILTER).trim().toLowerCase();
   if (!SUPPORTED_FILTERS.includes(name)) {
     return { status: 400, error: `Input filter ${name} is not supported; choose voxlock or rnnoise.` };
   }
   if (!filterReady(name)) {
-    return { status: 503, error: `Selected input filter ${name} is not ready on this host.` };
+    const alts = readyAlternatives(name);
+    const reason = unreadyReason(name);
+    const altHint = alts.length ? `Retry with ready filter ${alts.join(' or ')}` : 'Check host filter installation';
+    return {
+      status: 503,
+      error: `Selected input filter ${name} is not ready (${reason}). ${altHint} or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.`,
+      reason,
+      readyAlternatives: alts,
+      offers: ['StartVoiceSession', 'ReadVoiceDiagnostics'],
+    };
   }
   return { ok: true, name };
 }
@@ -86,6 +103,7 @@ function buildSyntheticWav() {
 
 function handleFeatures(res) {
   const active = SUPPORTED_FILTERS.includes(DEFAULT_FILTER) ? DEFAULT_FILTER : 'rnnoise';
+  const reasons = VOXLOCK_READY ? {} : { voxlock: unreadyReason('voxlock') };
   return sendJson(res, 200, {
     audioLocalOnly: true,
     sttProvider: 'parakeet',
@@ -95,8 +113,17 @@ function handleFeatures(res) {
       ready: filterReady(active),
       supported: SUPPORTED_FILTERS,
       readiness: { voxlock: VOXLOCK_READY, rnnoise: true },
+      reasons,
     },
   });
+}
+
+function filterErrorPayload(checked, extra = {}) {
+  const out = { error: checked.error, ...extra };
+  if (checked.reason) out.reason = checked.reason;
+  if (checked.readyAlternatives) out.readyAlternatives = checked.readyAlternatives;
+  if (checked.offers) out.offers = checked.offers;
+  return out;
 }
 
 function handleOffer(body, res) {
@@ -104,7 +131,7 @@ function handleOffer(body, res) {
     return sendJson(res, 400, { error: 'invalid_offer', message: 'Expected {type:"offer", sdp:"..."}' });
   }
   const checked = validateFilter(body.inputFilter);
-  if (!checked.ok) return sendJson(res, checked.status, { error: checked.error });
+  if (!checked.ok) return sendJson(res, checked.status, filterErrorPayload(checked));
   const pcId = body.pc_id || `pc-${crypto.randomBytes(6).toString('hex')}`;
   const voiceSessionId = body.voiceSessionId || pcId;
   sessions.set(voiceSessionId, {
@@ -130,7 +157,7 @@ function handleOffer(body, res) {
 
 async function handleTranscribe(req, res) {
   const checked = validateFilter(req.headers['x-voice-input-filter']);
-  if (!checked.ok) return sendJson(res, checked.status, { error: checked.error, provider: 'parakeet' });
+  if (!checked.ok) return sendJson(res, checked.status, filterErrorPayload(checked, { provider: 'parakeet' }));
   const raw = await readRaw(req);
   if (raw.length < 44 || raw.subarray(0, 4).toString('ascii') !== 'RIFF') {
     return sendJson(res, 400, { error: 'Expected 16kHz mono WAV audio payload.', provider: 'parakeet' });
