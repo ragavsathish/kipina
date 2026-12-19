@@ -21,8 +21,12 @@ window.Kipina = (() => {
     });
   }
 
+  function getBearerToken() {
+    return sessionStorage.getItem(TOKEN_KEY) || "";
+  }
+
   function authHeaders(extra = {}) {
-    const token = sessionStorage.getItem(TOKEN_KEY) || "";
+    const token = getBearerToken();
     return token ? { ...extra, Authorization: `Bearer ${token}` } : { ...extra };
   }
 
@@ -77,8 +81,17 @@ window.Kipina = (() => {
     return out;
   }
 
+  function floatToInt16(floatSamples) {
+    const out = new Int16Array(floatSamples.length);
+    for (let i = 0; i < floatSamples.length; i++) {
+      const s = Math.max(-1, Math.min(1, floatSamples[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+
   function encodeWav16k(floatSamples, srcRate) {
-    const pcm = downsample(floatSamples, srcRate, 16000);
+    const pcm = floatToInt16(downsample(floatSamples, srcRate, 16000));
     const buf = new ArrayBuffer(44 + pcm.length * 2);
     const v = new DataView(buf);
     const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
@@ -95,47 +108,90 @@ window.Kipina = (() => {
     v.setUint16(34, 16, true);
     writeStr(36, "data");
     v.setUint32(40, pcm.length * 2, true);
-    let offset = 44;
-    for (let i = 0; i < pcm.length; i++) {
-      const s = Math.max(-1, Math.min(1, pcm[i]));
-      v.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-      offset += 2;
-    }
+    new Int16Array(buf, 44).set(pcm);
     return new Blob([buf], { type: "audio/wav" });
   }
 
+  function teardownAudio(nodes) {
+    if (nodes.processor) nodes.processor.disconnect();
+    if (nodes.source) nodes.source.disconnect();
+    if (nodes.stream) nodes.stream.getTracks().forEach((t) => t.stop());
+    if (nodes.ctx) nodes.ctx.close();
+    nodes.processor = null;
+    nodes.source = null;
+    nodes.stream = null;
+    nodes.ctx = null;
+  }
+
   function createWavRecorder() {
-    let ctx = null;
-    let stream = null;
-    let processor = null;
-    let source = null;
+    const nodes = { ctx: null, stream: null, processor: null, source: null };
     let chunks = [];
 
     return {
       async start() {
         chunks = [];
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        ctx = new (window.AudioContext || window.webkitAudioContext)();
-        source = ctx.createMediaStreamSource(stream);
-        processor = ctx.createScriptProcessor(4096, 1, 1);
-        processor.onaudioprocess = (e) => {
+        nodes.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        nodes.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        nodes.source = nodes.ctx.createMediaStreamSource(nodes.stream);
+        nodes.processor = nodes.ctx.createScriptProcessor(4096, 1, 1);
+        nodes.processor.onaudioprocess = (e) => {
           chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
         };
-        source.connect(processor);
-        processor.connect(ctx.destination);
+        nodes.source.connect(nodes.processor);
+        nodes.processor.connect(nodes.ctx.destination);
       },
       stop() {
-        const rate = ctx ? ctx.sampleRate : 16000;
-        if (processor) processor.disconnect();
-        if (source) source.disconnect();
-        if (stream) stream.getTracks().forEach((t) => t.stop());
-        if (ctx) ctx.close();
+        const rate = nodes.ctx ? nodes.ctx.sampleRate : 16000;
+        teardownAudio(nodes);
         const total = chunks.reduce((n, c) => n + c.length, 0);
         const merged = new Float32Array(total);
         let pos = 0;
         for (const c of chunks) { merged.set(c, pos); pos += c.length; }
         chunks = [];
         return encodeWav16k(merged, rate);
+      },
+    };
+  }
+
+  function appendInt16(pending, chunk) {
+    const merged = new Int16Array(pending.length + chunk.length);
+    merged.set(pending, 0);
+    merged.set(chunk, pending.length);
+    return merged;
+  }
+
+  function createPcmStreamer({ onChunk }) {
+    const chunkSamples = 1024;
+    const nodes = { ctx: null, stream: null, processor: null, source: null };
+    let pending = new Int16Array(0);
+
+    function handleSamples(floatSamples, srcRate) {
+      pending = appendInt16(pending, floatToInt16(downsample(floatSamples, srcRate, 16000)));
+      while (pending.length >= chunkSamples) {
+        const slice = pending.slice(0, chunkSamples);
+        pending = pending.slice(chunkSamples);
+        onChunk(slice.buffer);
+      }
+    }
+
+    return {
+      async start() {
+        pending = new Int16Array(0);
+        nodes.stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
+        });
+        nodes.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        nodes.source = nodes.ctx.createMediaStreamSource(nodes.stream);
+        nodes.processor = nodes.ctx.createScriptProcessor(1024, 1, 1);
+        nodes.processor.onaudioprocess = (e) => {
+          handleSamples(e.inputBuffer.getChannelData(0), nodes.ctx.sampleRate);
+        };
+        nodes.source.connect(nodes.processor);
+        nodes.processor.connect(nodes.ctx.destination);
+      },
+      stop() {
+        teardownAudio(nodes);
+        pending = new Int16Array(0);
       },
     };
   }
@@ -166,5 +222,15 @@ window.Kipina = (() => {
     return audio;
   }
 
-  return { initTheme, initAuthBanner, apiFetch, esc, createWavRecorder, playSpeech, stopSpeech };
+  return {
+    initTheme,
+    initAuthBanner,
+    getBearerToken,
+    apiFetch,
+    esc,
+    createWavRecorder,
+    createPcmStreamer,
+    playSpeech,
+    stopSpeech,
+  };
 })();

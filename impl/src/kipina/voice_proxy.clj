@@ -3,7 +3,7 @@
             [clojure.string :as str])
   (:import [java.io ByteArrayOutputStream InputStream]
            [java.net URI URLDecoder]
-           [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
+           [java.net.http HttpClient HttpClient$Version HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
            [java.time Duration]))
 
 (def ^:private max-audio-bytes (+ (* 4 1024 1024) 65536))
@@ -34,10 +34,16 @@
 (defn- sidecar-configured? []
   (not (str/blank? (env-sidecar-url))))
 
-(defn- sidecar-url [path]
+(defn sidecar-base-url []
   (let [base (or (not-empty (env-sidecar-url))
                  "http://127.0.0.1:18940")]
-    (str (str/replace base #"/+$" "") path)))
+    (str/replace base #"/+$" "")))
+
+(defn sidecar-token []
+  (not-empty (env-sidecar-token)))
+
+(defn- sidecar-url [path]
+  (str (sidecar-base-url) path))
 
 (defn- apply-auth-header [builder]
   (let [token (env-sidecar-token)]
@@ -76,6 +82,7 @@
 
 (defn- send-bytes [req]
   (let [client (-> (HttpClient/newBuilder)
+                   (.version HttpClient$Version/HTTP_1_1)
                    (.connectTimeout (Duration/ofSeconds 5))
                    (.build))]
     (.send client req (HttpResponse$BodyHandlers/ofByteArray))))
@@ -201,13 +208,13 @@
        check-sidecar? (check-sidecar-readiness clean)
        :else {:ok true :filter (or clean default-filter)}))))
 
-(defn- header-ci [headers target-lower]
+(defn header-ci [headers target-lower]
   (some (fn [[k v]]
           (when (= target-lower (str/lower-case (name k)))
             v))
         headers))
 
-(defn- query-param [req param-name]
+(defn query-param [req param-name]
   (or (get-in req [:query-params param-name])
       (get-in req [:query-params (keyword param-name)])
       (some (fn [part]

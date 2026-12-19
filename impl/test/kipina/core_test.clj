@@ -4,7 +4,8 @@
             [kipina.auth :as auth]
             [kipina.db :as db]
             [kipina.server :as server]
-            [kipina.voice-proxy :as voice-proxy])
+            [kipina.voice-proxy :as voice-proxy]
+            [kipina.voice-stream-test :as ws-test])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.io ByteArrayInputStream File]
            [java.net InetSocketAddress]))
@@ -167,27 +168,32 @@
       (is (= 400 (:status blank-res)))
       (is (= 503 (:status down-res))))))
 
+(defn- assert-unready-offers [payload check-err]
+  (is (= ["rnnoise"] (:readyAlternatives payload)))
+  (is (= ["StartVoiceSession" "ReadVoiceDiagnostics"] (:offers payload)))
+  (is (= 503 (:status check-err)))
+  (is (= ["rnnoise"] (:readyAlternatives check-err)))
+  (is (not (re-find #"/" (:reason check-err)))))
+
 (defn- assert-unready-filter [unready check-err]
   (let [unready-data (parse-json unready)]
     (is (= 503 (:status unready)))
     (is (re-find #"not ready" (:error unready-data)))
     (is (= "enrollment sample missing or invalid" (:reason unready-data)))
-    (is (= ["rnnoise"] (:readyAlternatives unready-data)))
-    (is (= ["StartVoiceSession" "ReadVoiceDiagnostics"] (:offers unready-data)))
-    (is (= 503 (:status check-err)))
-    (is (= ["rnnoise"] (:readyAlternatives check-err)))
-    (is (= ["StartVoiceSession" "ReadVoiceDiagnostics"] (:offers check-err)))
-    (is (not (re-find #"/" (:reason check-err))))))
+    (assert-unready-offers unready-data check-err)))
+
+(defn- assert-feature-reasons [feat feat-data]
+  (is (= "enrollment sample missing or invalid"
+         (get-in feat-data [:audioFilter :reasons :voxlock])))
+  (is (nil? (get-in feat-data [:audioFilter :reasons :rnnoise])))
+  (is (not (.contains ^String (:body feat) "should-never-leak"))))
 
 (defn- assert-features-sanitized [feat]
   (let [feat-data (parse-json feat)]
     (is (= 200 (:status feat)))
     (is (false? (get-in feat-data [:audioFilter :readiness :voxlock])))
     (is (true? (get-in feat-data [:audioFilter :readiness :rnnoise])))
-    (is (= "enrollment sample missing or invalid"
-           (get-in feat-data [:audioFilter :reasons :voxlock])))
-    (is (nil? (get-in feat-data [:audioFilter :reasons :rnnoise])))
-    (is (not (.contains ^String (:body feat) "should-never-leak")))))
+    (assert-feature-reasons feat feat-data)))
 
 (deftest voice-features-and-filter-validation
   (testing "unauthenticated features and diagnostics return 401"
@@ -220,15 +226,18 @@
           (is (= 400 (:status (voice-proxy/validate-input-filter "nope"))))
           (is (= "rnnoise" (:filter (voice-proxy/validate-input-filter "rnnoise")))))))))
 
+(defn- assert-diag-entries [alice-diags bob-diags session-ids]
+  (is (= (reverse (rest session-ids)) (map :voiceSessionId alice-diags)))
+  (is (not-any? #(= (first session-ids) (:voiceSessionId %)) alice-diags))
+  (is (every? #(and (integer? (:durationMs %)) (integer? (:droppedChunks %))) alice-diags))
+  (is (empty? bob-diags)))
+
 (defn- assert-bounded-diags [alice-resp bob-resp session-ids]
   (let [alice-diags (:diagnostics (parse-json alice-resp))
         bob-diags (:diagnostics (parse-json bob-resp))]
     (is (= 200 (:status alice-resp)))
     (is (= 5 (count alice-diags)))
-    (is (= (reverse (rest session-ids)) (map :voiceSessionId alice-diags)))
-    (is (not-any? #(= (first session-ids) (:voiceSessionId %)) alice-diags))
-    (is (every? #(and (integer? (:durationMs %)) (integer? (:droppedChunks %))) alice-diags))
-    (is (empty? bob-diags))))
+    (assert-diag-entries alice-diags bob-diags session-ids)))
 
 (deftest voice-session-filter-and-bounded-diagnostics
   (with-temp-db
@@ -326,3 +335,23 @@
                                  :remote-addr "203.0.113.9"))))
     (is (nil? (auth/owner (req :get "/api/workspace"
                                {"tailscale-user-login" "alice@example.com" "x-forwarded-user" "spoof"} nil))))))
+
+(deftest voice-stream-guards-and-ws-token-scope
+  (with-temp-db
+    (fn []
+      (with-fake-sidecar #(handle-feature-exchange % false)
+        (fn []
+          (let [conv-id (create-conversation! "alice" "Stream guards")
+                vs-id (:voiceSessionId (parse-json (start-voice-session! "alice" conv-id {:inputFilter "rnnoise"})))
+                stopped-id (:voiceSessionId (parse-json (start-voice-session! "alice" conv-id {:inputFilter "rnnoise"})))]
+            (stop-voice-session! "alice" stopped-id {:reason "barge-in"})
+            (ws-test/verify-guards! vs-id stopped-id)))))))
+
+(deftest voice-stream-live-bridge-records-metrics
+  (with-temp-db
+    (fn []
+      (let [conv-id (create-conversation! "alice" "Live WS")]
+        (ws-test/verify-live-bridge!
+         #(:voiceSessionId (parse-json (start-voice-session! "alice" conv-id {:inputFilter %})))
+         #(stop-voice-session! "alice" % {:reason "user-stop"})
+         #(latest-diagnostic "alice"))))))

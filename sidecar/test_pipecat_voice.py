@@ -18,6 +18,7 @@ import audio_filter
 import fetch_voxlock_model
 import mlx_client
 import pipecat_voice
+import turn_stream
 
 
 def make_synthetic_wav(duration_ms: int = 100, rate: int = 16000, amp: int = 1000) -> bytes:
@@ -82,7 +83,15 @@ class _FakeMlxBroker(BaseHTTPRequestHandler):
             self.end_headers()
 
 
-class VoiceSidecarTest(unittest.TestCase):
+EXPECTED_TEXT = _FakeMlxBroker.expected_text
+
+
+def runtime_cfg() -> dict[str, object]:
+    """Return active sidecar runtime config for streaming tests."""
+    return pipecat_voice.runtime_config()
+
+
+class SidecarTestBase(unittest.TestCase):
     def setUp(self) -> None:
         self._old_env = dict(os.environ)
         self._tmp = tempfile.TemporaryDirectory()
@@ -120,6 +129,7 @@ class VoiceSidecarTest(unittest.TestCase):
         self.sidecar_thread.start()
 
     def tearDown(self) -> None:
+        turn_stream.reset_stream_hooks()
         audio_filter.reset_filter_runners()
         audio_filter.reset_cached_filters()
         self.sidecar.shutdown()
@@ -140,6 +150,9 @@ class VoiceSidecarTest(unittest.TestCase):
                 return resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read()
+
+
+class VoiceSidecarTest(SidecarTestBase):
 
     def _post(
         self,

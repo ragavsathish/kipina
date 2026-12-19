@@ -1,0 +1,11 @@
+{
+  "cycle": "23",
+  "decision": "accepted",
+  "acceptedBy": "operator",
+  "acceptedAt": "2026-12-19T19:21:00Z",
+  "candidateSha256": "bb984f601b45eae9152740337da8a77b314320773d33d5e67d4559777529eb3e",
+  "score": "28/28 (100% across Slices 01-03)",
+  "blindReview": "7/7 USABLE",
+  "evidenceAudit": "CLEAN",
+  "notes": "Promoted Cycle 23 hands-free WebSocket voice streaming with origin-AWP Pipecat VoxLock/RNNoise -> DiagnosticSileroVAD(0.2s) -> LocalSmartTurnAnalyzerV3 -> Parakeet-v3 and automatic voice barge-in."
+}

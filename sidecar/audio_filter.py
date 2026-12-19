@@ -405,3 +405,75 @@ def filter_wav_bytes(
     if runner is not None:
         return _run_registered_runner(runner, valid_wav, name)
     return _run_pipecat_filter(valid_wav, name)
+
+
+class _RunnerStreamFilter:
+    """Adapter wrapping a registered WAV test runner for continuous PCM16 streams."""
+
+    def __init__(self, runner: FilterRunner) -> None:
+        self._runner = runner
+
+    async def filter(self, chunk: bytes) -> bytes:
+        filtered_wav, _ = self._runner(pcm_to_wav(chunk, TARGET_SAMPLE_RATE))
+        return _extract_pcm16(filtered_wav)
+
+
+def _acquire_voxlock_stream() -> tuple[Any, Callable[[], None]]:
+    global _cached_voxlock
+    if not _voxlock_lock.acquire(blocking=False):
+        flt = _create_voxlock_filter()
+        asyncio.run(flt.start(TARGET_SAMPLE_RATE))
+        return flt, lambda: _stop_best_effort(flt)
+    try:
+        key = _voxlock_cache_key()
+        if _cached_voxlock is not None and _cached_voxlock[0] == key:
+            flt = _cached_voxlock[1]
+            asyncio.run(_reset_voxlock_stream(flt))
+        else:
+            old_flt = _cached_voxlock[1] if _cached_voxlock is not None else None
+            _cached_voxlock = None
+            _stop_best_effort(old_flt)
+            flt = _create_voxlock_filter()
+            asyncio.run(flt.start(TARGET_SAMPLE_RATE))
+            _cached_voxlock = (key, flt)
+        return flt, _voxlock_lock.release
+    except Exception:
+        _cached_voxlock = None
+        _voxlock_lock.release()
+        raise
+
+
+def _acquire_rnnoise_stream() -> tuple[Any, Callable[[], None]]:
+    global _cached_rnnoise
+    if not _rnnoise_lock.acquire(blocking=False):
+        flt = _create_rnnoise_filter()
+        asyncio.run(flt.start(TARGET_SAMPLE_RATE))
+        return flt, lambda: _stop_best_effort(flt)
+    try:
+        if _cached_rnnoise is None:
+            flt = _create_rnnoise_filter()
+            asyncio.run(flt.start(TARGET_SAMPLE_RATE))
+            _cached_rnnoise = flt
+        else:
+            asyncio.run(_reset_rnnoise_filter(_cached_rnnoise))
+            flt = _cached_rnnoise
+        return flt, _rnnoise_lock.release
+    except Exception:
+        _cached_rnnoise = None
+        _rnnoise_lock.release()
+        raise
+
+
+def acquire_stream_filter(
+    filter_name: str | None = None,
+) -> tuple[str, Any, Callable[[], None]]:
+    """Validate and acquire a warm input audio filter instance for one WS stream."""
+    name = validate_filter_ready(filter_name)
+    runner = _filter_runners.get(name)
+    if runner is not None:
+        return name, _RunnerStreamFilter(runner), lambda: None
+    flt, release = (
+        _acquire_voxlock_stream() if name == "voxlock" else _acquire_rnnoise_stream()
+    )
+    return name, flt, release
+

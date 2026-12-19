@@ -4,7 +4,7 @@
             [clojure.string :as str]
             [kipina.db :as db])
   (:import [java.net URI]
-           [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
+           [java.net.http HttpClient HttpClient$Version HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
            [java.util UUID]))
 
 (def allowed ["read" "grep" "find" "ls"])
@@ -211,7 +211,10 @@
                     (.POST (HttpRequest$BodyPublishers/ofString (json/generate-string payload))))]
     (when (and token (not (str/blank? token)))
       (.header builder "X-Voice-Sidecar-Token" token))
-    (let [res (.send (HttpClient/newHttpClient) (.build builder) (HttpResponse$BodyHandlers/ofString))]
+    (let [client (-> (HttpClient/newBuilder)
+                     (.version HttpClient$Version/HTTP_1_1)
+                     (.build))
+          res (.send client (.build builder) (HttpResponse$BodyHandlers/ofString))]
       {:status (.statusCode res)
        :body (json/parse-string (.body res) true)})))
 

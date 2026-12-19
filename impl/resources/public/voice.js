@@ -1,12 +1,18 @@
 (() => {
-  const { initTheme, initAuthBanner, apiFetch, esc, createWavRecorder, playSpeech, stopSpeech } = window.Kipina;
-  const recorder = createWavRecorder();
-  let recording = false;
+  const { initTheme, initAuthBanner, getBearerToken, apiFetch, esc, createPcmStreamer, playSpeech, stopSpeech } = window.Kipina;
+  let streamWs = null;
+  let streaming = false;
+  let currentPhase = "READY";
   let sessionId = null;
   let conversationId = null;
   let selectedFilter = "voxlock";
   let readiness = {};
   let lastFilterMetrics = null;
+  const pcmStreamer = createPcmStreamer({
+    onChunk(buf) {
+      if (streamWs && streamWs.readyState === WebSocket.OPEN) streamWs.send(buf);
+    },
+  });
 
   const el = (id) => document.getElementById(id);
   const phaseLabel = el("phaseLabel");
@@ -43,6 +49,7 @@
   }
 
   function setPhase(phase, headline) {
+    currentPhase = phase;
     phaseLabel.textContent = phase;
     dockHeadline.textContent = headline;
     pulseOrb.classList.toggle("listening", phase === "LISTENING");
@@ -224,90 +231,144 @@
     };
   }
 
-  function transcribeHeaders() {
-    const headers = {
-      "Content-Type": "audio/wav",
-      "X-Voice-Input-Filter": selectedFilter,
-    };
-    if (sessionId) headers["X-Voice-Session-Id"] = sessionId;
-    return headers;
-  }
-
-  function extractTranscript(res, json) {
-    if (!res.ok) throw new Error(json.error || "Parakeet transcription broker unavailable.");
-    const transcript = (json.text || "").trim();
-    if (!transcript) throw new Error("No speech detected in audio.");
-    return transcript;
-  }
-
-  async function transcribeAudio(wavBlob) {
-    const res = await apiFetch("/api/voice/transcribe", {
-      method: "POST",
-      headers: transcribeHeaders(),
-      body: wavBlob,
-    });
-    const json = await res.json();
-    const transcript = extractTranscript(res, json);
-    captureFilterMetrics(json.filterMetrics);
-    const usedFilter = json.inputFilter || selectedFilter;
-    setAlert(`Parakeet (${json.model}, ${usedFilter}) transcribed cleanly.`, "ok");
-    return transcript;
+  function returnToIdleOrListening(fallbackText) {
+    if (streaming) {
+      setPhase("LISTENING", "Hands-free listening — speak naturally (Silero VAD + Smart Turn v3)");
+    } else {
+      setPhase("READY", fallbackText);
+    }
   }
 
   async function speakReply(reply) {
     if (!reply) {
-      setPhase("READY", "Start when you are ready");
+      returnToIdleOrListening("Start when you are ready");
       return;
     }
     setPhase("SPEAKING", "Speaking reply with Kokoro...");
     try {
       const audio = await playSpeech(reply);
-      audio.onended = () => setPhase("READY", "Start when you are ready");
+      audio.onended = () => returnToIdleOrListening("Start when you are ready");
     } catch (_err) {
-      setPhase("READY", "Reply ready (Kokoro speech unavailable)");
+      returnToIdleOrListening("Reply ready (Kokoro speech unavailable)");
     }
   }
 
-  async function beginRecording() {
-    stopSpeech();
-    setAlert("");
-    try {
-      await ensureVoiceSession();
-      await recorder.start();
-      recording = true;
-      micBtn.textContent = "Finish speaking";
-      setPhase("LISTENING", "Listening — click Finish speaking to transcribe");
-    } catch (err) {
-      setAlert(err.message || "Microphone unavailable.", "error");
-      setPhase("READY", "Start when you are ready");
-    }
+  function buildStreamUrl(sid) {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const params = new URLSearchParams({ voiceSessionId: sid, inputFilter: selectedFilter });
+    const token = getBearerToken();
+    if (token) params.set("token", token);
+    return `${proto}//${location.host}/api/voice/stream?${params.toString()}`;
   }
 
-  async function finishVoiceTurn() {
-    recording = false;
+  function stopLocalStream() {
+    streaming = false;
+    const ws = streamWs;
+    streamWs = null;
+    try { pcmStreamer.stop(); } catch (_e) {}
+    if (ws && ws.readyState < WebSocket.CLOSING) ws.close();
     micBtn.textContent = "Start voice";
-    setPhase("THINKING", "Transcribing with Apple Silicon Parakeet...");
+  }
+
+  async function handleVadSpeaking() {
+    if (currentPhase === "SPEAKING" && sessionId) {
+      stopSpeech();
+      try { await postJson(`/api/voice/${encodeURIComponent(sessionId)}/barge-in`, {}); } catch (_e) {}
+    }
+    setPhase("LISTENING", "Listening...");
+  }
+
+  async function handleStreamTranscript(msg) {
+    const text = (msg.text || "").trim();
+    if (!text) return;
+    captureFilterMetrics(msg.filterMetrics);
+    const usedFilter = msg.inputFilter || selectedFilter;
+    setAlert(`Parakeet (${msg.model || "parakeet"}, ${usedFilter}) transcribed cleanly.`, "ok");
     try {
-      const transcript = await transcribeAudio(recorder.stop());
-      const reply = await submitTranscript(transcript);
+      const reply = await submitTranscript(text);
       await speakReply(reply);
     } catch (err) {
       setAlert(err.message || "Voice turn failed.", "error");
+      returnToIdleOrListening("Start when you are ready");
+    }
+  }
+
+  function handleStreamEvent(raw) {
+    let msg;
+    try { msg = JSON.parse(raw); } catch (_e) { return; }
+    if (msg.type === "vad" && msg.state === "speaking") return void handleVadSpeaking();
+    if (msg.type === "turn_complete") return void setPhase("THINKING", "End of turn detected — transcribing with Parakeet...");
+    if (msg.type === "transcript") return void handleStreamTranscript(msg);
+    if (msg.type === "error") {
+      setAlert(msg.error || "Voice stream error.", "error");
+      returnToIdleOrListening("Start when you are ready");
+    }
+  }
+
+  function openVoiceSocket(sid) {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(buildStreamUrl(sid));
+      streamWs = ws;
+      let opened = false;
+      ws.onopen = () => { opened = true; resolve(ws); };
+      ws.onmessage = (e) => { if (typeof e.data === "string") handleStreamEvent(e.data); };
+      ws.onerror = () => {
+        if (!opened) reject(new Error("Unable to open voice stream WebSocket."));
+        else setAlert("Voice stream connection interrupted.", "error");
+      };
+      ws.onclose = () => {
+        if (streamWs !== ws) return;
+        stopLocalStream();
+        if (currentPhase !== "READY") setPhase("READY", "Stream closed — ready when you are");
+      };
+    });
+  }
+
+  async function beginHandsFreeStream() {
+    stopSpeech();
+    setAlert("");
+    try {
+      const sid = await ensureVoiceSession();
+      await openVoiceSocket(sid);
+      await pcmStreamer.start();
+      streaming = true;
+      micBtn.textContent = "Send turn now";
+      setPhase("LISTENING", "Hands-free listening — speak naturally (Silero VAD + Smart Turn v3)");
+    } catch (err) {
+      stopLocalStream();
+      setAlert(err.message || "Microphone or stream unavailable.", "error");
       setPhase("READY", "Start when you are ready");
     }
   }
 
-  micBtn.onclick = () => (recording ? finishVoiceTurn() : beginRecording());
+  function flushCurrentTurn() {
+    if (streamWs && streamWs.readyState === WebSocket.OPEN) {
+      streamWs.send(JSON.stringify({ type: "flush" }));
+      setPhase("THINKING", "End of turn detected — transcribing with Parakeet...");
+    }
+  }
+
+  async function stopSessionAndRefresh(sid, reason) {
+    const { res, json } = await postJson(
+      `/api/voice/${encodeURIComponent(sid)}/stop`,
+      buildStopPayload(sid, reason)
+    );
+    if (!res.ok) return json.error || "Unable to stop voice session.";
+    if (sid === sessionId) lastFilterMetrics = null;
+    sessionId = null;
+    syncForms();
+    await hydrateOnAuth();
+    return null;
+  }
+
+  micBtn.onclick = () => (streaming ? flushCurrentTurn() : beginHandsFreeStream());
 
   stopBtn.onclick = async () => {
     stopSpeech();
-    if (recording) {
-      recording = false;
-      try { recorder.stop(); } catch (_e) {}
-      micBtn.textContent = "Start voice";
-    }
+    stopLocalStream();
     if (sessionId) {
-      await postJson(`/api/voice/${encodeURIComponent(sessionId)}/barge-in`, {});
+      const err = await stopSessionAndRefresh(sessionId, "user-stop");
+      if (err) setAlert(err, "error");
     }
     setPhase("READY", "Stopped — ready when you are");
   };

@@ -1,4 +1,4 @@
-(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui]) (:import [java.util UUID]))
+(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui]) (:import [java.util UUID]))
 (defn response [status value] {:status status :headers {"Content-Type" "application/json"} :body (j/generate-string value)})
 (defn body [r] (if (:body r) (j/parse-string (slurp (:body r)) true) {}))
 (defn owned [owner table id] (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
@@ -77,6 +77,7 @@
       (and (= uri "/api/voice/transcribe") (= method :post)) (voice-routes/transcribe r owner)
       (and (= uri "/api/voice/features") (= method :get)) (voice-routes/features)
       (and (= uri "/api/voice/diagnostics") (= method :get)) (voice-routes/diagnostics owner)
+      (and (= uri "/api/voice/stream") (= method :get)) (voice-stream/handle r owner)
       :else nil)))
 
 (defn- api-route [r owner]

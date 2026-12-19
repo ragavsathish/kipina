@@ -16,7 +16,9 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
+import ws_proto
 from audio_filter import audio_filter_readiness, filter_wav_bytes, validate_filter_ready
 from mlx_client import (
     MAX_AUDIO_BYTES,
@@ -27,6 +29,7 @@ from mlx_client import (
     validate_broker_url,
     validate_stt_model,
 )
+from turn_stream import TURN_DETECTOR_NAME, run_stream_session
 
 
 def _silence_loguru() -> None:
@@ -207,14 +210,63 @@ class VoiceSidecarHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "Not found"})
 
+    def _send_error_json(self, exc: VoiceClientError, provider: str | None = None) -> None:
+        body: dict[str, Any] = {"error": exc.message}
+        if exc.metadata:
+            body.update(exc.metadata)
+        if provider:
+            body["provider"] = provider
+        self._send_json(exc.status, body)
+
+    def _ready_event(self, selected_filter: str, cfg: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "type": "ready",
+            "inputFilter": selected_filter,
+            "vad": {"analyzer": "DiagnosticSileroVADAnalyzer", "stopSecs": cfg["vad_stop_secs"]},
+            "turnDetector": TURN_DETECTOR_NAME,
+        }
+
+    def _handle_stream(self, query: dict[str, list[str]]) -> None:
+        cfg = runtime_config()
+        if not self._check_sidecar_auth(cfg):
+            self._send_json(401, {"error": "Unauthorized voice sidecar caller."})
+            return
+        requested = (query.get("inputFilter") or [None])[0] or self.headers.get(
+            "X-Voice-Input-Filter"
+        )
+        try:
+            selected = validate_filter_ready(requested)
+        except VoiceClientError as exc:
+            self._send_error_json(exc, provider="parakeet")
+            return
+        if not ws_proto.accept_upgrade(self):
+            self._send_json(400, {"error": "WebSocket upgrade required."})
+            return
+        self.close_connection = True
+        try:
+            ws_proto.send_text(self.wfile, self._ready_event(selected, cfg))
+            run_stream_session(self.rfile, self.wfile, selected, cfg)
+        except VoiceClientError as exc:
+            ws_proto.send_text(
+                self.wfile,
+                {"type": "error", "status": exc.status, "error": exc.message, "provider": "parakeet"},
+            )
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return None
+        finally:
+            ws_proto.send_close(self.wfile)
+
     def do_GET(self) -> None:  # noqa: N802
-        if self.path == "/health":
+        parsed = urlparse(self.path)
+        if parsed.path == "/health":
             self._send_json(200, _health_payload(runtime_config()))
-        elif self.path == "/api/features":
+        elif parsed.path == "/api/features":
             if not self._check_sidecar_auth(runtime_config()):
                 self._send_json(401, {"error": "Unauthorized voice sidecar caller."})
                 return
             self._send_json(200, _features_payload())
+        elif parsed.path == "/api/stream":
+            self._handle_stream(parse_qs(parsed.query))
         else:
             self._send_json(404, {"error": "Not found"})
 
@@ -226,17 +278,15 @@ class VoiceSidecarHandler(BaseHTTPRequestHandler):
         try:
             self._dispatch_post(cfg, self._read_bounded_body())
         except VoiceClientError as exc:
-            body: dict[str, Any] = {"error": exc.message}
-            if exc.metadata:
-                body.update(exc.metadata)
-            if self.path == "/api/transcribe":
-                body["provider"] = "parakeet"
-            self._send_json(exc.status, body)
+            provider = "parakeet" if self.path == "/api/transcribe" else None
+            self._send_error_json(exc, provider=provider)
 
 
 def create_server(host: str = "127.0.0.1", port: int = 18940) -> ThreadingHTTPServer:
     """Create a configured ThreadingHTTPServer for the voice sidecar."""
-    return ThreadingHTTPServer((host, port), VoiceSidecarHandler)
+    server = ThreadingHTTPServer((host, port), VoiceSidecarHandler)
+    server.daemon_threads = True
+    return server
 
 
 def serve() -> None:

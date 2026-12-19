@@ -22,7 +22,7 @@ COPY --chown=kipina:kipina fetch_voxlock_model.py /app/
 RUN python3 /app/fetch_voxlock_model.py /app/models/voxlock \
  && chown -R kipina:kipina /app/models
 
-COPY --chown=kipina:kipina wav_io.py mlx_client.py audio_filter.py pipecat_voice.py /app/
+COPY --chown=kipina:kipina wav_io.py mlx_client.py audio_filter.py ws_proto.py turn_stream.py pipecat_voice.py /app/
 
 USER kipina
 EXPOSE 18940

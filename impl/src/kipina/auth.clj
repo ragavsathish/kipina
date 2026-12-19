@@ -36,11 +36,36 @@
       (and (= "1" (System/getenv "KIPINA_TRUST_TAILSCALE_PROXY"))
            (or (private-docker-ip? ip) (tailscale-ip? ip)))))
 
+(defn- header-ci [headers target-lower]
+  (some (fn [[k v]]
+          (when (= target-lower (str/lower-case (name k)))
+            v))
+        headers))
+
+(defn- query-param [req param-name]
+  (or (get-in req [:query-params param-name])
+      (get-in req [:query-params (keyword param-name)])
+      (some (fn [part]
+              (let [[k v] (str/split part #"=" 2)]
+                (when (and k (= param-name (java.net.URLDecoder/decode k "UTF-8")))
+                  (java.net.URLDecoder/decode (or v "") "UTF-8"))))
+            (str/split (or (:query-string req) "") #"&"))))
+
+(defn- ws-stream-upgrade? [req]
+  (and (= :get (:request-method req))
+       (= "/api/voice/stream" (:uri req))
+       (= "websocket" (some-> (header-ci (:headers req) "upgrade") str str/trim str/lower-case))))
+
+(defn- bearer-token [req]
+  (let [authorization (header-ci (:headers req) "authorization")]
+    (or (when (and authorization (str/starts-with? authorization "Bearer "))
+          (str/trim (subs authorization 7)))
+        (when (ws-stream-upgrade? req)
+          (some-> (query-param req "token") str str/trim not-empty)))))
+
 (defn owner [req]
   (let [h (:headers req)
-        authorization (get h "authorization")
-        token (when (and authorization (str/starts-with? authorization "Bearer "))
-                (str/trim (subs authorization 7)))
+        token (bearer-token req)
         ip (:remote-addr req)]
     (or (when (not (str/blank? token)) (get (tokens) token))
         (when (and (trusted-tailscale-peer? ip)
