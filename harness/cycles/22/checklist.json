@@ -1,0 +1,146 @@
+{
+  "schema": "kipina.checklist.v1",
+  "total": 27,
+  "slices": [
+    "01-owner-session-task-core",
+    "02-live-voice-turn",
+    "03-personal-knowledge-capture"
+  ],
+  "items": [
+    {
+      "id": "item-01-001",
+      "slice": "01-owner-session-task-core",
+      "title": "Unauthenticated request is refused without exposing owner state"
+    },
+    {
+      "id": "item-01-002",
+      "slice": "01-owner-session-task-core",
+      "title": "Owners cannot cross session or task boundaries"
+    },
+    {
+      "id": "item-01-009",
+      "slice": "01-owner-session-task-core",
+      "title": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers"
+    },
+    {
+      "id": "item-01-003",
+      "slice": "01-owner-session-task-core",
+      "title": "Owner starts a conversation, submits a turn, and reads it back"
+    },
+    {
+      "id": "item-01-004",
+      "slice": "01-owner-session-task-core",
+      "title": "Committed conversations and tasks survive abrupt restart"
+    },
+    {
+      "id": "item-01-005",
+      "slice": "01-owner-session-task-core",
+      "title": "Eligible task request is accepted with one durable task identity"
+    },
+    {
+      "id": "item-01-006",
+      "slice": "01-owner-session-task-core",
+      "title": "Repeating the same request identity with identical canonical input reuses the task"
+    },
+    {
+      "id": "item-01-007",
+      "slice": "01-owner-session-task-core",
+      "title": "Concurrent identical task admissions create exactly one task"
+    },
+    {
+      "id": "item-01-008",
+      "slice": "01-owner-session-task-core",
+      "title": "Reusing a request identity with different input produces a usable refusal"
+    },
+    {
+      "id": "item-01-010",
+      "slice": "01-owner-session-task-core",
+      "title": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash"
+    },
+    {
+      "id": "item-01-011",
+      "slice": "01-owner-session-task-core",
+      "title": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces"
+    },
+    {
+      "id": "item-01-012",
+      "slice": "01-owner-session-task-core",
+      "title": "Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts"
+    },
+    {
+      "id": "item-02-001",
+      "slice": "02-live-voice-turn",
+      "title": "Voice listening starts only after an explicit owner action"
+    },
+    {
+      "id": "item-02-002",
+      "slice": "02-live-voice-turn",
+      "title": "Voice sessions enforce authentication and strict owner isolation"
+    },
+    {
+      "id": "item-02-003",
+      "slice": "02-live-voice-turn",
+      "title": "Spoken turns persist in the same active conversation as typed turns"
+    },
+    {
+      "id": "item-02-004",
+      "slice": "02-live-voice-turn",
+      "title": "Explicit stop or barge-in ends the voice session and refuses further spoken turns"
+    },
+    {
+      "id": "item-02-005",
+      "slice": "02-live-voice-turn",
+      "title": "Blank spoken transcripts are refused without polluting conversation history"
+    },
+    {
+      "id": "item-02-006",
+      "slice": "02-live-voice-turn",
+      "title": "Context-bound voice session answers read-only from a server-registered repository with cited files"
+    },
+    {
+      "id": "item-02-007",
+      "slice": "02-live-voice-turn",
+      "title": "Live WebRTC voice offer is authenticated by core, proxied to the local Pipecat sidecar, and supports sub-300ms barge-in"
+    },
+    {
+      "id": "item-02-008",
+      "slice": "02-live-voice-turn",
+      "title": "Embeddable \"Ask the Deck\" voice widget exposes explicit local-only controls without auto-capturing the microphone"
+    },
+    {
+      "id": "item-02-009",
+      "slice": "02-live-voice-turn",
+      "title": "Authenticated Compose voice transcription calls private Parakeet broker with no Whisper fallback, no audio persistence, and preserved speech output"
+    },
+    {
+      "id": "item-02-010",
+      "slice": "02-live-voice-turn",
+      "title": "Voice input routes through the selected Pipecat audio filter (VoxLock or RNNoise), surfaces readiness, and refuses unready or unsupported filters without silent bypass"
+    },
+    {
+      "id": "item-02-011",
+      "slice": "02-live-voice-turn",
+      "title": "Stopping a voice session records private audio diagnostics bounded to the 5 most recent sessions per owner"
+    },
+    {
+      "id": "item-03-001",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Completed turn can be distilled into a source-linked proposed knowledge note"
+    },
+    {
+      "id": "item-03-002",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Knowledge notes enforce authentication and strict owner isolation"
+    },
+    {
+      "id": "item-03-003",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Proposed notes remain distinguishable from confirmed facts until explicitly approved or rejected"
+    },
+    {
+      "id": "item-03-004",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Owner can search and filter personal knowledge notes by keyword, topic, person, and status"
+    }
+  ]
+}

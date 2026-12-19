@@ -1,0 +1,967 @@
+{
+  "cycle": "22",
+  "candidateSha256": "054b0fdbd7865d3dabe2cef02800db002c2cab42765fccc1e3f76bc5842c3c86",
+  "items": [
+    {
+      "id": "item-01-001",
+      "slice": "01-owner-session-task-core",
+      "title": "Unauthenticated request is refused without exposing owner state",
+      "verdict": "pass",
+      "evidence": {
+        "getWorkspace": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "postTasks": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "getTask": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "badBearer": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        }
+      }
+    },
+    {
+      "id": "item-01-002",
+      "slice": "01-owner-session-task-core",
+      "title": "Owners cannot cross session or task boundaries",
+      "verdict": "pass",
+      "evidence": {
+        "bobConvGet": {
+          "status": 404,
+          "body": {
+            "error": "Not found"
+          }
+        },
+        "bobTurnPost": {
+          "status": 404,
+          "body": {
+            "error": "Conversation not found",
+            "offers": [
+              "StartConversation"
+            ]
+          }
+        },
+        "bobTaskGet": {
+          "status": 404,
+          "body": {
+            "error": "Not found"
+          }
+        },
+        "bobTaskAudit": {
+          "status": 404,
+          "body": {
+            "error": "Not found"
+          }
+        },
+        "bobTaskCancel": {
+          "status": 404,
+          "body": {
+            "error": "Not found"
+          }
+        },
+        "aliceConvTurnCountAfterBob": 2,
+        "intrusionMatchesInAliceConv": 0
+      }
+    },
+    {
+      "id": "item-01-009",
+      "slice": "01-owner-session-task-core",
+      "title": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers",
+      "verdict": "pass",
+      "evidence": {
+        "viaTailscaleSimWorkspace": {
+          "status": 200,
+          "convIds": [
+            "747f7cca-63d8-4eae-b9b5-8592bf151b7a",
+            "88e2fd57-8f72-4269-abf0-9bfbbc58757e"
+          ]
+        },
+        "viaTailscaleSimConv": {
+          "status": 200,
+          "convId": "747f7cca-63d8-4eae-b9b5-8592bf151b7a",
+          "owner": "alice"
+        },
+        "directLoopbackTailscaleHeader": {
+          "status": 200,
+          "owner": "alice"
+        },
+        "spoofXOwner": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "spoofXForwardedUser": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "spoofXTailscaleUser": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "tailscaleSimWithSpoofXOwner": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        }
+      }
+    },
+    {
+      "id": "item-01-003",
+      "slice": "01-owner-session-task-core",
+      "title": "Owner starts a conversation, submits a turn, and reads it back",
+      "verdict": "pass",
+      "evidence": {
+        "uiStatus": 200,
+        "htmlEnding": "/script>\n</body>\n</html>",
+        "cssStatus": 200,
+        "cssVarsCheck": "uniqueVarsUsed=22, missingVars=0",
+        "toolnamesFound": [
+          "startConversation",
+          "submitTurn",
+          "admitTask",
+          "readWorkspace"
+        ],
+        "buttonsFound": [
+          "New conversation",
+          "Send",
+          "Admit task",
+          "Refresh"
+        ],
+        "createConvStatus": 201,
+        "convId": "747f7cca-63d8-4eae-b9b5-8592bf151b7a",
+        "submitTurnStatus": 200,
+        "readConvStatus": 200,
+        "orderedTurns": [
+          {
+            "role": "owner",
+            "content": "Summarize today's open tasks"
+          },
+          {
+            "role": "assistant",
+            "content": "I recorded your message: Summarize today's open tasks"
+          }
+        ],
+        "workspaceConvIds": [
+          "747f7cca-63d8-4eae-b9b5-8592bf151b7a"
+        ],
+        "secondConvTurnExcludedFromFirst": 0
+      }
+    },
+    {
+      "id": "item-01-004",
+      "slice": "01-owner-session-task-core",
+      "title": "Committed conversations and tasks survive abrupt restart",
+      "verdict": "pass",
+      "evidence": {
+        "wsStatus": 200,
+        "workspaceConvIdsAfterSigkill": [
+          "747f7cca-63d8-4eae-b9b5-8592bf151b7a",
+          "88e2fd57-8f72-4269-abf0-9bfbbc58757e"
+        ],
+        "workspaceTaskIdsAfterSigkill": [
+          "f6d901e0-40eb-4f37-9cd3-cf0a3188cbba",
+          "c513e2c4-f7d6-498e-abd2-8c9aba656b4d"
+        ],
+        "convAfterSigkillTurns": [
+          {
+            "role": "owner",
+            "content": "Summarize today's open tasks"
+          },
+          {
+            "role": "assistant",
+            "content": "I recorded your message: Summarize today's open tasks"
+          }
+        ],
+        "taskAfterSigkill": {
+          "id": "f6d901e0-40eb-4f37-9cd3-cf0a3188cbba",
+          "status": "completed",
+          "instruction": "Check release notes"
+        }
+      }
+    },
+    {
+      "id": "item-01-005",
+      "slice": "01-owner-session-task-core",
+      "title": "Eligible task request is accepted with one durable task identity",
+      "verdict": "pass",
+      "evidence": {
+        "admitStatus": 201,
+        "admitBody": {
+          "id": "f6d901e0-40eb-4f37-9cd3-cf0a3188cbba",
+          "owner": "alice",
+          "request_id": "req-1",
+          "workspace": "main",
+          "instruction": "Check release notes",
+          "status": "accepted"
+        },
+        "readStatus": 200,
+        "readTaskId": "f6d901e0-40eb-4f37-9cd3-cf0a3188cbba",
+        "readInstruction": "Check release notes",
+        "readWorkspace": "main"
+      }
+    },
+    {
+      "id": "item-01-006",
+      "slice": "01-owner-session-task-core",
+      "title": "Repeating the same request identity with identical canonical input reuses the task",
+      "verdict": "pass",
+      "evidence": {
+        "retryStatus": 200,
+        "originalTaskId": "f6d901e0-40eb-4f37-9cd3-cf0a3188cbba",
+        "retriedTaskId": "f6d901e0-40eb-4f37-9cd3-cf0a3188cbba",
+        "tasksCountForReq1": 1
+      }
+    },
+    {
+      "id": "item-01-007",
+      "slice": "01-owner-session-task-core",
+      "title": "Concurrent identical task admissions create exactly one task",
+      "verdict": "pass",
+      "evidence": {
+        "concurrentCount": 8,
+        "statuses": [
+          201,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        "distinctTaskIds": [
+          "c513e2c4-f7d6-498e-abd2-8c9aba656b4d"
+        ]
+      }
+    },
+    {
+      "id": "item-01-008",
+      "slice": "01-owner-session-task-core",
+      "title": "Reusing a request identity with different input produces a usable refusal",
+      "verdict": "pass",
+      "evidence": {
+        "httpStatus": 409,
+        "body": {
+          "error": "Request ID req-1 was already used with different input. Submit a fresh request ID for new work.",
+          "offers": [
+            "AdmitTask"
+          ]
+        }
+      }
+    },
+    {
+      "id": "item-01-010",
+      "slice": "01-owner-session-task-core",
+      "title": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash",
+      "verdict": "pass",
+      "evidence": {
+        "taskId": "c4b4fe0e-e260-4cb4-a56f-7bead7c7b3d1",
+        "preCrashStatus": "running",
+        "postResumeStatus": "completed",
+        "acceptedPhaseCount": 1,
+        "orderedPhases": [
+          "accepted",
+          "running",
+          "trace",
+          "trace",
+          "trace",
+          "trace",
+          "completed"
+        ],
+        "auditEntries": [
+          {
+            "phase": "accepted",
+            "data": "{}"
+          },
+          {
+            "phase": "running",
+            "data": "{}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"tc-1\",\"title\":\"sim_tool(ok)\",\"kind\":\"execute\",\"status\":\"in_progress\",\"rawInput\":{\"prompt\":\"Slow task for crash resume\",\"mode\":\"ok\"}}}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"tc-1\",\"title\":\"sim_tool(ok)\",\"kind\":\"execute\",\"status\":\"completed\",\"rawOutput\":{\"ok\":true,\"summary\":\"Simulated workspace inspection complete\"}}}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"[acp:kipina-acp-sim] \"}}}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"Executed: Slow task for crash resume\"}}}"
+          },
+          {
+            "phase": "completed",
+            "data": "{\"agent\":\"kipina-acp-sim\"}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "item-01-011",
+      "slice": "01-owner-session-task-core",
+      "title": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces",
+      "verdict": "pass",
+      "evidence": {
+        "blankAcpTaskId": "97a60f2c-37e3-4d19-91ef-f7795b0d1e14",
+        "blankAcpStatus": "completed",
+        "acpTaskId": "9cf1f9cb-306a-41f7-a325-f2b0b9d532c8",
+        "acpTaskStatus": "completed",
+        "auditEntries": [
+          {
+            "phase": "accepted",
+            "data": "{}"
+          },
+          {
+            "phase": "running",
+            "data": "{}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"tc-1\",\"title\":\"sim_tool(ok)\",\"kind\":\"execute\",\"status\":\"in_progress\",\"rawInput\":{\"prompt\":\"Run ACP inspection\",\"mode\":\"ok\"}}}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"tc-1\",\"title\":\"sim_tool(ok)\",\"kind\":\"execute\",\"status\":\"completed\",\"rawOutput\":{\"ok\":true,\"summary\":\"Simulated workspace inspection complete\"}}}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"[acp:kipina-acp-sim] \"}}}"
+          },
+          {
+            "phase": "trace",
+            "data": "{\"agent\":\"kipina-acp-sim\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"Executed: Run ACP inspection\"}}}"
+          },
+          {
+            "phase": "completed",
+            "data": "{\"agent\":\"kipina-acp-sim\"}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "item-01-012",
+      "slice": "01-owner-session-task-core",
+      "title": "Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts",
+      "verdict": "pass",
+      "evidence": {
+        "cancelTaskId": "1c654650-2ea1-4496-a83f-dccab150a5c7",
+        "cancelStatus": 200,
+        "cancelBody": {
+          "id": "1c654650-2ea1-4496-a83f-dccab150a5c7",
+          "owner": "alice",
+          "request_id": "req-cancel-slow",
+          "workspace": "main",
+          "instruction": "Slow cancelable task",
+          "status": "cancelled"
+        },
+        "statusAfterCancel": "cancelled",
+        "auditPhases": [
+          "accepted",
+          "running",
+          "cancelled"
+        ],
+        "repeatCancel": {
+          "status": 409,
+          "body": {
+            "error": "Task already cancelled"
+          }
+        },
+        "cancelCompleted": {
+          "status": 409,
+          "body": {
+            "error": "Task already completed"
+          }
+        },
+        "concurrentPreSpawnCancelStatuses": [
+          200,
+          200,
+          200
+        ],
+        "orphanAcpProcesses": 0,
+        "statusAfterSigkillRestart": "cancelled"
+      }
+    },
+    {
+      "id": "item-02-001",
+      "slice": "02-live-voice-turn",
+      "title": "Voice listening starts only after an explicit owner action",
+      "verdict": "pass",
+      "evidence": {
+        "sessionsBeforeExplicitClick": {
+          "coreVoiceSessionsCount": 0,
+          "sidecarSessionsCount": 0
+        },
+        "explicitStartStatus": 201,
+        "voiceSessionId": "06a3ddbb-4590-4ecf-9cd8-e5a2594e2395",
+        "state": "listening",
+        "conversationId": "07c7ce95-9460-4d86-b17f-9f3957e92326"
+      }
+    },
+    {
+      "id": "item-02-002",
+      "slice": "02-live-voice-turn",
+      "title": "Voice sessions enforce authentication and strict owner isolation",
+      "verdict": "pass",
+      "evidence": {
+        "unauthStart": {
+          "status": 401,
+          "body": {
+            "error": "Sign in as the workspace owner to start a voice session."
+          }
+        },
+        "unauthTurn": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "unauthStop": {
+          "status": 401,
+          "body": {
+            "error": "Unauthenticated"
+          }
+        },
+        "bobGet": {
+          "status": 404,
+          "body": {
+            "error": "Voice session not found"
+          }
+        },
+        "bobTurn": {
+          "status": 404,
+          "body": {
+            "error": "Voice session not found"
+          }
+        },
+        "bobStop": {
+          "status": 404,
+          "body": {
+            "error": "Voice session not found"
+          }
+        },
+        "aliceStateAfterBob": "listening"
+      }
+    },
+    {
+      "id": "item-02-003",
+      "slice": "02-live-voice-turn",
+      "title": "Spoken turns persist in the same active conversation as typed turns",
+      "verdict": "pass",
+      "evidence": {
+        "conversationId": "07c7ce95-9460-4d86-b17f-9f3957e92326",
+        "turnsCountAfterSigkill": 4,
+        "orderedTurnsAfterSigkill": [
+          {
+            "role": "owner",
+            "content": "Typed turn before voice"
+          },
+          {
+            "role": "assistant",
+            "content": "I recorded your message: Typed turn before voice"
+          },
+          {
+            "role": "owner",
+            "content": "Explain the sauna stove protocol"
+          },
+          {
+            "role": "assistant",
+            "content": "I found relevant information in notes.txt, protocol.md."
+          }
+        ]
+      }
+    },
+    {
+      "id": "item-02-004",
+      "slice": "02-live-voice-turn",
+      "title": "Explicit stop or barge-in ends the voice session and refuses further spoken turns",
+      "verdict": "pass",
+      "evidence": {
+        "stopStatus": 200,
+        "stopBody": {
+          "ok": true,
+          "voiceSessionId": "06a3ddbb-4590-4ecf-9cd8-e5a2594e2395",
+          "state": "stopped",
+          "inputFilter": "voxlock",
+          "durationMs": 206
+        },
+        "afterStopTurnStatus": 409,
+        "afterStopTurnBody": {
+          "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+          "offers": [
+            "StartVoiceSession"
+          ]
+        }
+      }
+    },
+    {
+      "id": "item-02-005",
+      "slice": "02-live-voice-turn",
+      "title": "Blank spoken transcripts are refused without polluting conversation history",
+      "verdict": "pass",
+      "evidence": {
+        "httpStatus": 400,
+        "body": {
+          "error": "Speak or enter a nonempty transcript before sending."
+        },
+        "turnsBefore": 2,
+        "turnsAfter": 2
+      }
+    },
+    {
+      "id": "item-02-006",
+      "slice": "02-live-voice-turn",
+      "title": "Context-bound voice session answers read-only from a server-registered repository with cited files",
+      "verdict": "pass",
+      "evidence": {
+        "allowedToolsOnStart": [
+          "read",
+          "grep",
+          "find",
+          "ls"
+        ],
+        "allowedToolsOnReadback": [
+          "read",
+          "grep",
+          "find",
+          "ls"
+        ],
+        "allowedToolsOnTurn": [
+          "read",
+          "grep",
+          "find",
+          "ls"
+        ],
+        "readbackKeys": [
+          "inputFilter",
+          "contextId",
+          "started_at_ms",
+          "conversation_id",
+          "state",
+          "allowedTools",
+          "id",
+          "input_filter",
+          "context_id",
+          "stop_reason",
+          "conversationId",
+          "owner"
+        ],
+        "filesUsed": [
+          "notes.txt",
+          "protocol.md"
+        ],
+        "reply": "I found relevant information in notes.txt, protocol.md.",
+        "unknownContextRefusal": {
+          "status": 400,
+          "body": {
+            "error": "Voice context is not registered"
+          }
+        },
+        "overrideRefusal": {
+          "status": 400,
+          "body": {
+            "error": "Caller filesystem and tool overrides are not allowed"
+          }
+        }
+      }
+    },
+    {
+      "id": "item-02-007",
+      "slice": "02-live-voice-turn",
+      "title": "Live WebRTC voice offer is authenticated by core, proxied to the local Pipecat sidecar, and supports sub-300ms barge-in",
+      "verdict": "pass",
+      "evidence": {
+        "unauthOfferStatus": 401,
+        "offerStatus": 200,
+        "offerType": "answer",
+        "offerTransport": "small-webrtc-local",
+        "audioLocalOnly": true,
+        "offerSdpHostLine": "c=IN IP4 127.0.0.1",
+        "singleUseTokenReplayStatus": 401,
+        "bargeInStatus": 200,
+        "bargeInWallMsSamples": [
+          19,
+          15,
+          16
+        ],
+        "bargeInBody": {
+          "ok": true,
+          "state": "listening",
+          "ttsCancelled": true
+        }
+      }
+    },
+    {
+      "id": "item-02-008",
+      "slice": "02-live-voice-turn",
+      "title": "Embeddable \"Ask the Deck\" voice widget exposes explicit local-only controls without auto-capturing the microphone",
+      "verdict": "pass",
+      "evidence": {
+        "homeVoiceLinkAttr": "href=\"/voice\"",
+        "voiceStatus": 200,
+        "voiceCssVars": "uniqueVarsUsed=22, missingVars=0",
+        "voiceTokensFound": [
+          "Kipinä Voice",
+          "Start voice",
+          "Send spoken turn",
+          "Stop voice",
+          "Refresh diagnostics",
+          "Audio stays on this machine",
+          "READY",
+          "LISTENING",
+          "THINKING",
+          "SPEAKING",
+          "voxlock",
+          "rnnoise"
+        ],
+        "voiceToolnamesFound": [
+          "startVoiceSession",
+          "submitSpokenTurn",
+          "stopVoiceSession",
+          "readVoiceDiagnostics"
+        ],
+        "widgetStatus": 200,
+        "widgetTokensFound": [
+          "READY",
+          "LISTENING",
+          "THINKING",
+          "SPEAKING",
+          "Audio stays on this machine",
+          "Stop voice",
+          "getUserMedia",
+          "RTCPeerConnection",
+          "/api/voice/offer",
+          "transparent"
+        ]
+      }
+    },
+    {
+      "id": "item-02-009",
+      "slice": "02-live-voice-turn",
+      "title": "Authenticated Compose voice transcription calls private Parakeet broker with no Whisper fallback, no audio persistence, and preserved speech output",
+      "verdict": "pass",
+      "evidence": {
+        "coreToPipecatSim": {
+          "transcribeStatus": 200,
+          "provider": "parakeet",
+          "model": "parakeet-tdt-0.6b-v3",
+          "cacheControl": "no-store",
+          "unauthTranscribeStatus": 401,
+          "unauthSpeechStatus": 401,
+          "speechStatus": 200,
+          "speechBytes": 3244,
+          "speechHeader": "RIFF"
+        },
+        "coreToRealSidecarAndMockMlxBroker": {
+          "kokoroSpeech200Status": 200,
+          "kokoroSpeechContentType": "audio/wav",
+          "kokoroSpeechBytes": 4844,
+          "kokoroSpeechHeader": "RIFF..WAVE",
+          "brokerCallsRecorded": [
+            {
+              "method": "POST",
+              "path": "/v1/audio/speech",
+              "bytes": 121
+            }
+          ],
+          "stoppedBrokerSpeechStatus": 503,
+          "stoppedBrokerSpeechBody": {
+            "error": "Kokoro speech broker is unavailable."
+          },
+          "stoppedBrokerTranscribeStatus": 503,
+          "stoppedBrokerTranscribeBody": {
+            "error": "Selected input filter rnnoise is not ready (rnnoise filter runtime unavailable). Check host filter installation or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features.",
+            "reason": "rnnoise filter runtime unavailable",
+            "readyAlternatives": [],
+            "offers": [
+              "StartVoiceSession",
+              "ReadVoiceDiagnostics"
+            ],
+            "provider": "parakeet"
+          },
+          "sentinelMatchesInLogs": 0,
+          "sentinelMatchesInSqlite": 0
+        },
+        "sidecarUnittest": {
+          "testsPassed": "13/13 OK in 11.582s"
+        }
+      }
+    },
+    {
+      "id": "item-02-010",
+      "slice": "02-live-voice-turn",
+      "title": "Voice input routes through the selected Pipecat audio filter (VoxLock or RNNoise), surfaces readiness, and refuses unready or unsupported filters without silent bypass",
+      "verdict": "pass",
+      "evidence": {
+        "unauthFeaturesStatus": 401,
+        "readyEnv": {
+          "features": {
+            "name": "voxlock",
+            "ready": true,
+            "supported": [
+              "voxlock",
+              "rnnoise"
+            ],
+            "readiness": {
+              "voxlock": true,
+              "rnnoise": true
+            },
+            "reasons": {}
+          },
+          "pathLeakMatchesCount": 0,
+          "transcribeVoxlock": {
+            "status": 200,
+            "inputFilter": "voxlock",
+            "filterMetrics": {
+              "latencyMs": 4.2,
+              "suppressionDb": 6.5,
+              "droppedChunks": 0
+            }
+          },
+          "transcribeRnnoise": {
+            "status": 200,
+            "inputFilter": "rnnoise",
+            "filterMetrics": {
+              "latencyMs": 4.2,
+              "suppressionDb": 6.5,
+              "droppedChunks": 0
+            }
+          },
+          "startRnnoiseStatus": 201,
+          "startBogus": {
+            "status": 400,
+            "body": {
+              "error": "Input filter bogus is not supported; choose voxlock or rnnoise."
+            }
+          },
+          "transcribeBogus": {
+            "status": 400,
+            "body": {
+              "error": "Input filter bogus is not supported; choose voxlock or rnnoise.",
+              "provider": "parakeet"
+            }
+          }
+        },
+        "unreadyEnv": {
+          "features": {
+            "name": "voxlock",
+            "ready": false,
+            "supported": [
+              "voxlock",
+              "rnnoise"
+            ],
+            "readiness": {
+              "voxlock": false,
+              "rnnoise": true
+            },
+            "reasons": {
+              "voxlock": "enrollment sample missing or invalid"
+            }
+          },
+          "pathLeakMatchesCount": 0,
+          "unreadyRefusalPathLeakMatchesCount": 0,
+          "startUnreadyVoxlock": {
+            "status": 503,
+            "body": {
+              "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features.",
+              "reason": "enrollment sample missing or invalid",
+              "readyAlternatives": [
+                "rnnoise"
+              ],
+              "offers": [
+                "StartVoiceSession",
+                "ReadVoiceDiagnostics"
+              ]
+            }
+          },
+          "transcribeUnreadyVoxlock": {
+            "status": 503,
+            "body": {
+              "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.",
+              "provider": "parakeet",
+              "reason": "enrollment sample missing or invalid",
+              "readyAlternatives": [
+                "rnnoise"
+              ],
+              "offers": [
+                "StartVoiceSession",
+                "ReadVoiceDiagnostics"
+              ]
+            }
+          },
+          "startReadyRnnoiseStatus": 201
+        }
+      }
+    },
+    {
+      "id": "item-02-011",
+      "slice": "02-live-voice-turn",
+      "title": "Stopping a voice session records private audio diagnostics bounded to the 5 most recent sessions per owner",
+      "verdict": "pass",
+      "evidence": {
+        "unauthDiagStatus": 401,
+        "bobDiagStatus": 200,
+        "bobDiagCount": 0,
+        "aliceDiagStatus": 200,
+        "aliceDiagCount": 5,
+        "createdOrder": [
+          "41433491-c55c-4dfd-9948-4f3395352f41",
+          "ff18e71d-aa3f-45b7-aa9c-2f48727373be",
+          "fe5e993a-e6a6-4701-9d6c-3da87bd9eb08",
+          "c93b9666-bc86-4c84-b673-aa05aa76723b",
+          "f139181f-e689-4071-9c8b-f5d6e27d8b0a",
+          "8c42173d-ac63-426d-92dd-450eaeb2abf5"
+        ],
+        "retainedNewestFirstOrder": [
+          "8c42173d-ac63-426d-92dd-450eaeb2abf5",
+          "f139181f-e689-4071-9c8b-f5d6e27d8b0a",
+          "c93b9666-bc86-4c84-b673-aa05aa76723b",
+          "fe5e993a-e6a6-4701-9d6c-3da87bd9eb08",
+          "ff18e71d-aa3f-45b7-aa9c-2f48727373be"
+        ],
+        "evictedOldest": "41433491-c55c-4dfd-9948-4f3395352f41",
+        "newestEntry": {
+          "id": "5528aea2-0aba-4e17-97ac-739244c2a876",
+          "voiceSessionId": "8c42173d-ac63-426d-92dd-450eaeb2abf5",
+          "inputFilter": "rnnoise",
+          "durationMs": 54,
+          "droppedChunks": 0,
+          "latencyMs": 4.2,
+          "suppressionDb": 6.5,
+          "createdAt": 1797684113226
+        },
+        "payloadLeakMatchesCount": 0
+      }
+    },
+    {
+      "id": "item-03-001",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Completed turn can be distilled into a source-linked proposed knowledge note",
+      "verdict": "pass",
+      "evidence": {
+        "captureStatus": 201,
+        "noteId": "45c3ef11-210e-4810-9c8e-d130755da4e6",
+        "status": "proposed",
+        "sourceConversationId": "fe51d877-110d-4546-954e-46c13b6f4a90",
+        "expectedConversationId": "fe51d877-110d-4546-954e-46c13b6f4a90"
+      }
+    },
+    {
+      "id": "item-03-002",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Knowledge notes enforce authentication and strict owner isolation",
+      "verdict": "pass",
+      "evidence": {
+        "unauthListStatus": 401,
+        "unauthApproveStatus": 401,
+        "bobListStatus": 200,
+        "bobListCount": 0,
+        "bobGet": {
+          "status": 404,
+          "body": {
+            "error": "Knowledge note was not found for this owner."
+          }
+        },
+        "bobApprove": {
+          "status": 404,
+          "body": {
+            "error": "Knowledge note was not found for this owner."
+          }
+        },
+        "bobReject": {
+          "status": 404,
+          "body": {
+            "error": "Knowledge note was not found for this owner."
+          }
+        }
+      }
+    },
+    {
+      "id": "item-03-003",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Proposed notes remain distinguishable from confirmed facts until explicitly approved or rejected",
+      "verdict": "pass",
+      "evidence": {
+        "approveStatus": 200,
+        "note1NewStatus": "confirmed",
+        "rejectStatus": 200,
+        "note3NewStatus": "rejected",
+        "blankTitleRefusal": {
+          "status": 400,
+          "body": {
+            "error": "Provide a nonempty title and summary to capture a knowledge note."
+          }
+        },
+        "ui": {
+          "homeKnowledgeLinkAttr": "href=\"/knowledge\"",
+          "knowledgeStatus": 200,
+          "cssVars": "uniqueVarsUsed=22, missingVars=0",
+          "tokensFound": [
+            "Journal & knowledge",
+            "Capture note",
+            "Approve",
+            "Reject",
+            "Search"
+          ],
+          "toolnamesFound": [
+            "captureNote",
+            "approveNote",
+            "rejectNote",
+            "searchKnowledge"
+          ],
+          "proposedCssRule": ".note-card.proposed { border-left: 3px solid var(--warning); }",
+          "confirmedCssRule": ".note-card.confirmed { border-left: 3px solid var(--accent); }"
+        }
+      }
+    },
+    {
+      "id": "item-03-004",
+      "slice": "03-personal-knowledge-capture",
+      "title": "Owner can search and filter personal knowledge notes by keyword, topic, person, and status",
+      "verdict": "pass",
+      "evidence": {
+        "sigkillRestartVerifiedStatus": 200,
+        "filterByStatusConfirmed": [
+          "45c3ef11-210e-4810-9c8e-d130755da4e6"
+        ],
+        "filterByTopicUserExperience": [
+          "b8f4b563-0cb0-4b0b-bc4f-95909f377e14"
+        ],
+        "filterByPersonSami": [
+          "45c3ef11-210e-4810-9c8e-d130755da4e6"
+        ],
+        "searchQueryMika": [
+          "b8f4b563-0cb0-4b0b-bc4f-95909f377e14"
+        ],
+        "uiSelectionBindingsInKnowledgeJs": [
+          "document.querySelector(\"#approveNote [name=noteId]\").value = id || \"\";",
+          "document.querySelector(\"#rejectNote [name=noteId]\").value = id || \"\";",
+          "c.onclick = () => selectNote(c.dataset.id);"
+        ]
+      }
+    }
+  ]
+}

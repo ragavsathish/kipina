@@ -1,0 +1,41 @@
+{
+  "cycle": "22",
+  "reviews": [
+    {
+      "item": "item-01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Submit the request again using a new, unused request ID (via AdmitTask).",
+      "notes": "Clearly explains that req-1 was already used for different input (409) and instructs the user to submit a fresh request ID."
+    },
+    {
+      "item": "item-02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Speak or type a non-empty transcript and send it again.",
+      "notes": "Clear 400 error telling the user directly to provide a nonempty transcript before sending."
+    },
+    {
+      "item": "item-02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) before submitting spoken turns.",
+      "notes": "Clearly states the session is stopped due to barge-in (409) and specifies starting a new voice session to continue."
+    },
+    {
+      "item": "item-02-010-unsupported",
+      "verdict": "USABLE",
+      "nextActionInferred": "Resubmit using a supported input filter: either 'voxlock' or 'rnnoise'.",
+      "notes": "Clearly states 'bogus' is unsupported and enumerates the exact supported choices ('voxlock' or 'rnnoise')."
+    },
+    {
+      "item": "item-02-010-unready",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry using the ready filter 'rnnoise', or supply a valid 3-second mono 16kHz voice enrollment sample and check GET /api/voice/features.",
+      "notes": "Clearly explains why voxlock is unavailable (missing or invalid enrollment sample) and gives concrete, actionable next steps including a ready alternative ('rnnoise') and exact sample/diagnostic details."
+    },
+    {
+      "item": "item-03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Enter both a non-empty title and a non-empty summary, then submit the knowledge note again.",
+      "notes": "Clear 400 message stating the exact required fields (nonempty title and summary) needed to capture the note."
+    }
+  ]
+}
