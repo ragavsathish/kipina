@@ -1,7 +1,7 @@
 -- allium: 3
 -- Kipinä Slice 02 live voice turn behavioral contract.
 -- Cites docs/wiki/voice-and-knowledge.md and
--- docs/plan/02-live-voice-turn/spec.feature (@item-02-001..@item-02-011).
+-- docs/plan/02-live-voice-turn/spec.feature (@item-02-001..@item-02-012).
 
 entity VoiceSession {
     id: String
@@ -29,6 +29,7 @@ surface LiveVoiceTurn {
         ReadVoiceFeatures(caller)
         StartVoiceSession(caller, conversation_id, context_id, input_filter)
         ExchangeWebRtcOffer(caller, voice_session_id, sdp_offer)
+        StreamVoiceAudio(caller, voice_session_id, input_filter)
         SubmitSpokenTurn(caller, voice_session_id, transcript)
         TranscribeAudio(caller, wav_audio, input_filter)
         SynthesizeSpeech(caller, text)
@@ -49,6 +50,7 @@ surface LiveVoiceTurn {
         for all caller, vs in VoiceSession:
             (not caller.authenticated or caller.id != vs.owner_id) implies
                 refused(ExchangeWebRtcOffer(caller, vs.id, _))
+                and refused(StreamVoiceAudio(caller, vs.id, _))
                 and refused(SubmitSpokenTurn(caller, vs.id, _))
                 and refused(BargeInVoiceSession(caller, vs.id))
                 and refused(StopVoiceSession(caller, vs.id, _))
@@ -100,4 +102,11 @@ surface LiveVoiceTurn {
         for all caller, d in AudioDiagnosticSummary:
             (not caller.authenticated or caller.id != d.owner_id) implies
                 not visible_in(d, ListAudioDiagnostics(caller))
+
+    @guarantee HandsFreeTurnDetectionAfterFilter
+        -- @item-02-012: Continuous audio streams apply the selected input filter
+        -- before VAD and semantic end-of-turn detection, emitting speech onset for
+        -- barge-in and transcribing completed turns via Parakeet without silent bypass.
+        for all caller, vs in VoiceSession:
+            vs.state = "stopped" implies refused(StreamVoiceAudio(caller, vs.id, _))
 }

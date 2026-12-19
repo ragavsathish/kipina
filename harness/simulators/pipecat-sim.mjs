@@ -199,6 +199,127 @@ function handleBargeIn(body, res) {
   });
 }
 
+const WS_MAGIC = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+function wsTextFrame(payload) {
+  const data = Buffer.from(JSON.stringify(payload), 'utf8');
+  if (data.length < 126) return Buffer.concat([Buffer.from([0x81, data.length]), data]);
+  const hdr = Buffer.alloc(4);
+  hdr[0] = 0x81;
+  hdr[1] = 126;
+  hdr.writeUInt16BE(data.length, 2);
+  return Buffer.concat([hdr, data]);
+}
+
+function rejectUpgrade(socket, status, payload) {
+  const body = JSON.stringify(payload);
+  socket.write(`HTTP/1.1 ${status} Error\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
+  socket.destroy();
+}
+
+function parseWsHeader(buf) {
+  if (buf.length < 2) return null;
+  const code = buf[1] & 0x7f;
+  if (code < 126) return { len: code, off: 2 };
+  if (code === 126) return buf.length < 4 ? null : { len: buf.readUInt16BE(2), off: 4 };
+  return buf.length < 10 ? null : { len: Number(buf.readBigUInt64BE(2)), off: 10 };
+}
+
+function unmaskBytes(body, mask) {
+  if (!mask) return Buffer.from(body);
+  const out = Buffer.allocUnsafe(body.length);
+  for (let i = 0; i < body.length; i += 1) out[i] = body[i] ^ mask[i & 3];
+  return out;
+}
+
+function decodeWsFrame(buf) {
+  const hdr = parseWsHeader(buf);
+  if (!hdr) return null;
+  const masked = (buf[1] & 0x80) !== 0;
+  const maskEnd = hdr.off + (masked ? 4 : 0);
+  if (buf.length < maskEnd + hdr.len) return null;
+  const mask = masked ? buf.subarray(hdr.off, maskEnd) : null;
+  const body = buf.subarray(maskEnd, maskEnd + hdr.len);
+  return { opcode: buf[0] & 0x0f, payload: unmaskBytes(body, mask), rest: buf.subarray(maskEnd + hdr.len) };
+}
+
+function pcmRms(pcm) {
+  const n = Math.floor(pcm.length / 2);
+  if (n <= 0) return 0;
+  let sumSq = 0;
+  for (let i = 0; i < n; i += 1) {
+    const s = pcm.readInt16LE(i * 2) / 32768;
+    sumSq += s * s;
+  }
+  return Math.sqrt(sumSq / n);
+}
+
+function createStreamState(socket, inputFilter) {
+  let speaking = false;
+  let speechChunks = 0;
+  let quietChunks = 0;
+
+  function completeTurn() {
+    speaking = false;
+    speechChunks = 0;
+    quietChunks = 0;
+    socket.write(wsTextFrame({ type: 'vad', state: 'quiet' }));
+    socket.write(wsTextFrame({ type: 'turn_complete', phase: 'thinking', turnDetector: 'LocalSmartTurnAnalyzerV3' }));
+    socket.write(wsTextFrame({
+      type: 'transcript',
+      text: 'Simulated hands-free Parakeet transcript after Smart Turn completion.',
+      provider: 'parakeet',
+      model: 'parakeet-tdt-0.6b-v3',
+      inputFilter,
+      turnDetector: 'LocalSmartTurnAnalyzerV3',
+      filterMetrics: { latencyMs: 4.2, suppressionDb: 6.5, droppedChunks: 0 },
+    }));
+  }
+
+  return function onBinary(pcm) {
+    const loud = pcmRms(pcm) >= 0.02;
+    if (loud) {
+      if (!speaking) {
+        speaking = true;
+        socket.write(wsTextFrame({ type: 'vad', state: 'speaking' }));
+      }
+      speechChunks += 1;
+      quietChunks = 0;
+      return;
+    }
+    if (!speaking) return;
+    quietChunks += 1;
+    if (speechChunks >= 2 && quietChunks >= 8) completeTurn();
+  };
+}
+
+function handleUpgrade(req, socket) {
+  const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
+  if (url.pathname !== '/api/stream') return rejectUpgrade(socket, 404, { error: 'not_found' });
+  const checked = validateFilter(url.searchParams.get('inputFilter') || req.headers['x-voice-input-filter']);
+  if (!checked.ok) return rejectUpgrade(socket, checked.status, filterErrorPayload(checked, { provider: 'parakeet' }));
+  const key = req.headers['sec-websocket-key'];
+  if (!key) return rejectUpgrade(socket, 400, { error: 'Missing Sec-WebSocket-Key header.' });
+  const accept = crypto.createHash('sha1').update(key + WS_MAGIC).digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  socket.write(wsTextFrame({
+    type: 'ready',
+    inputFilter: checked.name,
+    vad: { analyzer: 'DiagnosticSileroVADAnalyzer', stopSecs: 0.2 },
+    turnDetector: 'LocalSmartTurnAnalyzerV3',
+  }));
+  const onBinary = createStreamState(socket, checked.name);
+  let rx = Buffer.alloc(0);
+  socket.on('data', (chunk) => {
+    rx = Buffer.concat([rx, chunk]);
+    for (let f = decodeWsFrame(rx); f; f = decodeWsFrame(rx)) {
+      rx = f.rest;
+      if (f.opcode === 0x8) { socket.end(); return; }
+      if (f.opcode === 0x2) onBinary(f.payload);
+    }
+  });
+}
+
 const ROUTES = {
   'GET /health': (_req, res) => sendJson(res, 200, { ok: true, service: 'pipecat-sim', transport: 'small-webrtc-local' }),
   'GET /api/features': (_req, res) => handleFeatures(res),
@@ -214,6 +335,7 @@ const server = http.createServer(async (req, res) => {
   const handler = ROUTES[`${req.method} ${url.pathname}`];
   return handler ? handler(req, res) : sendJson(res, 404, { error: 'not_found' });
 });
+server.on('upgrade', handleUpgrade);
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[pipecat-sim] listening on http://127.0.0.1:${PORT}`);

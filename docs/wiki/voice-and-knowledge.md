@@ -22,6 +22,11 @@
   is surfaced explicitly without exposing enrollment samples or embeddings, and
   selecting an unsupported or unready filter is refused without silently
   bypassing filtering.
+- During an active voice session, continuous spoken audio is monitored
+  automatically for speech activity and semantic end-of-turn completion so
+  turns submit hands-free without requiring a manual stop click, and speaking
+  during an active reply automatically interrupts playback and returns to
+  listening.
 
 ## Personal Knowledge and Journal Review (Slice 03 & Discovery)
 
