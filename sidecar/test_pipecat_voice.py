@@ -121,6 +121,7 @@ class VoiceSidecarTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         audio_filter.reset_filter_runners()
+        audio_filter.reset_cached_filters()
         self.sidecar.shutdown()
         self.sidecar.server_close()
         self.broker.shutdown()
@@ -177,6 +178,7 @@ class VoiceSidecarTest(unittest.TestCase):
         self.assertTrue(data["audioFilter"]["ready"])
         self.assertEqual(data["audioFilter"]["supported"], ["voxlock", "rnnoise"])
         self.assertEqual(data["audioFilter"]["readiness"], {"voxlock": True, "rnnoise": True})
+        self.assertEqual(data["audioFilter"]["reasons"], {})
         self.assertNotIn(str(self.tmp_root), text)
         self.assertNotIn("owner-sample.wav", text)
 
@@ -223,22 +225,37 @@ class VoiceSidecarTest(unittest.TestCase):
         os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.tmp_root / "missing.wav")
         s1, b1 = self._get("/api/features")
         self.assertEqual(s1, 200)
-        self.assertFalse(json.loads(b1.decode("utf-8"))["audioFilter"]["readiness"]["voxlock"])
+        feat = json.loads(b1.decode("utf-8"))["audioFilter"]
+        self.assertFalse(feat["readiness"]["voxlock"])
+        self.assertIn("enrollment sample", feat["reasons"]["voxlock"])
+        self.assertNotIn(str(self.tmp_root), b1.decode("utf-8"))
+
         status, body, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
         self.assertEqual(status, 503)
-        self.assertIn("not ready", json.loads(body.decode("utf-8"))["error"].lower())
+        err = json.loads(body.decode("utf-8"))
+        self.assertIn("not ready", err["error"].lower())
+        self.assertIn("get /api/voice/features", err["error"].lower())
+        self.assertIn("enrollment sample", err["reason"])
+        self.assertEqual(err["readyAlternatives"], ["rnnoise"])
+        self.assertEqual(err["offers"], ["StartVoiceSession", "ReadVoiceDiagnostics"])
+        self.assertNotIn(str(self.tmp_root), body.decode("utf-8"))
+        self.assertNotIn("missing.wav", body.decode("utf-8"))
         self.assertEqual(_FakeMlxBroker.calls, 0)
 
         short_sample = self.tmp_root / "short.wav"
         short_sample.write_bytes(make_synthetic_wav(duration_ms=1000))
         os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(short_sample)
-        s_short, _, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
+        s_short, b_short, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
         self.assertEqual(s_short, 503)
+        self.assertNotIn(str(self.tmp_root), b_short.decode("utf-8"))
 
         os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.sample_path)
         os.environ["VOXLOCK_MODEL_PATH"] = str(self.tmp_root / "no-models")
-        s_model, _, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
+        s_model, b_model, _ = self._post("/api/transcribe", make_synthetic_wav(), "audio/wav")
         self.assertEqual(s_model, 503)
+        model_err = json.loads(b_model.decode("utf-8"))
+        self.assertIn("pinned filter model", model_err["reason"])
+        self.assertNotIn(str(self.tmp_root), b_model.decode("utf-8"))
         self.assertEqual(_FakeMlxBroker.calls, 0)
 
     def test_offer_validates_filter_and_echoes_selected_filter(self) -> None:
@@ -258,12 +275,16 @@ class VoiceSidecarTest(unittest.TestCase):
         self.assertEqual(bad_status, 400)
 
         os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.tmp_root / "missing.wav")
-        unready_status, _, _ = self._post(
+        unready_status, unready_body, _ = self._post(
             "/api/offer",
             json.dumps({"sdp": "v=0\r\n", "inputFilter": "voxlock"}).encode("utf-8"),
             "application/json",
         )
         self.assertEqual(unready_status, 503)
+        offer_err = json.loads(unready_body.decode("utf-8"))
+        self.assertEqual(offer_err["readyAlternatives"], ["rnnoise"])
+        self.assertEqual(offer_err["offers"], ["StartVoiceSession", "ReadVoiceDiagnostics"])
+        self.assertNotIn(str(self.tmp_root), unready_body.decode("utf-8"))
 
     def test_sidecar_denies_unauthorized_caller(self) -> None:
         status, _, _ = self._post(
@@ -322,6 +343,68 @@ class VoiceSidecarTest(unittest.TestCase):
         with self.assertRaises(mlx_client.VoiceClientError) as ctx:
             audio_filter.filter_wav_bytes(make_synthetic_wav(), "rnnoise")
         self.assertEqual(ctx.exception.status, 503)
+
+    def test_missing_voxlock_package_reason_is_path_free(self) -> None:
+        audio_filter.reset_filter_runners()
+        info = audio_filter.audio_filter_readiness()
+        self.assertFalse(info["readiness"]["voxlock"])
+        self.assertEqual(info["reasons"]["voxlock"], "voxlock package unavailable")
+        self.assertNotIn(str(self.tmp_root), json.dumps(info))
+
+    def test_warm_voxlock_filter_cache_reuses_and_invalidates_on_sample_change(self) -> None:
+        audio_filter.reset_filter_runners()
+        audio_filter.reset_cached_filters()
+        stats = {"created": 0, "started": 0, "stream_resets": 0, "stopped": 0}
+
+        class _FakeVl:
+            def stream(self, _emb: object = None) -> object:
+                stats["stream_resets"] += 1
+                return object()
+
+        class _FakeVoxLockFilter:
+            def __init__(self) -> None:
+                self._vl = _FakeVl()
+                self._emb = b"emb"
+                self._stream = None
+
+            async def start(self, _rate: int) -> None:
+                stats["started"] += 1
+                self._stream = object()
+
+            async def filter(self, chunk: bytes) -> bytes:
+                return chunk
+
+            async def stop(self) -> None:
+                stats["stopped"] += 1
+
+        orig_importable = audio_filter._module_importable
+        orig_create = audio_filter._create_voxlock_filter
+
+        def _fake_create() -> _FakeVoxLockFilter:
+            stats["created"] += 1
+            return _FakeVoxLockFilter()
+
+        audio_filter._module_importable = lambda name: name == "voxlock"
+        audio_filter._create_voxlock_filter = _fake_create
+        try:
+            wav = make_synthetic_wav(duration_ms=160)
+            audio_filter.filter_wav_bytes(wav, "voxlock")
+            audio_filter.filter_wav_bytes(wav, "voxlock")
+            self.assertEqual(stats["created"], 1)
+            self.assertEqual(stats["started"], 1)
+            self.assertEqual(stats["stream_resets"], 1)
+            self.assertEqual(stats["stopped"], 0)
+
+            self.sample_path.write_bytes(make_synthetic_wav(duration_ms=3400))
+            audio_filter.filter_wav_bytes(wav, "voxlock")
+            self.assertEqual(stats["created"], 2)
+            self.assertEqual(stats["stopped"], 1)
+
+            audio_filter.reset_cached_filters()
+            self.assertEqual(stats["stopped"], 2)
+        finally:
+            audio_filter._module_importable = orig_importable
+            audio_filter._create_voxlock_filter = orig_create
 
 
 if __name__ == "__main__":

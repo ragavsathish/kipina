@@ -28,6 +28,18 @@ from mlx_client import (
     validate_stt_model,
 )
 
+
+def _silence_loguru() -> None:
+    try:
+        from loguru import logger as loguru_logger  # type: ignore[import-not-found]
+
+        loguru_logger.remove()
+    except ImportError:
+        return None
+
+
+_silence_loguru()
+
 KIPINA_CORE_URL = os.environ.get("KIPINA_CORE_URL", "http://127.0.0.1:8921")
 MLX_BROKER_URL = os.environ.get("MLX_BROKER_URL", "http://127.0.0.1:8787/v1")
 STT_MODEL = os.environ.get("KIPINA_STT_MODEL", "parakeet-tdt-0.6b-v3")
@@ -215,6 +227,8 @@ class VoiceSidecarHandler(BaseHTTPRequestHandler):
             self._dispatch_post(cfg, self._read_bounded_body())
         except VoiceClientError as exc:
             body: dict[str, Any] = {"error": exc.message}
+            if exc.metadata:
+                body.update(exc.metadata)
             if self.path == "/api/transcribe":
                 body["provider"] = "parakeet"
             self._send_json(exc.status, body)

@@ -22,6 +22,12 @@
 (defn- blank->nil [v]
   (some-> v str str/trim not-empty))
 
+(defn- filter-error-body [checked]
+  (cond-> {:error (:error checked)}
+    (:reason checked) (assoc :reason (:reason checked))
+    (contains? checked :readyAlternatives) (assoc :readyAlternatives (:readyAlternatives checked))
+    (:offers checked) (assoc :offers (:offers checked))))
+
 (defn- start-session [owner id p]
   (let [context (blank->nil (:contextId p))
         requested-filter (blank->nil (:inputFilter p))]
@@ -36,7 +42,7 @@
       (let [checked (voice-proxy/validate-input-filter requested-filter)]
         (if (:ok checked)
           (response 201 (voice/start! owner id context (:filter checked)))
-          (response (:status checked) {:error (:error checked)}))))))
+          (response (:status checked) (filter-error-body checked)))))))
 
 (defn- read-session [owner id]
   (if-let [s (voice/session id owner)]
@@ -47,10 +53,15 @@
                          :allowedTools voice/allowed))
     (response 404 {:error "Voice session not found"})))
 
+(defn- stopped-turn-message [s]
+  (if-let [reason (blank->nil (:stop_reason s))]
+    (str "Voice session is stopped (" reason "). Start a new voice session to continue.")
+    "Voice session is stopped. Start a new voice session to continue."))
+
 (defn- spoken [s p]
   (cond
     (= "stopped" (:state s))
-    (response 409 {:error "Voice session is stopped. Start a new voice session to continue."
+    (response 409 {:error (stopped-turn-message s)
                    :offers ["StartVoiceSession"]})
     (str/blank? (:transcript p))
     (response 400 {:error "Speak or enter a nonempty transcript before sending."})
@@ -108,8 +119,21 @@
         (catch Exception _
           (response 502 {:error "Voice sidecar unavailable"}))))))
 
-(defn transcribe [r]
-  (voice-proxy/transcribe r))
+(defn- maybe-record-transcribe-metrics! [r owner res]
+  (when (and (= 200 (:status res)) owner)
+    (try
+      (when-let [sid (voice/resolve-metrics-session-id
+                      owner (voice-proxy/requested-voice-session-id r))]
+        (let [parsed (json/parse-string (:body res) true)]
+          (voice/record-session-metrics! sid (:filterMetrics parsed))))
+      (catch Exception _ nil))))
+
+(defn transcribe
+  ([r] (transcribe r nil))
+  ([r owner]
+   (let [res (voice-proxy/transcribe r)]
+     (maybe-record-transcribe-metrics! r owner res)
+     res)))
 
 (defn speech [p]
   (voice-proxy/speech p))

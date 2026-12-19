@@ -74,7 +74,7 @@
   (let [uri (:uri r)
         method (:request-method r)]
     (cond
-      (and (= uri "/api/voice/transcribe") (= method :post)) (voice-routes/transcribe r)
+      (and (= uri "/api/voice/transcribe") (= method :post)) (voice-routes/transcribe r owner)
       (and (= uri "/api/voice/features") (= method :get)) (voice-routes/features)
       (and (= uri "/api/voice/diagnostics") (= method :get)) (voice-routes/diagnostics owner)
       :else nil)))

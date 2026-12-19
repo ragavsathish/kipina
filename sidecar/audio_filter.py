@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import inspect
 import json
 import math
 import os
+import threading
 import time
 import wave
 from array import array
@@ -28,6 +30,10 @@ CHUNK_BYTES = 640  # 20ms at 16 kHz mono PCM16
 
 FilterRunner = Callable[[bytes], tuple[bytes, dict[str, Any]]]
 _filter_runners: dict[str, FilterRunner] = {}
+_voxlock_lock = threading.Lock()
+_rnnoise_lock = threading.Lock()
+_cached_voxlock: tuple[tuple[str, str, int, int], Any] | None = None
+_cached_rnnoise: Any | None = None
 
 
 def register_filter_runner(name: str, runner: FilterRunner) -> None:
@@ -38,6 +44,40 @@ def register_filter_runner(name: str, runner: FilterRunner) -> None:
 def reset_filter_runners() -> None:
     """Clear any registered test filter runners."""
     _filter_runners.clear()
+
+
+async def _safe_stop(flt: Any) -> None:
+    stop = getattr(flt, "stop", None)
+    if not callable(stop):
+        return
+    try:
+        res = stop()
+        if inspect.isawaitable(res):
+            await res
+    except Exception:
+        return
+
+
+def _stop_best_effort(flt: Any | None) -> None:
+    if flt is None:
+        return
+    try:
+        asyncio.run(_safe_stop(flt))
+    except RuntimeError:
+        return
+
+
+def reset_cached_filters() -> None:
+    """Invalidate and stop any warmed in-memory audio filter instances."""
+    global _cached_voxlock, _cached_rnnoise
+    with _voxlock_lock:
+        old_vl = _cached_voxlock[1] if _cached_voxlock is not None else None
+        _cached_voxlock = None
+    with _rnnoise_lock:
+        old_rn = _cached_rnnoise
+        _cached_rnnoise = None
+    _stop_best_effort(old_vl)
+    _stop_best_effort(old_rn)
 
 
 def _model_dir() -> Path:
@@ -85,28 +125,68 @@ def _voxlock_sample_ready(sample_path: Path) -> bool:
         return False
 
 
-def _is_voxlock_ready() -> bool:
+def _voxlock_reason() -> str | None:
     pkg_ok = "voxlock" in _filter_runners or _module_importable("voxlock")
-    return pkg_ok and _voxlock_model_ready(_model_dir()) and _voxlock_sample_ready(_sample_path())
+    if not pkg_ok:
+        return "voxlock package unavailable"
+    if not _voxlock_model_ready(_model_dir()):
+        return "pinned filter model files missing or invalid"
+    if not _voxlock_sample_ready(_sample_path()):
+        return "enrollment sample missing or invalid (<3s mono 16kHz WAV required)"
+    return None
 
 
 def _is_rnnoise_ready() -> bool:
     return "rnnoise" in _filter_runners or _module_importable("pipecat.audio.filters.rnnoise_filter")
 
 
+def _filter_reason(name: str) -> str | None:
+    if name == "voxlock":
+        return _voxlock_reason()
+    if name == "rnnoise":
+        return None if _is_rnnoise_ready() else "rnnoise filter runtime unavailable"
+    return "filter runtime unavailable"
+
+
 def audio_filter_readiness() -> dict[str, Any]:
     """Return payload-free readiness metadata without disclosing paths or samples."""
     active = active_filter_name()
-    readiness = {
-        "voxlock": _is_voxlock_ready(),
-        "rnnoise": _is_rnnoise_ready(),
-    }
+    readiness: dict[str, bool] = {}
+    reasons: dict[str, str] = {}
+    for name in SUPPORTED_FILTERS:
+        reason = _filter_reason(name)
+        readiness[name] = reason is None
+        if reason is not None:
+            reasons[name] = reason
     return {
         "name": active,
         "ready": bool(readiness.get(active, False)),
         "supported": list(SUPPORTED_FILTERS),
         "readiness": readiness,
+        "reasons": reasons,
     }
+
+
+def _unready_filter_error(name: str, info: dict[str, Any]) -> VoiceClientError:
+    readiness = info["readiness"]
+    reason = info.get("reasons", {}).get(name) or "filter runtime unavailable"
+    ready_alternatives = [f for f in SUPPORTED_FILTERS if f != name and readiness.get(f)]
+    alt_hint = (
+        f"Retry with ready filter {' or '.join(ready_alternatives)}"
+        if ready_alternatives
+        else "Check host filter installation"
+    )
+    message = (
+        f"Selected input filter {name} is not ready ({reason}). "
+        f"{alt_hint} or configure a valid 3-second mono 16kHz voice sample/model "
+        "and inspect GET /api/voice/features."
+    )
+    metadata = {
+        "reason": reason,
+        "readyAlternatives": ready_alternatives,
+        "offers": ["StartVoiceSession", "ReadVoiceDiagnostics"],
+    }
+    return VoiceClientError(message, 503, metadata)
 
 
 def validate_filter_ready(requested: str | None) -> str:
@@ -116,10 +196,9 @@ def validate_filter_ready(requested: str | None) -> str:
         raise VoiceClientError(
             f"Input filter {name} is not supported; choose voxlock or rnnoise.", 400
         )
-    if not audio_filter_readiness()["readiness"].get(name, False):
-        raise VoiceClientError(
-            f"Selected input filter {name} is not ready on this host.", 503
-        )
+    info = audio_filter_readiness()
+    if not info["readiness"].get(name, False):
+        raise _unready_filter_error(name, info)
     return name
 
 
@@ -160,7 +239,7 @@ def _create_voxlock_filter() -> Any:
         sample = loud_sample(load_audio(str(_sample_path())), sec=3.0, within=15.0)
         return VoxLockFilter(voice_sample=sample, model_dir=str(_model_dir()), precision="int8")
     except Exception as exc:
-        raise VoiceClientError("Selected input filter voxlock is not ready on this host.", 503) from exc
+        raise _unready_filter_error("voxlock", audio_filter_readiness()) from exc
 
 
 def _create_rnnoise_filter() -> Any:
@@ -169,7 +248,7 @@ def _create_rnnoise_filter() -> Any:
 
         return RNNoiseFilter()
     except Exception as exc:
-        raise VoiceClientError("Selected input filter rnnoise is not ready on this host.", 503) from exc
+        raise _unready_filter_error("rnnoise", audio_filter_readiness()) from exc
 
 
 def create_pipecat_audio_filter(filter_name: str | None = None) -> Any:
@@ -183,32 +262,115 @@ def _pad_to_frame(pcm_in: bytes, frame_bytes: int = 2560) -> bytes:
     return pcm_in if rem == 0 else pcm_in + (b"\x00" * (frame_bytes - rem))
 
 
-async def _process_chunks(audio_filter: Any, pcm_in: bytes) -> tuple[bytes, int]:
+def _voxlock_cache_key() -> tuple[str, str, int, int]:
+    model_dir = _model_dir()
+    sample_path = _sample_path()
+    stat = sample_path.stat()
+    return (str(model_dir), str(sample_path), stat.st_mtime_ns, stat.st_size)
+
+
+def _new_voxlock_stream(flt: Any, vl: Any) -> Any:
+    for attr in ("_embedding", "_emb", "_speaker_emb", "_target_embedding", "_voice_emb"):
+        emb = getattr(flt, attr, None)
+        if emb is not None:
+            return vl.stream(emb)
+    return vl.stream()
+
+
+async def _call_reset_if_present(obj: Any) -> bool:
+    reset = getattr(obj, "reset", None)
+    if not callable(reset):
+        return False
+    res = reset()
+    if inspect.isawaitable(res):
+        await res
+    return True
+
+
+async def _reset_voxlock_stream(flt: Any) -> None:
+    vl = getattr(flt, "_vl", None)
+    if vl is not None and callable(getattr(vl, "stream", None)):
+        try:
+            flt._stream = _new_voxlock_stream(flt, vl)
+            return
+        except TypeError:
+            pass
+    if await _call_reset_if_present(flt):
+        return
+    if await _call_reset_if_present(getattr(flt, "_stream", None)):
+        return
+    await flt.start(TARGET_SAMPLE_RATE)
+
+
+async def _reset_rnnoise_filter(flt: Any) -> None:
+    if await _call_reset_if_present(flt):
+        return
+    await flt.start(TARGET_SAMPLE_RATE)
+
+
+async def _run_chunks(audio_filter: Any, pcm_in: bytes) -> tuple[bytes, int]:
     chunks_out: list[bytes] = []
     padded = _pad_to_frame(pcm_in)
-    await audio_filter.start(TARGET_SAMPLE_RATE)
-    try:
-        for offset in range(0, len(padded), CHUNK_BYTES):
-            out = await audio_filter.filter(padded[offset : offset + CHUNK_BYTES])
-            if out:
-                chunks_out.append(out)
-    finally:
-        await audio_filter.stop()
+    for offset in range(0, len(padded), CHUNK_BYTES):
+        out = await audio_filter.filter(padded[offset : offset + CHUNK_BYTES])
+        if out:
+            chunks_out.append(out)
     return b"".join(chunks_out), 0
+
+
+async def _filter_voxlock_turn(pcm_in: bytes, key: tuple[str, str, int, int]) -> tuple[bytes, int]:
+    global _cached_voxlock
+    if _cached_voxlock is not None and _cached_voxlock[0] == key:
+        audio_filter = _cached_voxlock[1]
+        await _reset_voxlock_stream(audio_filter)
+        return await _run_chunks(audio_filter, pcm_in)
+    if _cached_voxlock is not None:
+        old_flt = _cached_voxlock[1]
+        _cached_voxlock = None
+        await _safe_stop(old_flt)
+    audio_filter = _create_voxlock_filter()
+    await audio_filter.start(TARGET_SAMPLE_RATE)
+    _cached_voxlock = (key, audio_filter)
+    return await _run_chunks(audio_filter, pcm_in)
+
+
+async def _filter_rnnoise_turn(pcm_in: bytes) -> tuple[bytes, int]:
+    global _cached_rnnoise
+    if _cached_rnnoise is None:
+        audio_filter = _create_rnnoise_filter()
+        await audio_filter.start(TARGET_SAMPLE_RATE)
+        _cached_rnnoise = audio_filter
+        return await _run_chunks(audio_filter, pcm_in)
+    await _reset_rnnoise_filter(_cached_rnnoise)
+    return await _run_chunks(_cached_rnnoise, pcm_in)
+
+
+def _evict_cached(name: str) -> None:
+    global _cached_voxlock, _cached_rnnoise
+    if name == "voxlock":
+        _cached_voxlock = None
+    elif name == "rnnoise":
+        _cached_rnnoise = None
 
 
 def _run_pipecat_filter(wav_bytes: bytes, name: str) -> tuple[bytes, dict[str, Any]]:
     started_ns = time.monotonic_ns()
     pcm_in = _extract_pcm16(wav_bytes)
-    try:
-        audio_filter = create_pipecat_audio_filter(name)
-        pcm_out, dropped = asyncio.run(_process_chunks(audio_filter, pcm_in))
-    except VoiceClientError:
-        raise
-    except Exception as exc:
-        raise VoiceClientError(
-            f"Selected input filter {name} failed during processing.", 503
-        ) from exc
+    lock = _voxlock_lock if name == "voxlock" else _rnnoise_lock
+    with lock:
+        try:
+            if name == "voxlock":
+                pcm_out, dropped = asyncio.run(_filter_voxlock_turn(pcm_in, _voxlock_cache_key()))
+            else:
+                pcm_out, dropped = asyncio.run(_filter_rnnoise_turn(pcm_in))
+        except VoiceClientError:
+            _evict_cached(name)
+            raise
+        except Exception as exc:
+            _evict_cached(name)
+            raise VoiceClientError(
+                f"Selected input filter {name} failed during processing.", 503
+            ) from exc
     return pcm_to_wav(pcm_out, TARGET_SAMPLE_RATE), _compute_metrics(
         pcm_in, pcm_out, started_ns, dropped
     )

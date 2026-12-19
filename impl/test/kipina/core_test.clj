@@ -86,8 +86,14 @@
 
 (defn- handle-transcribe-exchange [^HttpExchange exchange filter-hdr voxlock-ready?]
   (if (filter-unready? filter-hdr voxlock-ready?)
-    (send-exchange! exchange 503 {:error "Selected input filter voxlock is not ready on this host."
-                                  :provider "parakeet"})
+    (send-exchange! exchange 503
+                    {:error (str "Selected input filter voxlock is not ready (enrollment sample missing or invalid). "
+                                 "Retry with ready filter rnnoise or configure a valid 3-second mono 16kHz voice sample/model "
+                                 "and inspect GET /api/voice/features.")
+                     :reason "enrollment sample missing or invalid"
+                     :readyAlternatives ["rnnoise"]
+                     :offers ["StartVoiceSession" "ReadVoiceDiagnostics"]
+                     :provider "parakeet"})
     (send-exchange! exchange 200 {:text "filtered transcript"
                                   :provider "parakeet"
                                   :model "parakeet-tdt-0.6b-v3"
@@ -110,7 +116,11 @@
                        :audioFilter {:name "voxlock"
                                      :ready voxlock-ready?
                                      :supported ["voxlock" "rnnoise"]
-                                     :readiness {:voxlock voxlock-ready? :rnnoise true}}
+                                     :readiness {:voxlock voxlock-ready? :rnnoise true}
+                                     :reasons (if voxlock-ready?
+                                                {}
+                                                {:voxlock "enrollment sample missing or invalid"
+                                                 :rnnoise "/run/secrets/should-never-leak"})}
                        :secretPath "/run/secrets/should-never-leak"})
 
       (= path "/api/transcribe")
@@ -157,6 +167,28 @@
       (is (= 400 (:status blank-res)))
       (is (= 503 (:status down-res))))))
 
+(defn- assert-unready-filter [unready check-err]
+  (let [unready-data (parse-json unready)]
+    (is (= 503 (:status unready)))
+    (is (re-find #"not ready" (:error unready-data)))
+    (is (= "enrollment sample missing or invalid" (:reason unready-data)))
+    (is (= ["rnnoise"] (:readyAlternatives unready-data)))
+    (is (= ["StartVoiceSession" "ReadVoiceDiagnostics"] (:offers unready-data)))
+    (is (= 503 (:status check-err)))
+    (is (= ["rnnoise"] (:readyAlternatives check-err)))
+    (is (= ["StartVoiceSession" "ReadVoiceDiagnostics"] (:offers check-err)))
+    (is (not (re-find #"/" (:reason check-err))))))
+
+(defn- assert-features-sanitized [feat]
+  (let [feat-data (parse-json feat)]
+    (is (= 200 (:status feat)))
+    (is (false? (get-in feat-data [:audioFilter :readiness :voxlock])))
+    (is (true? (get-in feat-data [:audioFilter :readiness :rnnoise])))
+    (is (= "enrollment sample missing or invalid"
+           (get-in feat-data [:audioFilter :reasons :voxlock])))
+    (is (nil? (get-in feat-data [:audioFilter :reasons :rnnoise])))
+    (is (not (.contains ^String (:body feat) "should-never-leak")))))
+
 (deftest voice-features-and-filter-validation
   (testing "unauthenticated features and diagnostics return 401"
     (is (= 401 (:status (server/route (req :get "/api/voice/features" {} nil)))))
@@ -166,7 +198,6 @@
     (with-fake-sidecar #(handle-feature-exchange % false)
       (fn []
         (let [feat (server/route (req :get "/api/voice/features" (auth-headers "alice") nil))
-              feat-data (parse-json feat)
               bad-hdr (voice-proxy/transcribe (req :post "/api/voice/transcribe"
                                                    {"content-type" "audio/wav" "x-voice-input-filter" "bogus"}
                                                    (.getBytes "RIFF0000WAVE" "UTF-8")))
@@ -180,19 +211,24 @@
               ok-rnnoise (voice-proxy/transcribe (req :post "/api/voice/transcribe"
                                                       {"content-type" "audio/wav" "x-voice-input-filter" "rnnoise"}
                                                       (.getBytes "RIFF0000WAVE" "UTF-8")))]
-          (is (= 200 (:status feat)))
-          (is (false? (get-in feat-data [:audioFilter :readiness :voxlock])))
-          (is (true? (get-in feat-data [:audioFilter :readiness :rnnoise])))
-          (is (not (.contains ^String (:body feat) "should-never-leak")))
+          (assert-features-sanitized feat)
           (is (= 400 (:status bad-hdr)))
           (is (= 400 (:status bad-qs)))
-          (is (= 503 (:status unready)))
-          (is (re-find #"not ready" (:error (parse-json unready))))
+          (assert-unready-filter unready (voice-proxy/validate-input-filter "voxlock"))
           (is (= 200 (:status ok-rnnoise)))
           (is (= "rnnoise" (:inputFilter (parse-json ok-rnnoise))))
           (is (= 400 (:status (voice-proxy/validate-input-filter "nope"))))
-          (is (= 503 (:status (voice-proxy/validate-input-filter "voxlock"))))
           (is (= "rnnoise" (:filter (voice-proxy/validate-input-filter "rnnoise")))))))))
+
+(defn- assert-bounded-diags [alice-resp bob-resp session-ids]
+  (let [alice-diags (:diagnostics (parse-json alice-resp))
+        bob-diags (:diagnostics (parse-json bob-resp))]
+    (is (= 200 (:status alice-resp)))
+    (is (= 5 (count alice-diags)))
+    (is (= (reverse (rest session-ids)) (map :voiceSessionId alice-diags)))
+    (is (not-any? #(= (first session-ids) (:voiceSessionId %)) alice-diags))
+    (is (every? #(and (integer? (:durationMs %)) (integer? (:droppedChunks %))) alice-diags))
+    (is (empty? bob-diags))))
 
 (deftest voice-session-filter-and-bounded-diagnostics
   (with-temp-db
@@ -212,16 +248,68 @@
                              (is (= 200 (:status stopped)))
                              vs-id)))
             alice-resp (server/route (req :get "/api/voice/diagnostics" (auth-headers "alice") nil))
-            alice-diags (:diagnostics (parse-json alice-resp))
-            bob-resp (server/route (req :get "/api/voice/diagnostics" (auth-headers "bob") nil))
-            bob-diags (:diagnostics (parse-json bob-resp))]
+            bob-resp (server/route (req :get "/api/voice/diagnostics" (auth-headers "bob") nil))]
         (is (= 400 (:status bad-start)))
-        (is (= 200 (:status alice-resp)))
-        (is (= 5 (count alice-diags)))
-        (is (= (reverse (rest session-ids)) (map :voiceSessionId alice-diags)))
-        (is (not-any? #(= (first session-ids) (:voiceSessionId %)) alice-diags))
-        (is (every? #(and (integer? (:durationMs %)) (integer? (:droppedChunks %))) alice-diags))
-        (is (empty? bob-diags))))))
+        (assert-bounded-diags alice-resp bob-resp session-ids)))))
+
+(defn- assert-persisted-metrics [vs-id latest]
+  (is (= vs-id (:voiceSessionId latest)))
+  (is (= 2.1 (:latencyMs latest)))
+  (is (= 5.4 (:suppressionDb latest)))
+  (is (= 0 (:droppedChunks latest))))
+
+(defn- assert-stopped-turn-refused [rejected]
+  (let [rej-body (parse-json rejected)]
+    (is (= 409 (:status rejected)))
+    (is (re-find #"barge-in" (:error rej-body)))
+    (is (= ["StartVoiceSession"] (:offers rej-body)))))
+
+(defn- transcribe-for-session [owner vs-id filter-name]
+  (server/route (req :post "/api/voice/transcribe"
+                     (assoc (auth-headers owner)
+                            "content-type" "audio/wav"
+                            "x-voice-input-filter" filter-name
+                            "x-voice-session-id" vs-id)
+                     (.getBytes "RIFF0000WAVE" "UTF-8"))))
+
+(defn- latest-diagnostic [owner]
+  (first (:diagnostics (parse-json (server/route (req :get "/api/voice/diagnostics" (auth-headers owner) nil))))))
+
+(deftest transcribe-metrics-persist-on-stop-and-stop-reason-in-409
+  (with-temp-db
+    (fn []
+      (with-fake-sidecar #(handle-feature-exchange % false)
+        (fn []
+          (let [conv-id (create-conversation! "alice" "Metrics propagation")
+                unready-start (start-voice-session! "alice" conv-id {:inputFilter "voxlock"})
+                unready-body (parse-json unready-start)
+                started (start-voice-session! "alice" conv-id {:inputFilter "rnnoise"})
+                vs-id (:voiceSessionId (parse-json started))
+                trans (transcribe-for-session "alice" vs-id "rnnoise")
+                _ (stop-voice-session! "alice" vs-id {:reason "barge-in"})
+                rejected (server/route (req :post (str "/api/voice/" vs-id "/turns")
+                                            (assoc (auth-headers "alice") "content-type" "application/json")
+                                            (json-bytes {:transcript "after stop"})))]
+            (is (= 503 (:status unready-start)))
+            (is (= ["rnnoise"] (:readyAlternatives unready-body)))
+            (is (= ["StartVoiceSession" "ReadVoiceDiagnostics"] (:offers unready-body)))
+            (is (= 201 (:status started)))
+            (is (= 200 (:status trans)))
+            (assert-persisted-metrics vs-id (latest-diagnostic "alice"))
+            (assert-stopped-turn-refused rejected)))))))
+
+(deftest cross-owner-transcribe-does-not-attach-metrics
+  (with-temp-db
+    (fn []
+      (with-fake-sidecar #(handle-feature-exchange % false)
+        (fn []
+          (let [conv-id (create-conversation! "alice" "Isolated metrics")
+                vs-id (:voiceSessionId (parse-json (start-voice-session! "alice" conv-id {:inputFilter "rnnoise"})))
+                _ (transcribe-for-session "bob" vs-id "rnnoise")
+                _ (stop-voice-session! "alice" vs-id {:reason "user-stop"})
+                latest (latest-diagnostic "alice")]
+            (is (nil? (:latencyMs latest)))
+            (is (nil? (:suppressionDb latest)))))))))
 
 (deftest ui-and-tailscale-auth-checks
   (testing "AWP-styled workspace, voice, knowledge pages and CSS/JS assets render 200"

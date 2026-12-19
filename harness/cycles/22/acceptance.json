@@ -1,0 +1,10 @@
+{
+  "cycle": "22",
+  "decision": "accepted",
+  "acceptedBy": "operator",
+  "acceptedAt": "2026-12-19T17:12:00Z",
+  "candidateSha256": "054b0fdbd7865d3dabe2cef02800db002c2cab42765fccc1e3f76bc5842c3c86",
+  "score": "27/27 (100% across Slices 01-03)",
+  "blindReview": "6/6 USABLE",
+  "notes": "Promoted Cycle 22 with actionable path-free FilterNotReady (503) guidance, warm in-memory VoxLock/RNNoise filter caching, and concrete diagnostic metrics propagation; verified live on Apple Silicon."
+}

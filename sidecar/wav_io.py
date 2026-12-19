@@ -6,6 +6,8 @@ from email.parser import BytesParser
 from email.policy import default as email_policy
 from io import BytesIO
 
+from typing import Any
+
 MAX_AUDIO_BYTES = 4 * 1024 * 1024
 MAX_AUDIO_SECONDS = 45
 
@@ -13,10 +15,13 @@ MAX_AUDIO_SECONDS = 45
 class VoiceClientError(Exception):
     """Explicit HTTP status error for the voice sidecar."""
 
-    def __init__(self, message: str, status: int) -> None:
+    def __init__(
+        self, message: str, status: int, metadata: dict[str, Any] | None = None
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.status = status
+        self.metadata = dict(metadata) if metadata else {}
 
 
 def _find_multipart_file(raw_body: bytes, content_type: str) -> bytes:

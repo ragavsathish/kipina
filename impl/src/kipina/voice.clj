@@ -11,6 +11,7 @@
 (def default-filter "voxlock")
 (def max-diagnostics 5)
 (defonce tokens (atom #{}))
+(defonce session-metrics (atom {}))
 
 (defn contexts []
   (into {}
@@ -94,14 +95,49 @@
        :filesUsed files
        :allowedTools allowed})))
 
+(defn- safe-optional-nonneg-int [value]
+  (when (and (number? value) (Double/isFinite (double value)) (not (neg? (double value))))
+    (long (Math/floor (double value)))))
+
 (defn- safe-nonneg-int [value]
-  (if (and (number? value) (Double/isFinite (double value)) (not (neg? (double value))))
-    (long (Math/floor (double value)))
-    0))
+  (or (safe-optional-nonneg-int value) 0))
 
 (defn- safe-optional-double [value]
   (when (and (number? value) (Double/isFinite (double value)))
     (double value)))
+
+(defn- sanitize-metrics [metrics]
+  (when (map? metrics)
+    (let [latency (safe-optional-double (:latencyMs metrics))
+          suppression (safe-optional-double (:suppressionDb metrics))
+          dropped (safe-optional-nonneg-int (:droppedChunks metrics))]
+      (cond-> {}
+        (some? latency) (assoc :latencyMs latency)
+        (some? suppression) (assoc :suppressionDb suppression)
+        (some? dropped) (assoc :droppedChunks dropped)))))
+
+(defn record-session-metrics! [voice-session-id metrics]
+  (when (not (str/blank? voice-session-id))
+    (when-let [clean (not-empty (sanitize-metrics metrics))]
+      (swap! session-metrics assoc voice-session-id clean))))
+
+(defn active-session-id [owner]
+  (when (not (str/blank? owner))
+    (:id (first (db/query
+                 "SELECT id FROM voice_sessions WHERE owner=? AND state='listening' ORDER BY started_at_ms DESC, rowid DESC LIMIT 1"
+                 owner)))))
+
+(defn resolve-metrics-session-id [owner requested-id]
+  (cond
+    (and (not (str/blank? requested-id)) (not (str/blank? owner)))
+    (when-let [s (session requested-id owner)]
+      (when (= "listening" (:state s))
+        (:id s)))
+
+    (not (str/blank? owner))
+    (active-session-id owner)
+
+    :else nil))
 
 (defn- evict-old-diagnostics! [owner]
   (db/exec!
@@ -140,15 +176,18 @@
 (defn stop!
   ([vs reason] (stop! vs reason nil))
   ([vs reason metrics]
-   (let [now-ms (System/currentTimeMillis)
+   (let [id (:id vs)
+         now-ms (System/currentTimeMillis)
          started (long (or (:started_at_ms vs) now-ms))
          duration-ms (max 0 (- now-ms started))
-         chosen (or (not-empty (:input_filter vs)) default-filter)]
+         chosen (or (not-empty (:input_filter vs)) default-filter)
+         merged (merge (get @session-metrics id) (sanitize-metrics metrics))]
      (db/exec! "UPDATE voice_sessions SET state='stopped',stop_reason=? WHERE id=?"
-               reason (:id vs))
-     (record-diagnostic! vs duration-ms metrics)
+               reason id)
+     (record-diagnostic! vs duration-ms merged)
+     (swap! session-metrics dissoc id)
      {:ok true
-      :voiceSessionId (:id vs)
+      :voiceSessionId id
       :state "stopped"
       :inputFilter chosen
       :durationMs duration-ms})))

@@ -95,9 +95,29 @@
             {}
             [:voxlock :rnnoise])))
 
+(defn- safe-reason-text? [v]
+  (and (string? v)
+       (not (str/blank? v))
+       (not (str/includes? v "/"))
+       (not (str/includes? v "\\"))))
+
+(defn- clean-reason [v]
+  (when (safe-reason-text? v)
+    (subs v 0 (min 160 (count v)))))
+
+(defn- sanitize-reasons [reasons]
+  (when (map? reasons)
+    (reduce (fn [acc k]
+              (if-let [clean (clean-reason (get reasons k))]
+                (assoc acc k clean)
+                acc))
+            {}
+            [:voxlock :rnnoise])))
+
 (defn- sanitize-features [parsed]
   (let [af (:audioFilter parsed)
-        safe-readiness (sanitize-readiness (:readiness af))]
+        safe-readiness (sanitize-readiness (:readiness af))
+        safe-reasons (sanitize-reasons (:reasons af))]
     {:audioLocalOnly (boolean (get parsed :audioLocalOnly true))
      :sttProvider (or (:sttProvider parsed) "parakeet")
      :whisperFallbackEnabled (boolean (get parsed :whisperFallbackEnabled false))
@@ -106,7 +126,8 @@
                            :supported (if (sequential? (:supported af))
                                         (vec (filter supported-filters (:supported af)))
                                         supported-filter-list)}
-                    safe-readiness (assoc :readiness safe-readiness))}))
+                    safe-readiness (assoc :readiness safe-readiness)
+                    safe-reasons (assoc :reasons safe-reasons))}))
 
 (defn features []
   (try
@@ -127,17 +148,38 @@
    :status 400
    :error (str "Input filter " filter-name " is not supported; choose voxlock or rnnoise.")})
 
-(defn- unready-filter-error [filter-name]
-  {:ok false
-   :status 503
-   :error (str "Selected input filter " filter-name " is not ready on this host.")})
-
 (defn- filter-ready? [audio-filter target]
   (let [explicit (get-in audio-filter [:readiness (keyword target)])]
     (cond
       (some? explicit) (boolean explicit)
       (= target (:name audio-filter)) (boolean (:ready audio-filter))
       :else true)))
+
+(defn- ready-alternatives [audio-filter exclude]
+  (if (map? audio-filter)
+    (vec (for [f supported-filter-list
+               :when (and (not= f exclude)
+                          (filter-ready? audio-filter f))]
+           f))
+    []))
+
+(defn- unready-filter-error
+  ([filter-name] (unready-filter-error filter-name nil))
+  ([filter-name audio-filter]
+   (let [reason (or (clean-reason (get-in audio-filter [:reasons (keyword filter-name)]))
+                    (if audio-filter "filter runtime unavailable" "voice sidecar unavailable"))
+         alts (ready-alternatives audio-filter filter-name)
+         alt-hint (if (seq alts)
+                    (str "Retry with ready filter " (str/join " or " alts))
+                    "Check host filter installation")]
+     {:ok false
+      :status 503
+      :error (str "Selected input filter " filter-name " is not ready (" reason "). "
+                  alt-hint " or configure a valid 3-second mono 16kHz voice sample/model "
+                  "and inspect GET /api/voice/features.")
+      :reason reason
+      :readyAlternatives alts
+      :offers ["StartVoiceSession" "ReadVoiceDiagnostics"]})))
 
 (defn- check-sidecar-readiness [requested]
   (let [res (features)]
@@ -147,7 +189,7 @@
             target (or requested (normalize-filter (:name af)) default-filter)]
         (cond
           (not (contains? supported-filters target)) (unsupported-filter-error target)
-          (not (filter-ready? af target)) (unready-filter-error target)
+          (not (filter-ready? af target)) (unready-filter-error target af)
           :else {:ok true :filter target})))))
 
 (defn validate-input-filter
@@ -179,16 +221,29 @@
    (or (header-ci (:headers req) "x-voice-input-filter")
        (query-param req "inputFilter"))))
 
-(defn- valid-json-bytes? [body-bytes]
+(defn requested-voice-session-id [req]
+  (some-> (or (header-ci (:headers req) "x-voice-session-id")
+              (query-param req "voiceSessionId"))
+          str
+          str/trim
+          not-empty))
+
+(defn- parse-json-object [body-bytes]
   (try
-    (map? (json/parse-string (String. ^bytes body-bytes "UTF-8") true))
-    (catch Exception _ false)))
+    (let [parsed (json/parse-string (String. ^bytes body-bytes "UTF-8") true)]
+      (when (map? parsed) parsed))
+    (catch Exception _ nil)))
+
+(defn- sanitize-error-body [parsed]
+  (cond-> parsed
+    (contains? parsed :reason)
+    (assoc :reason (or (clean-reason (:reason parsed)) "filter runtime unavailable"))))
 
 (defn- passthrough-error [status body-bytes fallback-msg provider]
-  (if (and (#{400 413 503} status)
-           (pos? (alength ^bytes body-bytes))
-           (valid-json-bytes? body-bytes))
-    (raw-json-resp status body-bytes)
+  (if-let [parsed (and (#{400 413 503} status)
+                       (pos? (alength ^bytes body-bytes))
+                       (parse-json-object body-bytes))]
+    (json-resp status (sanitize-error-body parsed))
     (json-resp 503 {:error fallback-msg :provider provider})))
 
 (defn- forward-transcribe [raw ct filter-name unavailable]

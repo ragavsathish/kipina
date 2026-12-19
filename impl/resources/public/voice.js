@@ -6,6 +6,7 @@
   let conversationId = null;
   let selectedFilter = "voxlock";
   let readiness = {};
+  let lastFilterMetrics = null;
 
   const el = (id) => document.getElementById(id);
   const phaseLabel = el("phaseLabel");
@@ -93,7 +94,9 @@
   }
 
   function formatMetric(label, val, unit) {
-    return val == null ? "" : `<span>${label}: ${esc(val)}${unit}</span>`;
+    if (typeof val !== "number" || !Number.isFinite(val)) return "";
+    const rounded = Math.round(val * 100) / 100;
+    return `<span>${label}: ${esc(rounded)}${unit}</span>`;
   }
 
   function renderDiagnosticRow(item) {
@@ -187,6 +190,7 @@
     const { res, json } = await postJson(`/api/conversations/${encodeURIComponent(convId)}/voice`, voiceSessionPayload());
     if (!res.ok) throw new Error(json.error || "Unable to start voice session.");
     sessionId = json.voiceSessionId || json.id;
+    lastFilterMetrics = null;
     if (json.inputFilter) syncFilterInputs(json.inputFilter);
     syncForms();
     return sessionId;
@@ -211,19 +215,40 @@
     return json.reply || "";
   }
 
-  async function transcribeAudio(wavBlob) {
-    const res = await apiFetch("/api/voice/transcribe", {
-      method: "POST",
-      headers: {
-        "Content-Type": "audio/wav",
-        "X-Voice-Input-Filter": selectedFilter,
-      },
-      body: wavBlob,
-    });
-    const json = await res.json();
+  function captureFilterMetrics(metrics) {
+    if (!metrics || typeof metrics !== "object") return;
+    lastFilterMetrics = {
+      latencyMs: metrics.latencyMs,
+      suppressionDb: metrics.suppressionDb,
+      droppedChunks: metrics.droppedChunks,
+    };
+  }
+
+  function transcribeHeaders() {
+    const headers = {
+      "Content-Type": "audio/wav",
+      "X-Voice-Input-Filter": selectedFilter,
+    };
+    if (sessionId) headers["X-Voice-Session-Id"] = sessionId;
+    return headers;
+  }
+
+  function extractTranscript(res, json) {
     if (!res.ok) throw new Error(json.error || "Parakeet transcription broker unavailable.");
     const transcript = (json.text || "").trim();
     if (!transcript) throw new Error("No speech detected in audio.");
+    return transcript;
+  }
+
+  async function transcribeAudio(wavBlob) {
+    const res = await apiFetch("/api/voice/transcribe", {
+      method: "POST",
+      headers: transcribeHeaders(),
+      body: wavBlob,
+    });
+    const json = await res.json();
+    const transcript = extractTranscript(res, json);
+    captureFilterMetrics(json.filterMetrics);
     const usedFilter = json.inputFilter || selectedFilter;
     setAlert(`Parakeet (${json.model}, ${usedFilter}) transcribed cleanly.`, "ok");
     return transcript;
@@ -311,10 +336,21 @@
     };
   }
 
+  function buildStopPayload(sid, reason) {
+    const payload = { reason: reason || "user-stop" };
+    if (sid !== sessionId || !lastFilterMetrics) return payload;
+    for (const key of ["latencyMs", "suppressionDb", "droppedChunks"]) {
+      const value = lastFilterMetrics[key];
+      if (typeof value === "number" && Number.isFinite(value)) payload[key] = value;
+    }
+    return payload;
+  }
+
   bindToolForm("startVoiceSession", async (f) => {
     conversationId = f.conversationId.value.trim();
     selectedFilter = f.inputFilter.value.trim() || selectedFilter;
     sessionId = null;
+    lastFilterMetrics = null;
     await ensureVoiceSession();
     return `Voice session ${sessionId} listening on ${conversationId}.`;
   });
@@ -327,10 +363,12 @@
 
   bindToolForm("stopVoiceSession", async (f) => {
     const sid = f.voiceSessionId.value.trim() || sessionId;
-    const { res, json } = await postJson(`/api/voice/${encodeURIComponent(sid)}/stop`, {
-      reason: f.reason.value || "user-stop",
-    });
+    const { res, json } = await postJson(
+      `/api/voice/${encodeURIComponent(sid)}/stop`,
+      buildStopPayload(sid, f.reason.value)
+    );
     if (!res.ok) return json.error || "Unable to stop voice session.";
+    if (sid === sessionId) lastFilterMetrics = null;
     sessionId = null;
     syncForms();
     setPhase("READY", "Session stopped");
