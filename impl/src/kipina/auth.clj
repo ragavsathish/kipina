@@ -20,6 +20,18 @@
            (if single {single (or (System/getenv "KIPINA_OWNER") "owner")} {})
            from-file)))
 
+(defn- loopback-ip? [ip]
+  (contains? #{"127.0.0.1" "::1" "0:0:0:0:0:0:0:1"} ip))
+
+(defn- private-docker-ip? [ip]
+  (and (string? ip)
+       (boolean (re-matches #"^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.).+" ip))))
+
+(defn- trusted-tailscale-peer? [ip]
+  (or (loopback-ip? ip)
+      (and (= "1" (System/getenv "KIPINA_TRUST_TAILSCALE_PROXY"))
+           (private-docker-ip? ip))))
+
 (defn owner [req]
   (let [h (:headers req)
         authorization (get h "authorization")
@@ -27,6 +39,6 @@
                 (str/trim (subs authorization 7)))
         ip (:remote-addr req)]
     (or (when (not (str/blank? token)) (get (tokens) token))
-        (when (and (contains? #{"127.0.0.1" "::1" "0:0:0:0:0:0:0:1"} ip)
+        (when (and (trusted-tailscale-peer? ip)
                    (not-any? #(get h %) ["x-owner" "x-forwarded-user" "x-tailscale-user"]))
           (not-empty (get h "tailscale-user-login"))))))

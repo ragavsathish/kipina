@@ -28,6 +28,7 @@ RUN groupadd -r kipina && useradd -r -g kipina -d /app -s /sbin/nologin kipina \
 WORKDIR /app/impl
 COPY --chown=kipina:kipina impl/deps.edn impl/start.sh impl/test.sh /app/impl/
 COPY --chown=kipina:kipina impl/src /app/impl/src
+COPY --chown=kipina:kipina impl/resources /app/impl/resources
 COPY --chown=kipina:kipina impl/test /app/impl/test
 COPY --chown=kipina:kipina docs/plan/tokens.json /app/docs/plan/tokens.json
 

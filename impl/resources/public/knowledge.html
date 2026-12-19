@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kipinä personal journal and curated knowledge notes.">
+  <title>Journal &amp; knowledge — Kipinä</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600;700&display=swap">
+  <style>:root{VAR}</style>
+  <link rel="stylesheet" href="/assets/kipina.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">K</div>
+      <div class="brand-copy">
+        <div class="brand-title">Kipinä / Personal Knowledge</div>
+        <p class="brand-sub">Knowledge stays on this device</p>
+      </div>
+    </div>
+    <nav class="header-actions" aria-label="Knowledge navigation">
+      <a class="btn" href="/">Workspace</a>
+      <a class="btn" href="/voice">Voice</a>
+      <a class="btn active" href="/knowledge">Knowledge</a>
+      <button type="button" class="btn" data-theme-toggle>Light</button>
+      <button type="button" class="btn primary" id="openCaptureBtn">+ Capture note</button>
+    </nav>
+  </header>
+
+  <section class="auth-banner" id="authBanner">
+    <span>Sign in with your workspace owner token (not required over Tailscale Serve).</span>
+    <form id="tokenForm" style="display:flex;gap:8px;align-items:center">
+      <input type="password" name="token" placeholder="Owner bearer token" aria-label="Owner bearer token" style="height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg)">
+      <button type="submit" class="btn primary" style="height:32px">Unlock</button>
+    </form>
+  </section>
+
+  <main class="knowledge-shell">
+    <div class="knowledge-hero">
+      <div>
+        <div class="eyebrow">Digital Twin · Journal</div>
+        <h1>Journal &amp; knowledge</h1>
+        <p>Browse personal notes, review proposed captures from conversations, and explore the topics that connect them.</p>
+      </div>
+      <div class="count-card">
+        <div class="count-num" id="notesShown">00</div>
+        <div class="count-label">Notes shown</div>
+      </div>
+    </div>
+
+    <form toolname="searchKnowledge" id="searchKnowledge" class="search-bar">
+      <input name="q" placeholder="Search notes, sources, topics..." aria-label="Search notes">
+      <input name="topic" placeholder="Topic" aria-label="Topic" style="width:150px">
+      <input name="person" placeholder="Person" aria-label="Person" style="width:140px">
+      <select name="status" aria-label="Status">
+        <option value="">All statuses</option>
+        <option value="proposed">Proposed</option>
+        <option value="confirmed">Confirmed</option>
+        <option value="rejected">Rejected</option>
+      </select>
+      <button type="submit" class="btn">Search</button>
+      <div role="alert" class="alert-msg" style="width:100%;margin:0"></div>
+    </form>
+
+    <div class="knowledge-grid">
+      <aside class="panel">
+        <div class="eyebrow" style="margin-bottom:8px">Browse</div>
+        <div class="rail-list" id="topics"></div>
+      </aside>
+
+      <section class="panel">
+        <div class="rail-heading" style="padding-left:0"><span>Notes</span></div>
+        <div id="notes"></div>
+      </section>
+
+      <aside class="panel" id="noteInspector">
+        <div class="eyebrow">Journal note</div>
+        <p style="color:var(--text-muted);font-size:12.5px">Select a note to inspect its summary, topics, and approve or reject it.</p>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <form toolname="approveNote" id="approveNote">
+            <input type="hidden" name="noteId" aria-label="Note">
+            <button type="submit" class="btn primary" disabled id="approveBtn">Approve</button>
+            <div role="alert" class="alert-msg"></div>
+          </form>
+          <form toolname="rejectNote" id="rejectNote">
+            <input type="hidden" name="noteId" aria-label="Note">
+            <button type="submit" class="btn danger" disabled id="rejectBtn">Reject</button>
+            <div role="alert" class="alert-msg"></div>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog class="modal" id="captureModal">
+    <div class="modal-head">
+      <h3>Capture knowledge note</h3>
+      <button type="button" class="btn icon-only" id="closeCaptureBtn" aria-label="Close">×</button>
+    </div>
+    <form toolname="captureNote" id="captureNote">
+      <div class="field"><label>Note title<input name="title" aria-label="Note title" required></label></div>
+      <div class="field"><label>Summary<textarea name="summary" rows="3" aria-label="Summary" required></textarea></label></div>
+      <div class="field"><label>Topics (comma-separated)<input name="topics" aria-label="Topics" placeholder="architecture, voice"></label></div>
+      <div class="field"><label>Source conversation<input name="conversationId" aria-label="Source conversation" placeholder="Optional conversation ID"></label></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button type="button" class="btn" id="cancelCaptureBtn">Cancel</button>
+        <button type="submit" class="btn primary">Capture note</button>
+      </div>
+      <div role="alert" class="alert-msg"></div>
+    </form>
+  </dialog>
+
+  <script src="/assets/wav-recorder.js"></script>
+  <script src="/assets/knowledge.js"></script>
+</body>
+</html>

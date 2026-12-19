@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kipinä private voice workspace powered by local Apple Silicon Parakeet STT and Kokoro TTS.">
+  <title>Kipinä Voice — Local Speech Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600;700&display=swap">
+  <style>:root{VAR}</style>
+  <link rel="stylesheet" href="/assets/kipina.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">K</div>
+      <div class="brand-copy">
+        <h1 class="brand-title">Kipinä Voice</h1>
+        <p class="brand-sub">Private coding workspace · Parakeet + Kokoro</p>
+      </div>
+    </div>
+    <nav class="header-actions" aria-label="Voice navigation">
+      <span class="status-pill" id="phasePill"><span class="status-dot" id="phaseDot"></span><span id="phaseLabel">READY</span></span>
+      <button type="button" class="btn" data-theme-toggle>Light</button>
+      <a class="btn" href="/">Workspace</a>
+      <a class="btn active" href="/voice">Voice</a>
+      <a class="btn" href="/knowledge">Knowledge</a>
+    </nav>
+  </header>
+
+  <section class="auth-banner" id="authBanner">
+    <span>Sign in with your workspace owner token (not required over Tailscale Serve).</span>
+    <form id="tokenForm" style="display:flex;gap:8px;align-items:center">
+      <input type="password" name="token" placeholder="Owner bearer token" aria-label="Owner bearer token" style="height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg)">
+      <button type="submit" class="btn primary" style="height:32px">Unlock</button>
+    </form>
+  </section>
+
+  <main class="voice-shell">
+    <section class="live-canvas" aria-label="Live voice response">
+      <div>
+        <div class="eyebrow">Live response</div>
+        <h2 style="margin:6px 0 0;font-size:17px" id="canvasHeadline">Interactive voice canvas</h2>
+      </div>
+
+      <div class="voice-flow" id="voiceFlow">
+        <div class="flow-node" id="nodeVoice">Voice · Parakeet STT</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node" id="nodeCore">Kipinä Core</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node" id="nodeReply">Waiting for speech</div>
+      </div>
+
+      <div id="liveExchange" style="display:none;flex-direction:column;gap:12px">
+        <div class="voice-transcript-box">
+          <div class="eyebrow" style="margin-bottom:4px">Heard (Parakeet local STT)</div>
+          <div id="heardText"></div>
+        </div>
+        <div class="voice-transcript-box">
+          <div class="eyebrow" style="margin-bottom:4px">Reply (Kokoro local TTS)</div>
+          <div id="replyText"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div id="filesUsed" style="font-size:12px;color:var(--text-muted)">Cited files: none yet</div>
+        <div id="voiceAlert" role="alert" class="alert-msg" style="margin:0"></div>
+      </div>
+    </section>
+
+    <section class="voice-dock" aria-label="Voice controls">
+      <div class="voice-dock-left">
+        <div class="pulse-orb" id="pulseOrb" aria-hidden="true">K</div>
+        <div>
+          <div style="font-weight:600;font-size:13.5px" id="dockHeadline">Start when you are ready</div>
+          <div style="font-size:12px;color:var(--text-muted)">Audio stays on this machine · READY / LISTENING / THINKING / SPEAKING</div>
+        </div>
+      </div>
+      <div class="voice-dock-right">
+        <button type="button" class="btn primary" id="mic">Start voice</button>
+        <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
+      </div>
+    </section>
+
+    <details class="dev-tools">
+      <summary>Manual session &amp; WebMCP voice tools</summary>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px">
+        <form toolname="startVoiceSession" id="startVoiceSession" class="panel">
+          <div class="field"><label>Conversation<input name="conversationId" aria-label="Conversation"></label></div>
+          <div class="field"><label>Context<input name="contextId" aria-label="Context" placeholder="Optional registered context"></label></div>
+          <button type="submit" class="btn primary">Start voice</button>
+          <div role="alert" class="alert-msg"></div>
+        </form>
+        <form toolname="submitSpokenTurn" id="submitSpokenTurn" class="panel">
+          <div class="field"><label>Voice session<input name="voiceSessionId" aria-label="Voice session"></label></div>
+          <div class="field"><label>Spoken transcript<textarea name="transcript" rows="2" aria-label="Spoken transcript"></textarea></label></div>
+          <button type="submit" class="btn primary">Send spoken turn</button>
+          <div role="alert" class="alert-msg"></div>
+        </form>
+        <form toolname="stopVoiceSession" id="stopVoiceSession" class="panel">
+          <div class="field"><label>Voice session<input name="voiceSessionId" aria-label="Voice session"></label></div>
+          <div class="field"><label>Stop reason<input name="reason" value="user-stop" aria-label="Stop reason"></label></div>
+          <button type="submit" class="btn danger">Stop voice</button>
+          <div role="alert" class="alert-msg"></div>
+        </form>
+      </div>
+    </details>
+  </main>
+
+  <script src="/assets/wav-recorder.js"></script>
+  <script src="/assets/voice.js"></script>
+</body>
+</html>

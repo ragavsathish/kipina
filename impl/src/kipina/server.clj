@@ -55,7 +55,14 @@
       match (knowledge-item-route owner method match)
       :else nil)))
 (defn- static-route [uri]
-  (case uri "/health" (response 200 {:ok true}) "/" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (ui/page)} "/voice" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (voice-ui/page)} "/voice/deck-widget.js" {:status 200 :headers {"Content-Type" "application/javascript"} :body (voice-ui/widget)} "/knowledge" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (knowledge-ui/page)} nil))
+  (or (ui/asset uri)
+      (case uri
+        "/health" (response 200 {:ok true})
+        "/" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (ui/page)}
+        "/voice" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (voice-ui/page)}
+        "/voice/deck-widget.js" {:status 200 :headers {"Content-Type" "application/javascript"} :body (voice-ui/widget)}
+        "/knowledge" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (knowledge-ui/page)}
+        nil)))
 (defn- voice-json-route [r p]
   (when (= :post (:request-method r))
     (case (:uri r)

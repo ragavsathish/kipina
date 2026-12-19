@@ -13,6 +13,7 @@ services:
       KIPINA_DB_PATH: /data/kipina.sqlite
       # Override in .env for your private Tailscale host
       KIPINA_TOKENS: '${KIPINA_TOKENS:-owner=owner-token}'
+      KIPINA_TRUST_TAILSCALE_PROXY: '${KIPINA_TRUST_TAILSCALE_PROXY:-1}'
       # Slice 02 voice sidecar (internal Compose network only) & read-only contexts (ADR-013, Issue #2)
       KIPINA_VOICE_SIDECAR_URL: '${KIPINA_VOICE_SIDECAR_URL:-http://kipina-voice:18940}'
       KIPINA_VOICE_SIDECAR_TOKEN: '${KIPINA_VOICE_SIDECAR_TOKEN:-}'

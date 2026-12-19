@@ -1,6 +1,7 @@
 (ns kipina.core-test
   (:require [cheshire.core :as json]
             [clojure.test :refer [deftest is testing]]
+            [kipina.auth :as auth]
             [kipina.server :as server]
             [kipina.voice-proxy :as voice-proxy])
   (:import [java.io ByteArrayInputStream]))
@@ -33,3 +34,17 @@
           down-res (voice-proxy/speech {:input "Hello Kipina"})]
       (is (= 400 (:status blank-res)))
       (is (= 503 (:status down-res))))))
+
+(deftest ui-and-tailscale-auth-checks
+  (testing "AWP-styled workspace, voice, knowledge pages and CSS/JS assets render 200"
+    (is (= 200 (:status (server/route (req :get "/" {} nil)))))
+    (is (= 200 (:status (server/route (req :get "/voice" {} nil)))))
+    (is (= 200 (:status (server/route (req :get "/knowledge" {} nil)))))
+    (is (= 200 (:status (server/route (req :get "/assets/kipina.css" {} nil)))))
+    (is (= 200 (:status (server/route (req :get "/assets/wav-recorder.js" {} nil))))))
+
+  (testing "loopback Tailscale header authenticates and spoofed forwarding headers are rejected"
+    (is (= "alice@example.com"
+           (auth/owner (req :get "/api/workspace" {"tailscale-user-login" "alice@example.com"} nil))))
+    (is (nil? (auth/owner (req :get "/api/workspace"
+                               {"tailscale-user-login" "alice@example.com" "x-forwarded-user" "spoof"} nil))))))
