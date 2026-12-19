@@ -1,0 +1,25 @@
+{
+  "cycle": "21",
+  "score": "27/35",
+  "passed": 27,
+  "total": 35,
+  "passRate": 0.771429,
+  "bySlice": {
+    "01-owner-session-task-core": {
+      "passed": 12,
+      "total": 12
+    },
+    "02-live-voice-turn": {
+      "passed": 11,
+      "total": 11
+    },
+    "03-personal-knowledge-capture": {
+      "passed": 4,
+      "total": 4
+    },
+    "04-digital-twin-and-attribution": {
+      "passed": 0,
+      "total": 8
+    }
+  }
+}

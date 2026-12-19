@@ -1,0 +1,41 @@
+{
+  "cycle": "21",
+  "reviews": [
+    {
+      "item": "item-01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Submit a new AdmitTask request with a fresh request ID instead of req-1.",
+      "notes": "Explains both why req-1 was rejected (already used with different input) and the exact next action (submit a fresh request ID via AdmitTask)."
+    },
+    {
+      "item": "item-02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Speak or enter a non-empty transcript and send it again.",
+      "notes": "Concise 400 error clearly conveys that a non-empty transcript is required before sending."
+    },
+    {
+      "item": "item-02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) before submitting a transcript.",
+      "notes": "States why the submission failed (voice session is stopped) and the exact next action (start a new voice session via StartVoiceSession), though it omits the stop reason (barge-in)."
+    },
+    {
+      "item": "item-02-010-unsupported",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry the request using input filter \"voxlock\" or \"rnnoise\".",
+      "notes": "Clearly states that \"bogus\" is unsupported and names the exact valid filter choices (voxlock or rnnoise)."
+    },
+    {
+      "item": "item-02-010-unready",
+      "verdict": "UNUSABLE",
+      "nextActionInferred": "None clearly stated; user cannot tell whether to enroll a voice sample, install/wait for model files, retry later, or switch to another filter.",
+      "notes": "503 error only states that voxlock is not ready on this host. It neither explains what is unready (e.g., missing enrollment or model files) nor tells the user what valid next action to take (how to make voxlock ready or which alternative filter to use)."
+    },
+    {
+      "item": "item-03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Enter a non-empty title and a non-empty summary, then resubmit the note capture request.",
+      "notes": "Clearly tells the user that both a non-empty title and summary are required to capture a knowledge note."
+    }
+  ]
+}

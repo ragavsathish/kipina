@@ -1,0 +1,70 @@
+{
+  "item-01-008": {
+    "itemId": "item-01-008",
+    "userGoal": "Reuse an existing task request ID (req-1) with a different instruction (\"Deploy to staging\") instead of choosing a fresh request ID.",
+    "httpStatus": 409,
+    "responseBody": {
+      "error": "Request ID req-1 was already used with different input. Submit a fresh request ID for new work.",
+      "offers": [
+        "AdmitTask"
+      ]
+    }
+  },
+  "item-02-005": {
+    "itemId": "item-02-005",
+    "userGoal": "Submit a blank/whitespace-only spoken transcript (\"   \") to an active voice session.",
+    "httpStatus": 400,
+    "responseBody": {
+      "error": "Speak or enter a nonempty transcript before sending."
+    }
+  },
+  "item-02-004": {
+    "itemId": "item-02-004",
+    "userGoal": "Submit a spoken transcript to a voice session that was already stopped with reason \"barge-in\".",
+    "httpStatus": 409,
+    "responseBody": {
+      "error": "Voice session is stopped. Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  "item-02-010-unsupported": {
+    "itemId": "item-02-010-unsupported",
+    "userGoal": "Request voice transcription or start a voice session with an unsupported input filter (\"bogus\").",
+    "httpStatus": 400,
+    "responseBody": {
+      "error": "Input filter bogus is not supported; choose voxlock or rnnoise.",
+      "provider": "parakeet"
+    },
+    "secondarySessionStart": {
+      "httpStatus": 400,
+      "responseBody": {
+        "error": "Input filter bogus is not supported; choose voxlock or rnnoise."
+      }
+    }
+  },
+  "item-02-010-unready": {
+    "itemId": "item-02-010-unready",
+    "userGoal": "Start a voice session or transcribe audio using \"voxlock\" while VoxLock enrollment sample or model files are unready.",
+    "httpStatus": 503,
+    "responseBody": {
+      "error": "Selected input filter voxlock is not ready on this host.",
+      "provider": "parakeet"
+    },
+    "secondarySessionStart": {
+      "httpStatus": 503,
+      "responseBody": {
+        "error": "Selected input filter voxlock is not ready on this host."
+      }
+    }
+  },
+  "item-03-003": {
+    "itemId": "item-03-003",
+    "userGoal": "Capture a personal knowledge note with a blank title (\"   \") and empty summary.",
+    "httpStatus": 400,
+    "responseBody": {
+      "error": "Provide a nonempty title and summary to capture a knowledge note."
+    }
+  }
+}

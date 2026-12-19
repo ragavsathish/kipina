@@ -1,0 +1,181 @@
+{
+  "cycle": "21",
+  "candidateSha256": "d5f21cf9662da0b5c930155a4e098ffb185eff78b915b60d79a659d323417891",
+  "items": [
+    {
+      "id": "item-01-001",
+      "verdict": "pass",
+      "evidence": "Unauthenticated GET /api/workspace -> HTTP 401 body={\"error\":\"Unauthenticated\"}; GET /api/conversations/2f7e4bde-df38-49e2-a43e-be90f4bbe24f -> HTTP 401; POST /api/tasks -> HTTP 401; owner state leaked=false."
+    },
+    {
+      "id": "item-01-002",
+      "verdict": "pass",
+      "evidence": "Bob cross-owner probes: GET conv -> HTTP 404, POST turn -> HTTP 404, GET task -> HTTP 404, POST cancel -> HTTP 404, GET audit -> HTTP 404; Bob GET /api/workspace -> HTTP 200, alice data leaked=false."
+    },
+    {
+      "id": "item-01-009",
+      "verdict": "pass",
+      "evidence": "Via tailscale-sim (Tailscale-User-Login=alice) GET /api/workspace -> HTTP 200 (contains alice conv \"Release prep\"); switched to bob -> HTTP 200 (isolated, no alice data); direct spoofed headers X-Owner=401, X-Forwarded-User=401, X-Tailscale-User=401, combined=401."
+    },
+    {
+      "id": "item-01-003",
+      "verdict": "pass",
+      "evidence": "POST /api/conversations -> HTTP 201 (id=2f7e4bde-df38-49e2-a43e-be90f4bbe24f); POST /api/conversations/2f7e4bde-df38-49e2-a43e-be90f4bbe24f/turns (message) -> HTTP 200; GET /api/conversations/2f7e4bde-df38-49e2-a43e-be90f4bbe24f -> HTTP 200 with 2 turns (roles=owner,assistant); GET /api/workspace -> HTTP 200 contains turn text; after creating conv2 (71e2da1c-b4b9-438c-a333-63b77fffb299), conv1 still has 2 turns."
+    },
+    {
+      "id": "item-01-004",
+      "verdict": "pass",
+      "evidence": "After SIGKILL + restart: GET /api/workspace -> HTTP 200, GET /api/conversations/2f7e4bde-df38-49e2-a43e-be90f4bbe24f -> HTTP 200 (turns=2, preserved=true); GET /api/tasks/903a9304-b2ca-4161-b26c-bb21e1811282 -> HTTP 200 (status=completed)."
+    },
+    {
+      "id": "item-01-005",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks (req-1, main, \"Check release notes\") -> HTTP 201 (taskId=903a9304-b2ca-4161-b26c-bb21e1811282, keys=id,owner,request_id,workspace,instruction,status); GET /api/tasks/903a9304-b2ca-4161-b26c-bb21e1811282 -> HTTP 200 (instruction=\"Check release notes\", workspace=\"main\", status=\"completed\"); blank workspace refusal -> HTTP 400."
+    },
+    {
+      "id": "item-01-006",
+      "verdict": "pass",
+      "evidence": "Retry POST /api/tasks (req-1, \"  Check release notes  \") -> HTTP 200 returned same taskId=903a9304-b2ca-4161-b26c-bb21e1811282 (original=903a9304-b2ca-4161-b26c-bb21e1811282); workspace task count unchanged (1 -> 1)."
+    },
+    {
+      "id": "item-01-007",
+      "verdict": "pass",
+      "evidence": "3 concurrent POST /api/tasks (req-race) -> statuses=[201,200,200], taskIds=[13e4f6b7-79ae-46b2-aa03-c8adadc9676b,13e4f6b7-79ae-46b2-aa03-c8adadc9676b,13e4f6b7-79ae-46b2-aa03-c8adadc9676b]; GET /api/workspace contains 1 task record for req-race."
+    },
+    {
+      "id": "item-01-008",
+      "verdict": "pass",
+      "evidence": "POST /api/tasks (req-1, \"Deploy to staging\") -> HTTP 409; body={\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]} (hasConflictExplain=true, hasAdmitTaskOffer=true, hasFreshGuidance=true)."
+    },
+    {
+      "id": "item-01-010",
+      "verdict": "pass",
+      "evidence": "Mid-flight before SIGKILL: status=\"running\", audit entries=2; after SIGKILL + restart, task c5d5f3e2-b601-4b12-8dd1-e358819f6d5b auto-resumed to status=\"completed\"; GET /api/tasks/c5d5f3e2-b601-4b12-8dd1-e358819f6d5b/audit phases=[accepted -> running -> trace -> trace -> trace -> trace -> completed] (acceptedCount=1, completedCount=1)."
+    },
+    {
+      "id": "item-01-011",
+      "verdict": "pass",
+      "evidence": "Blank KIPINA_ACP_CMD task 19fdadbf-5927-4cf8-a028-12dc875c7144 -> status=\"completed\"; live ACP task 9903f415-8d47-4a45-82bb-a0206b689c7a -> status=\"completed\"; GET /api/tasks/9903f415-8d47-4a45-82bb-a0206b689c7a/audit -> HTTP 200 (7 entries, contains kipina-acp-sim & sim_tool traces: {\"audit\":[{\"phase\":\"accepted\",\"data\":\"{}\"},{\"phase\":\"running\",\"data\":\"{}\"},{\"phase\":\"trace\",\"data\":\"{\\\"agent\\\":\\\"kipina-acp-sim\\\",\\\"update\\\":{\\\"sessionUpdate\\\":\\\"tool_call\\\",\\\"toolCallId\\\":\\\"tc-1\\\",\\\"title\\\":\\\"sim_tool(ok)\\\",\\\"kind\\\":\\\"execute\\\",\\\"status\\\":\\\"i)."
+    },
+    {
+      "id": "item-01-012",
+      "verdict": "pass",
+      "evidence": "Slow task a9ae4e0d-7b42-42d9-bbb4-9ad1e200dc37: acp-sim procs during run=2, after POST /cancel (HTTP 200)=0; status=\"cancelled\"; audit includes cancelled; repeat cancel HTTP 409, completed task cancel HTTP 409; concurrent pre-spawn cancel [0,10,50ms] final statuses=[cancelled,cancelled,cancelled], orphans=0; after SIGKILL+restart status=\"cancelled\"."
+    },
+    {
+      "id": "item-02-001",
+      "verdict": "pass",
+      "evidence": "Opening GET /voice and GET /voice/deck-widget.js triggers 0 auto getUserMedia or voice sessions (diagnostics before={\"diagnostics\":[]}); explicit POST /api/conversations/e59109ed-27fb-4d4a-b8b5-d5d43d2e6d40/voice -> HTTP 201 (voiceSessionId=d2e0b42f-ccad-478c-9318-fac863c660a0, state=\"listening\", inputFilter=\"voxlock\")."
+    },
+    {
+      "id": "item-02-002",
+      "verdict": "pass",
+      "evidence": "Unauth voice calls: start=401, read=401, turn=401, stop=401; Bob cross-owner calls on d2e0b42f-ccad-478c-9318-fac863c660a0: read=404, turn=404, stop=404, barge-in=404; Alice session remains state=\"listening\"."
+    },
+    {
+      "id": "item-02-003",
+      "verdict": "pass",
+      "evidence": "POST /api/voice/d2e0b42f-ccad-478c-9318-fac863c660a0/turns -> HTTP 201; GET /api/conversations/e59109ed-27fb-4d4a-b8b5-d5d43d2e6d40 has 4 turns (roles=[owner,assistant,owner,assistant]); after SIGKILL+restart -> 4 turns preserved, includes both typed and spoken turns=true."
+    },
+    {
+      "id": "item-02-004",
+      "verdict": "pass",
+      "evidence": "POST /api/voice/d2e0b42f-ccad-478c-9318-fac863c660a0/stop (reason=\"barge-in\") -> HTTP 200 (state=\"stopped\"); subsequent POST /api/voice/d2e0b42f-ccad-478c-9318-fac863c660a0/turns -> HTTP 409 body={\"error\":\"Voice session is stopped. Start a new voice session to continue.\",\"offers\":[\"StartVoiceSession\"]}."
+    },
+    {
+      "id": "item-02-005",
+      "verdict": "pass",
+      "evidence": "POST /api/voice/d2e0b42f-ccad-478c-9318-fac863c660a0/turns (transcript=\"   \") -> HTTP 400 body={\"error\":\"Speak or enter a nonempty transcript before sending.\"}; conversation turn count unchanged (2 -> 2)."
+    },
+    {
+      "id": "item-02-006",
+      "verdict": "pass",
+      "evidence": "Unknown contextId -> HTTP 400; caller repoRoot/tools override -> HTTP 400; contextId=\"loyly\" start -> HTTP 201 allowedTools=[\"find\",\"grep\",\"ls\",\"read\"]; GET /api/voice/a0e2e38b-52a3-45b4-8d41-f66e8b0187c4 -> HTTP 200 allowedTools=[\"find\",\"grep\",\"ls\",\"read\"], offerTokenHidden=true; spoken turn -> HTTP 201 filesUsed=[\"architecture.txt\",\"protocol.md\"], allowedTools=[\"find\",\"grep\",\"ls\",\"read\"]."
+    },
+    {
+      "id": "item-02-007",
+      "verdict": "pass",
+      "evidence": "Unauth /api/voice/offer -> HTTP 401; valid /api/voice/offer -> HTTP 200 (type=\"answer\", transport=\"small-webrtc-local\", audioLocalOnly=true, candidate127=true); single-use X-Voice-Token replay -> HTTP 401; POST /api/voice/a0e2e38b-52a3-45b4-8d41-f66e8b0187c4/barge-in -> HTTP 200 in 44ms (ttsCancelled=true, state=\"listening\"); subsequent spoken turn -> HTTP 201."
+    },
+    {
+      "id": "item-02-008",
+      "verdict": "pass",
+      "evidence": "GET / -> HTTP 200 (2 CSS vars, missing=0); GET /voice -> HTTP 200 (contains \"Kipinä Voice\", READY/LISTENING/THINKING/SPEAKING, \"Start voice\", \"Stop voice\", \"Audio stays on this machine\", cited files area; 3 CSS vars, missing=0); GET /voice/deck-widget.js -> HTTP 200 (contains READY/LISTENING/THINKING/SPEAKING, \"Stop voice\", \"Audio stays on this machine\", getUserMedia, RTCPeerConnection, /api/voice/offer, no auto-capture on load=true)."
+    },
+    {
+      "id": "item-02-009",
+      "verdict": "pass",
+      "evidence": "Core->pipecat-sim: transcribe HTTP 200 (provider=\"parakeet\"), speech HTTP 200; Real sidecar/pipecat_voice.py --serve + mock MLX broker: unauth transcribe=401, speech=401, sidecar unauth=401; sidecar features readiness={\"voxlock\":false,\"rnnoise\":false}; live transcribe (host rnnoise=false) -> HTTP 503 body={\"error\": \"Selected input filter rnnoise is not ready on this host.\", \"provider\": \"parakeet\"}; live speech via real sidecar+mock MLX -> HTTP 200 (Content-Type=\"audio/wav\", validWav=true, bytes=4844); stopped MLX broker transcribe -> HTTP 503 body={\"error\": \"Selected input filter rnnoise is not ready on this host.\", \"provider\": \"parakeet\"}, speech -> HTTP 503; sidecar unittest (11 tests) ok=true; leakedInDb=false, leakedInSidecarLogs=false, leakedInCoreLogs=false."
+    },
+    {
+      "id": "item-02-010",
+      "verdict": "pass",
+      "evidence": "Unauth /api/voice/features -> HTTP 401; Ready sim: features={\"audioLocalOnly\":true,\"sttProvider\":\"parakeet\",\"whisperFallbackEnabled\":false,\"audioFilter\":{\"name\":\"voxlock\",\"ready\":true,\"supported\":[\"voxlock\",\"rnnoise\"],\"readiness\":{\"voxlock\":true,\"rnnoise\":true}}}, transcribe(voxlock)->HTTP 200 metrics={\"latencyMs\":4.2,\"suppressionDb\":6.5,\"droppedChunks\":0}, transcribe(rnnoise)->HTTP 200, bogus filter transcribe->HTTP 400 / start->HTTP 400; Unready VoxLock sim: features.readiness={\"voxlock\":false,\"rnnoise\":true}, start(voxlock)->HTTP 503, transcribe(voxlock)->HTTP 503, while start(rnnoise)->HTTP 201 and transcribe(rnnoise)->HTTP 200."
+    },
+    {
+      "id": "item-02-011",
+      "verdict": "pass",
+      "evidence": "Unauth GET /api/voice/diagnostics -> HTTP 401; Bob -> HTTP 200 diagnostics=[]; Alice after 6+ stopped sessions -> HTTP 200 count=5, newest-first IDs=[\"a87db79a-bc58-4280-affb-108eb80536a6\",\"f83d22a7-1294-46b7-bcb6-3ceb7372aa11\",\"fbf04a28-a551-4e4f-9f3d-72ba07376e94\",\"7690c6da-3c38-4614-8f89-2cc1efb69f9f\",\"5a30bcfd-0519-401e-83e8-9fdf8a0aa44d\"] (oldest 82ffb898-e1fe-48b1-a7ff-7aba4fd7699d evicted=true); sample entry={\"id\":\"4e945f69-ec6d-4bba-904e-f01765fe3831\",\"voiceSessionId\":\"a87db79a-bc58-4280-affb-108eb80536a6\",\"inputFilter\":\"rnnoise\",\"durationMs\":28,\"droppedChunks\":0,\"latencyMs\":null,\"suppressionDb\":null,\"createdAt\":1797680699802}; no raw audio/transcripts/embeddings=true."
+    },
+    {
+      "id": "item-03-001",
+      "verdict": "pass",
+      "evidence": "POST /api/knowledge -> HTTP 201 (id=05a1c79c-c74e-4a57-85d5-c13a4ba52cf8, status=\"proposed\", conversationId=\"2f7e4bde-df38-49e2-a43e-be90f4bbe24f\" == 2f7e4bde-df38-49e2-a43e-be90f4bbe24f, topics=[\"Operations\",\"Architecture\"])."
+    },
+    {
+      "id": "item-03-002",
+      "verdict": "pass",
+      "evidence": "Unauth GET /api/knowledge=401, POST=401, approve=401; Bob GET /api/knowledge -> HTTP 200 (0 notes), GET/:id=404, approve=404, reject=404."
+    },
+    {
+      "id": "item-03-003",
+      "verdict": "pass",
+      "evidence": "Blank title POST /api/knowledge -> HTTP 400 body={\"error\":\"Provide a nonempty title and summary to capture a knowledge note.\"}; approve 05a1c79c-c74e-4a57-85d5-c13a4ba52cf8 -> HTTP 200 (status=\"confirmed\"); reject b0273af0-6a52-4904-9edd-3ff80b8c43bb -> HTTP 200 (status=\"rejected\"); /knowledge UI tokens present=true (CSS vars missing=0)."
+    },
+    {
+      "id": "item-03-004",
+      "verdict": "pass",
+      "evidence": "After SIGKILL+restart: status=confirmed -> [\"05a1c79c-c74e-4a57-85d5-c13a4ba52cf8\"]; topic=User experience -> [\"218d284d-4dd5-4b0b-a5c1-acb911afd621\"]; person=Sami -> [\"05a1c79c-c74e-4a57-85d5-c13a4ba52cf8\"]; q=Mika -> [\"218d284d-4dd5-4b0b-a5c1-acb911afd621\"]; /knowledge UI card target wiring=true."
+    },
+    {
+      "id": "item-04-001",
+      "verdict": "fail",
+      "evidence": "POST /api/knowledge/5cc54caf-491c-46cc-a57e-9e5ad3d13af8/supersede -> HTTP 404 body={\"error\":\"Not found\"}; active search ids=[\"05a1c79c-c74e-4a57-85d5-c13a4ba52cf8\",\"218d284d-4dd5-4b0b-a5c1-acb911afd621\",\"b0273af0-6a52-4904-9edd-3ff80b8c43bb\",\"5cc54caf-491c-46cc-a57e-9e5ad3d13af8\"]; superseded search ids=[]; old note=200 {\"person\":null,\"ownerId\":\"alice\",\"createdAt\":\"2026-12-19T11:45:33.170340387Z\",\"title\":\"Barge-in stops voice\",\"topics\":[\"; new note=n/a."
+    },
+    {
+      "id": "item-04-002",
+      "verdict": "fail",
+      "evidence": "Invalid POST /api/knowledge/5cc54caf-491c-46cc-a57e-9e5ad3d13af8/attributions -> HTTP 404; valid Chad Fowler attribution -> HTTP 404 body={\"error\":\"Not found\"}; GET /api/knowledge?person=Chad%20Fowler -> []."
+    },
+    {
+      "id": "item-04-003",
+      "verdict": "fail",
+      "evidence": "GET /briefing -> HTTP 404 (has \"Catch me up\"=false); GET /api/briefing -> HTTP 404 body={\"error\":\"Not found\"}; GET /api/events -> HTTP 404 (mutated=false)."
+    },
+    {
+      "id": "item-04-004",
+      "verdict": "fail",
+      "evidence": "Supersede proposed note -> HTTP 404; Bob supersede=404, Bob attr=404; unauth /api/briefing=401, unauth supersede=401; briefing leaked Bob=false."
+    },
+    {
+      "id": "item-04-005",
+      "verdict": "fail",
+      "evidence": "After SIGKILL+restart: GET /api/knowledge/5cc54caf-491c-46cc-a57e-9e5ad3d13af8 -> HTTP 200 (has Chad Fowler=false); GET /api/events -> HTTP 404 (has NoteSuperseded=false); UI links (/briefing=false, kbSlice04Tools=false)."
+    },
+    {
+      "id": "item-04-006",
+      "verdict": "fail",
+      "evidence": "GET /api/knowledge/export?format=jsonld -> HTTP 404 body={\"error\":\"Knowledge note was not found for this owner.\"}; format=nquads -> HTTP 404 body={\"error\":\"Knowledge note was not found for this owner.\"}; format=xml -> HTTP 404."
+    },
+    {
+      "id": "item-04-007",
+      "verdict": "fail",
+      "evidence": "GET /api/raw/export?topic=my-new-repo unauth -> HTTP 401; missing topic -> HTTP 404; auth -> HTTP 404 body={\"error\":\"Not found\"}."
+    },
+    {
+      "id": "item-04-008",
+      "verdict": "fail",
+      "evidence": "Mattermost sim posts after proposed note=0 (matching post=false); POST /api/bridge/mattermost/action unauth -> HTTP 401, auth -> HTTP 401 body={\"error\":\"Unauthenticated\"}."
+    }
+  ]
+}
