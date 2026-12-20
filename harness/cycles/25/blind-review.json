@@ -1,0 +1,65 @@
+{
+  "cycle": "25",
+  "reviews": [
+    {
+      "item": "item-01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Resubmit the new instruction using a fresh, unused request ID via AdmitTask.",
+      "notes": "Clearly states that request ID req-1 was already used with different input and specifies submitting a fresh request ID."
+    },
+    {
+      "item": "item-02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Speak or enter non-empty transcript text and submit again.",
+      "notes": "Directly tells the user a non-empty transcript is required before sending."
+    },
+    {
+      "item": "item-02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) and submit the spoken turn there.",
+      "notes": "Reason (session is stopped) and next action (start a new voice session) are clear, though '(barge-in)' may slightly confuse a user who stopped the session explicitly."
+    },
+    {
+      "item": "item-02-012-stopped-stream",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) and open the WebSocket stream for that new session.",
+      "notes": "Clearly states the voice session is stopped and instructs starting a new session; '(barge-in)' is minor jargon if the session was stopped explicitly."
+    },
+    {
+      "item": "item-02-010-unsupported",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry using either 'voxlock' or 'rnnoise' as the input filter.",
+      "notes": "Clearly identifies 'bogus' as unsupported and enumerates the two valid filter options."
+    },
+    {
+      "item": "item-02-010-unready",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry immediately with the ready filter 'rnnoise', or configure a valid 3-second mono 16kHz voice enrollment sample/model and check GET /api/voice/features before retrying 'voxlock'.",
+      "notes": "Clearly explains why 'voxlock' is unavailable and gives both an immediate ready fallback ('rnnoise') and exact setup/diagnostic steps."
+    },
+    {
+      "item": "item-03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Enter a non-empty title (along with a non-empty summary) and capture the knowledge note again.",
+      "notes": "Clear requirement explaining that both a non-empty title and summary must be provided."
+    },
+    {
+      "item": "item-05-005-modality",
+      "verdict": "USABLE",
+      "nextActionInferred": "Resubmit using one of the supported modalities: diagram, slides, canvas, or audio_transform.",
+      "notes": "Lists the exact valid modalities to choose from, though explicitly stating that 'video' is unsupported would make the refusal reason slightly clearer."
+    },
+    {
+      "item": "item-05-005-blank",
+      "verdict": "USABLE",
+      "nextActionInferred": "Provide non-empty text for both title and content and create the canvas again.",
+      "notes": "Clearly states that a non-empty title and content are required."
+    },
+    {
+      "item": "item-05-006-uri",
+      "verdict": "USABLE",
+      "nextActionInferred": "Supply a valid MCP App resource URI using the ui:// scheme instead of an https:// URL.",
+      "notes": "Clearly specifies the required ui:// URI scheme, though it does not mention how to look up available ui:// URIs if unknown."
+    }
+  ]
+}

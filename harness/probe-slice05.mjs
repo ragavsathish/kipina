@@ -119,6 +119,12 @@ async function checkMcpAppsEndpoints() {
 }
 
 async function checkRefusals(convId) {
+  const before = await req('GET', '/api/canvas', { headers: ALICE });
+  assert.equal(before.status, 200, '05-001: GET /api/canvas must return 200');
+  const beforeCount = (before.json?.canvases ?? []).length;
+  const beforeEvents = before.json?.eventCount;
+  assert.equal(typeof beforeEvents, 'number', '05-001: GET /api/canvas must expose numeric eventCount');
+
   const unauth = await req('POST', '/api/canvas', {
     json: { conversationId: convId, modality: 'diagram', title: 'T', content: 'A -> B' },
   });
@@ -138,6 +144,27 @@ async function checkRefusals(convId) {
     json: { conversationId: convId, modality: 'diagram', title: '  ', content: '  ' },
   });
   assert.equal(blank.status, 400, '05-005: blank title/content must return 400');
+
+  const after = await req('GET', '/api/canvas', { headers: ALICE });
+  assert.equal((after.json?.canvases ?? []).length, beforeCount, '05-005: refused requests must append zero canvases');
+  assert.equal(after.json?.eventCount, beforeEvents, '05-005: refused requests must append zero domain events');
+}
+
+async function checkPromoteAndKnowledge(id, convId) {
+  const promoted = await req('POST', `/api/canvas/${id}/promote`, {
+    headers: ALICE,
+    json: { title: 'MCP App boundary decision', summary: 'Canvas views render inside opaque-origin iframes.' },
+  });
+  assert.equal(promoted.status, 201, '05-004: promote insight must return 201');
+  assert.equal(promoted.json?.status, 'proposed', '05-004: promoted note must be proposed');
+  assert.equal(promoted.json?.sourceCanvasId, id, '05-004: promoted note must link sourceCanvasId');
+  assert.equal(promoted.json?.sourceConversationId, convId, '05-004: promoted note must link sourceConversationId');
+
+  const klist = await req('GET', '/api/knowledge?status=proposed', { headers: ALICE });
+  assert.equal(klist.status, 200, '05-004: GET /api/knowledge must return 200');
+  const found = (klist.json?.notes ?? []).find((n) => n.id === promoted.json.id);
+  assert.ok(found, '05-004: promoted note must appear in GET /api/knowledge');
+  assert.equal(found.sourceCanvasId, id, '05-004: GET /api/knowledge must preserve sourceCanvasId');
 }
 
 async function checkCanvasLifecycle(convId) {
@@ -163,15 +190,7 @@ async function checkCanvasLifecycle(convId) {
   assert.equal(edited.status, 201, '05-002: save edit must return 201');
   assert.equal(edited.json?.version, 2, '05-002: saved edit must advance version to 2');
 
-  const promoted = await req('POST', `/api/canvas/${id}/promote`, {
-    headers: ALICE,
-    json: { title: 'MCP App boundary decision', summary: 'Canvas views render inside opaque-origin iframes.' },
-  });
-  assert.equal(promoted.status, 201, '05-004: promote insight must return 201');
-  assert.equal(promoted.json?.status, 'proposed', '05-004: promoted note must be proposed');
-  assert.equal(promoted.json?.sourceCanvasId, id, '05-004: promoted note must link sourceCanvasId');
-  assert.equal(promoted.json?.sourceConversationId, convId, '05-004: promoted note must link sourceConversationId');
-
+  await checkPromoteAndKnowledge(id, convId);
   return id;
 }
 
@@ -197,7 +216,9 @@ try {
   assert.equal(after.json?.versions?.length, 2, '05-002: both v1 and v2 must survive SIGKILL');
   assert.equal(after.json.versions[0].version, 1);
   assert.equal(after.json.versions[1].version, 2);
-  console.log('probe-slice05 OK (UI + MCP Apps host, 4 modalities, append-only v1/v2 across SIGKILL, 401/404 isolation, promote-to-knowledge, strict CSP)');
+  const evTypes = (after.json?.events ?? []).map((e) => e.eventType);
+  assert.deepEqual(evTypes, ['CanvasCreated', 'CanvasVersionSaved', 'CanvasInsightPromoted'], '05-001/05-002/05-004: durable domain events must survive SIGKILL');
+  console.log('probe-slice05 OK (UI + MCP Apps host, 4 modalities, append-only v1/v2 & durable events across SIGKILL, 401/404 isolation, promote-to-knowledge sourceCanvasId, strict CSP)');
 } finally {
   await killCore(core, 'SIGTERM');
   rmSync(tmpDir, { recursive: true, force: true });
