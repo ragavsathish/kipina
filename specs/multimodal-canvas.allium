@@ -1,0 +1,80 @@
+-- allium: 3
+-- Kipinä Slice 05 multimodal canvas and first-party MCP Apps behavioral contract.
+-- Cites docs/wiki/why-kipina.md and
+-- docs/plan/05-multimodal-canvas/spec.feature (@item-05-001..@item-05-006).
+
+entity CanvasArtifact {
+    id: String
+    owner_id: String
+    conversation_id: String
+    modality: "diagram" | "slides" | "canvas" | "audio_transform"
+    title: String
+    current_version: Int
+}
+
+entity CanvasVersion {
+    canvas_id: String
+    version: Int
+    content: String
+    summary: String?
+}
+
+entity McpAppResource {
+    uri: String
+    modality: "diagram" | "slides" | "canvas" | "audio_transform"
+    title: String
+}
+
+surface MultimodalCanvas {
+    facing owner: Owner
+
+    provides:
+        TransformReply(caller, conversation_id, modality, title, content)
+        SaveCanvasEdit(caller, canvas_id, content, summary)
+        ReadCanvas(caller, canvas_id)
+        PromoteCanvasInsight(caller, canvas_id, title, summary)
+        ListMcpApps(caller)
+        ReadMcpAppResource(caller, uri)
+
+    @guarantee OwnerIsolatedCanvas
+        -- @item-05-003: Only the authenticated owner may list, read, edit, or promote
+        -- their canvas artifacts; unauthenticated callers receive 401 and other owners receive 404.
+        for all caller, c in CanvasArtifact:
+            (not caller.authenticated or caller.id != c.owner_id) implies
+                refused(ReadCanvas(caller, c.id))
+                and refused(SaveCanvasEdit(caller, c.id, _, _))
+                and refused(PromoteCanvasInsight(caller, c.id, _, _))
+
+    @guarantee AppendOnlyCanvasVersions
+        -- @item-05-001, @item-05-002: Creating a canvas persists version 1 and a domain event;
+        -- each saved edit appends version N+1 without overwriting prior versions, surviving restart.
+        for all c in CanvasArtifact, v in CanvasVersion:
+            v.canvas_id = c.id implies
+                v.version >= 1
+                and immutable(v)
+                and persisted(v)
+
+    @guarantee SupportedModalitiesOnly
+        -- @item-05-005: Unsupported modalities or blank title/content are refused cleanly
+        -- with an actionable error naming all supported modalities and zero persisted records.
+        for all c in CanvasArtifact:
+            c.modality in {"diagram", "slides", "canvas", "audio_transform"}
+            and non_blank(c.title)
+
+    @guarantee GroundedInsightPromotion
+        -- @item-05-004: Promoting an insight from a canvas creates a proposed knowledge note
+        -- linked back to both the canvas artifact and its source conversation.
+        for all caller, c in CanvasArtifact:
+            promoted_from(caller, c) implies
+                links_to_conversation(c.conversation_id)
+                and links_to_canvas(c.id)
+
+    @guarantee SandboxedMcpAppBoundary
+        -- @item-05-006: First-party ui:// MCP App resources require authentication, serve
+        -- strict-CSP sandboxable HTML for opaque-origin iframe mounting, and route only
+        -- declared owner canvas commands through authenticated core endpoints.
+        for all caller, app in McpAppResource:
+            not caller.authenticated implies
+                refused(ListMcpApps(caller))
+                and refused(ReadMcpAppResource(caller, app.uri))
+}

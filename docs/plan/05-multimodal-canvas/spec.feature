@@ -37,3 +37,12 @@ Feature: Multi-Modality Understanding & Collaborative Canvas
     When the owner submits an unsupported modality name or blank canvas content
     Then the system refuses the request with an actionable domain error naming the supported modalities
     And appends zero canvas records or domain events
+
+  @item-05-006
+  Scenario: First-party MCP Apps render canvas artifacts in a sandboxed host with JSON-RPC 2.0 postMessage lifecycle and theme sync
+    Given an authenticated owner with a saved canvas artifact of modality "diagram", "slides", "canvas", or "audio_transform"
+    When the owner lists "GET /api/mcp-apps" and fetches the matching "ui://" app resource via "GET /api/mcp-apps/resource"
+    Then Kipinä returns the first-party MCP App catalog ("ui://diagram/main", "ui://slides/main", "ui://canvas/main", "ui://audio-transform/main") and serves sandboxable HTML with a strict Content-Security-Policy while refusing unauthenticated callers (401) and unknown or non-ui URIs (400/404)
+    When the owner renders the artifact inside "/canvas" or "/voice"'s interactive canvas
+    Then the browser mounts the MCP App inside an opaque-origin sandboxed iframe ("sandbox=allow-scripts" without "allow-same-origin"), completes the MCP Apps JSON-RPC 2.0 handshake ("ui/initialize" and "ui/notifications/tool-result"), syncs Dark/Light theme updates ("ui/notifications/host-context-changed"), and routes only declared owner canvas commands ("saveCanvasEdit", "promoteCanvasInsight") through authenticated Kipinä Core APIs while refusing undeclared tool calls
+
