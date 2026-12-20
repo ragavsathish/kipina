@@ -2,6 +2,7 @@
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [kipina.agent :as agent]
             [kipina.db :as db])
   (:import [java.net URI]
            [java.net.http HttpClient HttpClient$Version HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
@@ -76,24 +77,59 @@
         (->> all-files (take 3) (mapv #(str (.getName %))))))
     []))
 
-(defn spoken! [vs transcript]
+(def ^:private max-history-turns 16)
+
+(defn- persist-voice-turns! [conversation text reply]
+  (db/exec! "INSERT INTO turns(conversation_id,role,content,modality) VALUES(?,?,?,?)"
+            conversation "owner" text "voice")
+  (db/exec! "INSERT INTO turns(conversation_id,role,content,modality) VALUES(?,?,?,?)"
+            conversation "assistant" reply "voice"))
+
+(defn- offline-spoken! [vs text]
   (let [id (:id vs)
         conversation (:conversation_id vs)
-        text (str/trim (or transcript ""))]
-    (db/exec! "INSERT INTO turns(conversation_id,role,content,modality) VALUES(?,?,?,?)"
-              conversation "owner" text "voice")
-    (let [files (files-for (:context_id vs) text)
-          reply (if (seq files)
-                  (str "I found relevant information in " (str/join ", " files) ".")
-                  (str "I recorded your message: " (subs text 0 (min 450 (count text)))))]
-      (db/exec! "INSERT INTO turns(conversation_id,role,content,modality) VALUES(?,?,?,?)"
-                conversation "assistant" reply "voice")
-      {:voiceSessionId id
-       :conversationId conversation
-       :transcript text
-       :reply reply
-       :filesUsed files
-       :allowedTools allowed})))
+        files (files-for (:context_id vs) text)
+        reply (if (seq files)
+                (str "I found relevant information in " (str/join ", " files) ".")
+                (str "I recorded your message: " (subs text 0 (min 450 (count text)))))]
+    (persist-voice-turns! conversation text reply)
+    {:voiceSessionId id
+     :conversationId conversation
+     :transcript text
+     :reply reply
+     :filesUsed files
+     :allowedTools allowed}))
+
+(defn- agent-spoken! [vs text]
+  (let [id (:id vs)
+        conversation (:conversation_id vs)
+        context-id (:context_id vs)
+        history (db/recent-turns conversation max-history-turns)
+        res (agent/reply! {:conversationId conversation
+                           :modality "voice"
+                           :history history
+                           :message text
+                           :contextId context-id})]
+    (if-not (:ok res)
+      res
+      (let [files (if (seq (:filesUsed res))
+                    (:filesUsed res)
+                    (files-for context-id text))]
+        (persist-voice-turns! conversation text (:reply res))
+        {:voiceSessionId id
+         :conversationId conversation
+         :transcript text
+         :reply (:reply res)
+         :provider (:provider res)
+         :model (:model res)
+         :filesUsed files
+         :allowedTools allowed}))))
+
+(defn spoken! [vs transcript]
+  (let [text (str/trim (or transcript ""))]
+    (if (agent/configured?)
+      (agent-spoken! vs text)
+      (offline-spoken! vs text))))
 
 (defn- safe-optional-nonneg-int [value]
   (when (and (number? value) (Double/isFinite (double value)) (not (neg? (double value))))

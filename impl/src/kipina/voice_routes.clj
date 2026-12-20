@@ -66,7 +66,10 @@
     (str/blank? (:transcript p))
     (response 400 {:error "Speak or enter a nonempty transcript before sending."})
     :else
-    (response 201 (voice/spoken! s (:transcript p)))))
+    (let [result (voice/spoken! s (:transcript p))]
+      (if (= 503 (:status result))
+        (response 503 (select-keys result [:error :runtime :guidance]))
+        (response 201 result)))))
 
 (defn- barge [s]
   (if (= "stopped" (:state s))

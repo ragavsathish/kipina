@@ -105,6 +105,12 @@
           (.setObject stmt (inc i) v))
         (.executeUpdate stmt)))))
 
+(defn recent-turns [conversation-id limit]
+  (->> (query "SELECT role,content FROM turns WHERE conversation_id=? ORDER BY id DESC LIMIT ?"
+              conversation-id limit)
+       reverse
+       vec))
+
 (defn audit! [id phase data]
   (exec! "INSERT INTO audit(task_id,phase,data) VALUES(?,?,?)"
          id phase (json/generate-string data)))

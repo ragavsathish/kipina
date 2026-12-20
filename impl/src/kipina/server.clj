@@ -1,15 +1,62 @@
-(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui] [kipina.canvas :as canvas] [kipina.canvas-ui :as canvas-ui] [kipina.mcp-apps :as mcp-apps]) (:import [java.util UUID]))
+(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.agent :as agent] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui] [kipina.canvas :as canvas] [kipina.canvas-ui :as canvas-ui] [kipina.mcp-apps :as mcp-apps]) (:import [java.util UUID]))
 (defn response [status value] {:status status :headers {"Content-Type" "application/json"} :body (j/generate-string value)})
 (defn body [r] (if (:body r) (j/parse-string (slurp (:body r)) true) {}))
 (defn owned [owner table id] (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
 (defn turns [id] (db/query "SELECT role,content FROM turns WHERE conversation_id=? ORDER BY id" id))
-(defn conversation [r owner p]
-  (let [uri (:uri r) method (:request-method r)]
+
+(defn- persist-conversation-turns! [id msg reply]
+  (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "owner" msg)
+  (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "assistant" reply))
+
+(defn- handle-agent-turn [id msg]
+  (let [history (db/recent-turns id 16)
+        res (agent/reply! {:conversationId id
+                           :modality "text"
+                           :history history
+                           :message msg
+                           :contextId nil})]
+    (if (:ok res)
+      (do (persist-conversation-turns! id msg (:reply res))
+          (response 200 {:id id
+                         :turns (turns id)
+                         :reply (:reply res)
+                         :provider (:provider res)
+                         :model (:model res)
+                         :message (str "Recorded turn in conversation " id ".")}))
+      (response 503 (select-keys res [:error :runtime :guidance])))))
+
+(defn- handle-offline-turn [id msg]
+  (persist-conversation-turns! id msg (str "I recorded your message: " (subs msg 0 (min 450 (count msg)))))
+  (response 200 {:id id :turns (turns id) :message (str "Recorded turn in conversation " id ".")}))
+
+(defn- handle-conversation-turn [owner id p]
+  (let [msg (str/trim (or (:message p) (:content p) ""))]
     (cond
-      (and (= method :post) (= uri "/api/conversations")) (let [id (str (UUID/randomUUID))] (db/exec! "INSERT INTO conversations(id,owner,title) VALUES(?,?,?)" id owner (or (:title p) "Conversation")) (response 201 {:id id :title (:title p) :turns []}))
-      (= uri "/api/workspace") (response 200 {:conversations (mapv #(assoc % :turns (turns (:id %))) (db/query "SELECT * FROM conversations WHERE owner=? ORDER BY rowid" owner)) :tasks (db/query "SELECT * FROM tasks WHERE owner=? ORDER BY rowid" owner)})
-      (re-matches #"/api/conversations/([^/]+)/turns" uri) (let [[_ id] (re-matches #"/api/conversations/([^/]+)/turns" uri) msg (str/trim (or (:message p) (:content p) ""))] (cond (nil? (owned owner "conversations" id)) (response 404 {:error "Conversation not found" :offers ["StartConversation"]}) (empty? msg) (response 400 {:error "Enter a nonempty message before sending."}) :else (do (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "owner" msg) (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "assistant" (str "I recorded your message: " (subs msg 0 (min 450 (count msg))))) (response 200 {:id id :turns (turns id) :message (str "Recorded turn in conversation " id ".")}))))
-      (re-matches #"/api/conversations/[^/]+" uri) (let [id (last (str/split uri #"/")) c (owned owner "conversations" id)] (if c (response 200 (assoc c :turns (turns id))) (response 404 {:error "Not found"})))
+      (nil? (owned owner "conversations" id))
+      (response 404 {:error "Conversation not found" :offers ["StartConversation"]})
+      (empty? msg)
+      (response 400 {:error "Enter a nonempty message before sending."})
+      (agent/configured?)
+      (handle-agent-turn id msg)
+      :else
+      (handle-offline-turn id msg))))
+
+(defn conversation [r owner p]
+  (let [uri (:uri r) method (:request-method r)
+        turn-match (re-matches #"/api/conversations/([^/]+)/turns" uri)]
+    (cond
+      (and (= method :post) (= uri "/api/conversations"))
+      (let [id (str (UUID/randomUUID))]
+        (db/exec! "INSERT INTO conversations(id,owner,title) VALUES(?,?,?)" id owner (or (:title p) "Conversation"))
+        (response 201 {:id id :title (:title p) :turns []}))
+      (= uri "/api/workspace")
+      (response 200 {:conversations (mapv #(assoc % :turns (turns (:id %))) (db/query "SELECT * FROM conversations WHERE owner=? ORDER BY rowid" owner))
+                     :tasks (db/query "SELECT * FROM tasks WHERE owner=? ORDER BY rowid" owner)})
+      turn-match
+      (handle-conversation-turn owner (second turn-match) p)
+      (re-matches #"/api/conversations/[^/]+" uri)
+      (let [id (last (str/split uri #"/")) c (owned owner "conversations" id)]
+        (if c (response 200 (assoc c :turns (turns id))) (response 404 {:error "Not found"})))
       :else nil)))
 (defn task-route [r owner p]
   (let [uri (:uri r)]
@@ -112,8 +159,13 @@
       (and (= uri "/api/voice/stream") (= method :get)) (voice-stream/handle r owner)
       :else nil)))
 
+(defn- agent-route [r]
+  (when (and (= (:uri r) "/api/agent/status") (= (:request-method r) :get))
+    (response 200 (agent/status))))
+
 (defn- api-route [r owner]
-  (or (voice-direct-route r owner)
+  (or (agent-route r)
+      (voice-direct-route r owner)
       (mcp-apps-route r)
       (let [p (body r)]
         (or (canvas-route r owner p)

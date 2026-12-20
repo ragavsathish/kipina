@@ -103,7 +103,8 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    return { res, json: await res.json() };
+    const json = await res.json().catch(() => ({}));
+    return { res, json };
   }
 
   function dotKindForPhase(phase) {
@@ -278,10 +279,21 @@
       : "Cited files: none";
   }
 
+  function formatTurnError(json) {
+    const msg = json?.error || "Spoken turn refused.";
+    const guidance = json?.guidance ? ` ${json.guidance}` : "";
+    return `${msg}${guidance}`;
+  }
+
   async function submitTranscript(transcript) {
     const sid = await ensureVoiceSession();
     const { res, json } = await postJson(`/api/voice/${encodeURIComponent(sid)}/turns`, { transcript });
-    if (!res.ok) throw new Error(json.error || "Spoken turn refused.");
+    if (!res.ok) {
+      const msg = formatTurnError(json);
+      setAlert(msg, "error");
+      if (currentPhase === "THINKING") returnToIdleOrListening("Start when you are ready");
+      throw new Error(msg);
+    }
     renderExchange(json, transcript);
     return json.reply || "";
   }

@@ -35,19 +35,23 @@
   (or (nil? topic)
       (some #(= topic (str/lower-case %)) (:topics note))))
 
+(defn- normalize-filter [value]
+  (some-> value str str/trim not-empty str/lower-case))
+
 (defn- matches-filters? [filters row]
   (let [candidate (note row)]
     (and (includes-query? candidate (:q filters))
          (has-topic? candidate (:topic filters))
          (or (nil? (:person filters))
              (= (:person filters) (str/lower-case (or (:person candidate) ""))))
-         (or (nil? (:status filters)) (= (:status filters) (:status candidate))))))
+         (or (nil? (:status filters))
+             (= (:status filters) (str/lower-case (or (:status candidate) "")))))))
 
 (defn list-notes [owner filters]
-  (let [normalized (-> filters
-                       (update :q #(some-> % str/lower-case))
-                       (update :topic #(some-> % str/lower-case))
-                       (update :person #(some-> % str/lower-case)))]
+  (let [normalized {:q (normalize-filter (:q filters))
+                    :topic (normalize-filter (:topic filters))
+                    :person (normalize-filter (:person filters))
+                    :status (normalize-filter (:status filters))}]
     (->> (db/query "SELECT * FROM knowledge_notes WHERE owner_id=? ORDER BY created_at,id" owner)
          (filter #(matches-filters? normalized %))
          (mapv note))))

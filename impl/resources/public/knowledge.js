@@ -80,9 +80,19 @@
     });
   }
 
+  function buildQueryString(params) {
+    if (!params) return "";
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      const trimmed = String(value ?? "").trim();
+      if (trimmed) search.set(key, trimmed);
+    }
+    const encoded = search.toString();
+    return encoded ? `?${encoded}` : "";
+  }
+
   async function load(params = null) {
-    const qs = params ? `?${new URLSearchParams(params)}` : "";
-    const res = await apiFetch(`/api/knowledge${qs}`);
+    const res = await apiFetch(`/api/knowledge${buildQueryString(params)}`);
     if (!res.ok) return;
     const j = await res.json();
     const notes = j.notes || [];
