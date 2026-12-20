@@ -1,0 +1,34 @@
+{
+  "cycle": "29",
+  "approved": true,
+  "regen_scope": "C2-adr-011-retire-workspace-ui-and-mattermost-bridge",
+  "ratification_scope": "slices-01-02-03-05-and-04-008",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "36d591725b30d7b3dc17c6fb2f09e5cb05e93046",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "609846c5778cd6fc3034872b9c28a6f076a20c1b",
+  "slices": [
+    "01-owner-session-task-core",
+    "02-live-voice-turn",
+    "03-personal-knowledge-capture",
+    "04-digital-twin-and-attribution#04-008",
+    "05-multimodal-canvas"
+  ],
+  "item_count": 36,
+  "runtime_pins": {
+    "builder_image": "loyly-builder-clj:latest@sha256:b8c8f6cfddda7598328885039b96b8c5a9cdbdaa8450afedbc84fece37936bca",
+    "clojure": "1.12.0",
+    "pipecat_ai": "1.19.0",
+    "voxlock_package": "voxlock[pipecat]==1.1.0",
+    "voxlock_model_repo": "arbazsiddiqui/voxlock",
+    "voxlock_model_revision": "a50f4e1d109301d4b6f61dec57ebb1a61e7d8f03",
+    "pi_cli": "1.6.1",
+    "mattermost_image": "mattermost/mattermost-team-edition:10.5.2@sha256:1281839ccf836dfb2338b0efc9fb3214978d6a786c53ad1d61709e91c37dd090"
+  },
+  "models": {
+    "builder": "pro",
+    "grader": "flash",
+    "blind_reviewer": "flash",
+    "evidence_auditor": "flash"
+  }
+}

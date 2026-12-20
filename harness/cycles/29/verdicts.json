@@ -1,0 +1,182 @@
+[
+  {
+    "id": "01-001",
+    "verdict": "PASS",
+    "evidence": "Unauthenticated GET /api/workspace returned HTTP 401 {\"error\":\"Unauthenticated\"} without disclosing owner conversation or task records."
+  },
+  {
+    "id": "01-002",
+    "verdict": "PASS",
+    "evidence": "Authenticated owner bob received HTTP 404 on GET /api/conversations/:id, GET /api/tasks/:id, and POST /api/tasks/:id/cancel (both completed and running) for alice's records."
+  },
+  {
+    "id": "01-009",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified loopback GET /api/workspace with Tailscale-User-Login: alice returned 200 while spoofed X-Owner: alice returned 401; impl/test.sh (22 tests, 359 assertions) also passed."
+  },
+  {
+    "id": "01-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs passed; GET / returned 200 HTML (Voice directly, zero retired workspace.js or submitTurn composer); POST /api/conversations (201) + POST /api/conversations/:id/turns recorded ordered turns readable on GET /api/conversations/:id and GET /api/workspace without clobbering prior conversations."
+  },
+  {
+    "id": "01-004",
+    "verdict": "PASS",
+    "evidence": "After abrupt SIGKILL and restart against the same SQLite DB, GET /api/conversations/:id returned 200 preserving committed typed turns and completed tasks."
+  },
+  {
+    "id": "01-005",
+    "verdict": "PASS",
+    "evidence": "POST /api/tasks with requestId c29-req-1, instruction 'Check release notes', workspace main returned HTTP 201 with durable UUID task identity."
+  },
+  {
+    "id": "01-006",
+    "verdict": "PASS",
+    "evidence": "Retrying POST /api/tasks with requestId c29-req-1 and whitespace-padded instruction '  Check release notes  ' returned HTTP 200 reusing the identical task ID."
+  },
+  {
+    "id": "01-007",
+    "verdict": "PASS",
+    "evidence": "Two concurrent POST /api/tasks requests with requestId c29-req-race resolved to the exact same single task ID (4b9f56f0-79ac-4230-bff8-8369ade4ae6e)."
+  },
+  {
+    "id": "01-008",
+    "verdict": "PASS",
+    "evidence": "Reusing requestId c29-req-1 with instruction 'Deploy to staging' returned HTTP 409 {\"error\":\"Request ID c29-req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}."
+  },
+  {
+    "id": "01-010",
+    "verdict": "PASS",
+    "evidence": "Slow ACP task killed mid-flight via SIGKILL resumed on restart and reached status completed; GET /api/tasks/:id/audit recorded ordered phases accepted -> running -> trace (x4) -> completed."
+  },
+  {
+    "id": "01-011",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified both live KIPINA_ACP_CMD (acp-sim.mjs) completion with streamed agent/tool traces on GET /api/tasks/:id/audit and blank KIPINA_ACP_CMD offline completion."
+  },
+  {
+    "id": "01-012",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified slow ACP task cancel transitions durably to cancelled with audit entry, leaves 0 orphan acp-sim processes across concurrent pre-spawn cancel races, and returns 409 when cancelling completed or already cancelled tasks."
+  },
+  {
+    "id": "02-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs and Playwright across all 12 viewport/route checks verified 0 getUserMedia calls on load; explicit POST /api/conversations/:id/voice returned 201 listening session."
+  },
+  {
+    "id": "02-002",
+    "verdict": "PASS",
+    "evidence": "Unauthenticated voice start returned 401; bob received 404 on POST /api/voice/:id/turns and WebSocket upgrade GET /api/voice/stream leaving alice's session intact."
+  },
+  {
+    "id": "02-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs, probe-pi-agent.mjs, and SIGKILL restart check verified spoken turns persist in order on the same conversation after typed turns and survive abrupt restart."
+  },
+  {
+    "id": "02-004",
+    "verdict": "PASS",
+    "evidence": "POST /api/voice/:id/stop with reason barge-in returned 200; subsequent POST /api/voice/:id/turns and WS /api/voice/stream returned HTTP 409 guiding owner to start a new voice session."
+  },
+  {
+    "id": "02-005",
+    "verdict": "PASS",
+    "evidence": "POST /api/voice/:id/turns with blank transcript '   ' returned HTTP 400 {\"error\":\"Speak or enter a nonempty transcript before sending.\"} without appending any turn."
+  },
+  {
+    "id": "02-006",
+    "verdict": "PASS",
+    "evidence": "Context-bound voice turns (contextId demo/loyly) returned relative filesUsed and fixed allowedTools [\"find\",\"grep\",\"ls\",\"read\"] without exposing offerToken on GET /api/voice/:id; unknown contextId returned 400 with actionable guidance and caller repoRoot/tools overrides returned 400."
+  },
+  {
+    "id": "02-007",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs verified unauth POST /api/voice/offer returns 401, single-use X-Voice-Token returns 200 SDP answer and replay returns 401, and POST /api/voice/:id/barge-in returns 200 in <300ms."
+  },
+  {
+    "id": "02-008",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs passed (/voice HTML + /voice/deck-widget.js); Playwright verified 0 getUserMedia calls on page load, READY initial state, 'Audio stays on this machine' notice, and READY -> LISTENING transition upon clicking Start voice (#mic)."
+  },
+  {
+    "id": "02-009",
+    "verdict": "PASS",
+    "evidence": "POST /api/voice/transcribe returned 401 unauth, 200 provider parakeet when sidecar running, and 503 ('Parakeet transcription broker is unavailable; no fallback is configured.') when sidecar down; POST /api/voice/speech returned 401 unauth and 200 audio/wav (RIFF); 19/19 sidecar Python unit tests passed."
+  },
+  {
+    "id": "02-010",
+    "verdict": "PASS",
+    "evidence": "GET /api/voice/features returned 401 unauth and 200 path-free readiness; POST /api/voice/transcribe with rnnoise returned filterMetrics (latencyMs 4.2, suppressionDb 6.5, droppedChunks 0); unsupported filter bogus returned 400; unready voxlock returned 503 with reason, readyAlternatives [\"rnnoise\"], and guidance."
+  },
+  {
+    "id": "02-011",
+    "verdict": "PASS",
+    "evidence": "GET /api/voice/diagnostics returned 401 unauth, [] for bob, newest-first summary with voiceSessionId, inputFilter, numeric latencyMs (4.2) and suppressionDb (6.5) for alice, and stayed bounded to 5 most recent entries after 7 completed sessions."
+  },
+  {
+    "id": "02-012",
+    "verdict": "PASS",
+    "evidence": "WS /api/voice/stream enforced 401/404/409/400/503 refusals, emitted ready (Silero VAD stopSecs 0.2, LocalSmartTurnAnalyzerV3), vad speaking/quiet, transcript with filterMetrics, and transcript_empty under PIPECAT_SIM_EMPTY_TRANSCRIPT=1. Playwright /voice verified READY -> LISTENING + WS /api/voice/stream and clean recovery to LISTENING with Pi 503 guidance rendered in alert."
+  },
+  {
+    "id": "02-013",
+    "verdict": "PASS",
+    "evidence": "probe-pi-agent.mjs ran directly and exited 0 ('probe-pi-agent OK (@item-02-013)'); offline GET /api/agent/status returned {configured:false,runtime:\"pi\",ready:false,model:null} and configured returned ready:true without token/path leaks; pi-agent-sim /_sim/requests confirmed historyCount 0 -> 2 across typed -> spoken turns; fail mode failed closed with 503 (runtime pi, guidance, 0 fabricated turns)."
+  },
+  {
+    "id": "03-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs verified POST /api/knowledge with conversationId created durable proposed knowledge note linked to source conversation."
+  },
+  {
+    "id": "03-002",
+    "verdict": "PASS",
+    "evidence": "Unauthenticated GET /api/knowledge and POST /api/knowledge/:id/approve returned 401; bob saw 0 of alice's notes on GET /api/knowledge and received 404 on POST /api/knowledge/:id/approve."
+  },
+  {
+    "id": "03-003",
+    "verdict": "PASS",
+    "evidence": "POST /api/knowledge/:id/approve transitioned proposed -> confirmed; POST /api/knowledge/:id/reject transitioned proposed -> rejected; blank title returned 400."
+  },
+  {
+    "id": "03-004",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs passed with SIGKILL persistence; Playwright /knowledge verified #searchKnowledge submissions (topic=UX, q=Mika), #topics rail clicks (Architecture, All notes), and note card selection populating #approveNote/#rejectNote noteId."
+  },
+  {
+    "id": "04-008",
+    "verdict": "PASS",
+    "evidence": "probe-mattermost.mjs exited 0 ('probe-mattermost OK (@item-04-008 + ADR-011)'); GET /assets/workspace.js returned 404; Playwright 12-matrix (mobile/tablet/desktop x /, /voice, /canvas, /knowledge) verified GET / opens Voice directly with 0 getUserMedia calls, zero Workspace tab/workspace.js, strictly 4-item single-row nav (Voice, Canvas, Knowledge, Chat href='https://chat.example.ts.net'), 0px overflow, and 0 clipped nav items; Mattermost bridge handled unauth 401, invalid action 400, approve & reject with in-place post edit, voice mirroring, inbound Pi routing (provider === 'pi'), 503 fail-closed with 0 fabricated turns when Pi down, and offline fallback when Pi unconfigured."
+  },
+  {
+    "id": "05-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified POST /api/canvas returns 201 version 1 with bound ui:// resourceUri across modalities and records durable CanvasCreated domain events."
+  },
+  {
+    "id": "05-002",
+    "verdict": "PASS",
+    "evidence": "POST /api/canvas/:id/edits returned 201 version 2 and persisted append-only versions [1, 2] in order across SIGKILL restart."
+  },
+  {
+    "id": "05-003",
+    "verdict": "PASS",
+    "evidence": "Unauthenticated POST /api/canvas returned 401; bob received 404 on GET /api/canvas/:id and POST /api/canvas/:id/edits."
+  },
+  {
+    "id": "05-004",
+    "verdict": "PASS",
+    "evidence": "POST /api/canvas/:id/promote returned 201 proposed knowledge note retaining sourceCanvasId and sourceConversationId links on GET /api/knowledge."
+  },
+  {
+    "id": "05-005",
+    "verdict": "PASS",
+    "evidence": "Unsupported modality 'hologram' returned 400 naming all 4 supported modalities; blank title/content returned 400; canvas count and eventCount remained unchanged."
+  },
+  {
+    "id": "05-006",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs passed (catalog, strict CSP default-src 'none', 400/404 refusals); Playwright on /canvas and /voice (#voiceMcpHost via [data-voice-transform='diagram']) verified <iframe sandbox='allow-scripts'>, window.origin === 'null', 1 ui/notifications/tool-result per mount, data-theme sync via ui/notifications/host-context-changed, declared tools/call saveCanvasEdit returning result, and undeclared tools/call execShell refused with JSON-RPC -32601."
+  }
+]

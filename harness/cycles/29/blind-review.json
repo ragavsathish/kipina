@@ -1,0 +1,182 @@
+{
+  "cycle": "29",
+  "total": 29,
+  "usable": 29,
+  "unusable": 0,
+  "items": [
+    {
+      "id": "ref-04-workspace-js-retired",
+      "scenario": "GET /assets/workspace.js (retired Workspace UI)",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe HTTP 404 for a retired static asset with no leaked internals, though it does not mention the retirement or replacement path."
+    },
+    {
+      "id": "ref-02-unknown-context",
+      "scenario": "POST /api/conversations/:id/voice with unknown contextId",
+      "verdict": "USABLE",
+      "rationale": "Clear 400 error explaining the context is unregistered, safe, and gives explicit guidance to omit contextId or use a server-registered context."
+    },
+    {
+      "id": "ref-04-bridge-status-unauth",
+      "scenario": "Unauthenticated GET /api/bridge/mattermost/status",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 401 message that tells the user directly to sign in as the workspace owner."
+    },
+    {
+      "id": "ref-04-bridge-action-unauth",
+      "scenario": "Unauthenticated POST /api/bridge/mattermost/action",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe 401 rejection for an unauthorized bridge call without exposing auth internals."
+    },
+    {
+      "id": "ref-04-bridge-action-invalid",
+      "scenario": "Invalid action on POST /api/bridge/mattermost/action",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 400 error with exact guidance on allowed actions (approve/reject) and required noteId."
+    },
+    {
+      "id": "ref-04-bridge-message-unauth",
+      "scenario": "Unauthenticated POST /api/bridge/mattermost/message",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe 401 rejection for an unauthorized bridge request without leaking secret verification details."
+    },
+    {
+      "id": "ref-04-bridge-message-pi-503",
+      "scenario": "POST /api/bridge/mattermost/message when Pi runtime unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 503 explaining the Pi runtime is unavailable and directing the user to check the bridge and GET /api/agent/status."
+    },
+    {
+      "id": "ref-02-pi-unavailable",
+      "scenario": "POST /api/conversations/:id/turns when Pi runtime unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 503 explaining the Pi runtime is unavailable with actionable guidance to check the bridge and GET /api/agent/status."
+    },
+    {
+      "id": "ref-01-unauth-workspace",
+      "scenario": "Unauthenticated GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe standard 401 Unauthenticated response, though adding a sign-in hint would make next steps even clearer."
+    },
+    {
+      "id": "ref-01-spoof-x-owner",
+      "scenario": "Spoofed X-Owner header on GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe 401 rejection that blocks header spoofing without leaking authentication internals."
+    },
+    {
+      "id": "ref-01-cross-owner-conv",
+      "scenario": "Cross-owner GET /api/conversations/:id",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe 404 Not found response that appropriately avoids confirming whether another owner's conversation exists."
+    },
+    {
+      "id": "ref-01-task-conflict",
+      "scenario": "Reusing task requestId with different instruction",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 409 conflict explaining the request ID collision and telling the user to submit a fresh request ID."
+    },
+    {
+      "id": "ref-01-cancel-completed",
+      "scenario": "Cancel already completed task",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe 409 explanation that the task is already completed so no cancellation is needed."
+    },
+    {
+      "id": "ref-02-blank-transcript",
+      "scenario": "POST /api/voice/:id/turns with blank transcript",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 400 error telling the user directly to speak or enter a nonempty transcript."
+    },
+    {
+      "id": "ref-02-turn-stopped",
+      "scenario": "POST /api/voice/:id/turns on stopped session",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 409 explaining the session stopped due to barge-in and instructing the user to start a new voice session."
+    },
+    {
+      "id": "ref-03-blank-note",
+      "scenario": "POST /api/knowledge with blank title",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 400 error specifying that both a nonempty title and summary are required."
+    },
+    {
+      "id": "ref-03-cross-owner-approve",
+      "scenario": "Cross-owner POST /api/knowledge/:id/approve",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe 404 response scoped to the current owner without leaking cross-owner record existence."
+    },
+    {
+      "id": "ref-05-unsupported-modality",
+      "scenario": "POST /api/canvas with unsupported modality hologram",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 400 error naming the rejected modality and listing all supported alternatives."
+    },
+    {
+      "id": "ref-05-non-ui-uri",
+      "scenario": "GET /api/mcp-apps/resource with non-ui:// URI",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 400 error requiring a ui:// URI and pointing the user to GET /api/mcp-apps."
+    },
+    {
+      "id": "ref-05-unknown-ui-uri",
+      "scenario": "GET /api/mcp-apps/resource with unknown ui:// URI",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 404 error stating the URI was not found and directing the user to GET /api/mcp-apps."
+    },
+    {
+      "id": "ref-05-mcp-undeclared-tool",
+      "scenario": "Undeclared MCP App tools/call (execShell) from sandboxed iframe",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe JSON-RPC -32601 error stating the tool is not declared or permitted, with zero leaked internals."
+    },
+    {
+      "id": "ref-02-features-unauth",
+      "scenario": "Unauthenticated GET /api/voice/features",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe standard 401 Unauthenticated response, though brief on sign-in steps."
+    },
+    {
+      "id": "ref-02-filter-unsupported",
+      "scenario": "POST /api/voice/transcribe with unsupported filter bogus",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 400 error naming the unsupported filter and offering the valid options (voxlock or rnnoise)."
+    },
+    {
+      "id": "ref-02-filter-unready-transcribe",
+      "scenario": "POST /api/voice/transcribe with unready voxlock filter",
+      "verdict": "USABLE",
+      "rationale": "Very clear, safe 503 explaining why voxlock is unready, offering ready alternative rnnoise, specifying the required audio sample format, and pointing to GET /api/voice/features."
+    },
+    {
+      "id": "ref-02-voice-start-unready",
+      "scenario": "POST /api/conversations/:id/voice with unready voxlock filter",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 503 with exact reason, ready alternative rnnoise, sample configuration details, and diagnostics endpoint GET /api/voice/features."
+    },
+    {
+      "id": "ref-02-ws-cross-owner",
+      "scenario": "Cross-owner WebSocket upgrade GET /api/voice/stream",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe 404 Voice session not found response that protects cross-owner session privacy."
+    },
+    {
+      "id": "ref-02-ws-unready-filter",
+      "scenario": "WebSocket upgrade GET /api/voice/stream with unready voxlock",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 503 explaining the unready voxlock filter, offering rnnoise as a ready alternative, and pointing to GET /api/voice/features."
+    },
+    {
+      "id": "ref-02-ws-stopped",
+      "scenario": "WebSocket upgrade GET /api/voice/stream on stopped session",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 409 explaining the session was stopped by the user and instructing them to start a new voice session."
+    },
+    {
+      "id": "ref-02-parakeet-down",
+      "scenario": "POST /api/voice/transcribe with sidecar/Parakeet unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe 503 stating the Parakeet transcription broker is unavailable and no fallback is configured, though adding status/retry guidance would improve next steps."
+    }
+  ]
+}
