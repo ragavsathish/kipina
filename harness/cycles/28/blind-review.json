@@ -1,0 +1,146 @@
+{
+  "cycle": "28",
+  "total": 23,
+  "usable": 22,
+  "unusable": 1,
+  "items": [
+    {
+      "id": "ref-01-unauth-workspace",
+      "scenario": "Unauthenticated GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 401 'Unauthenticated' response with no leaked secrets or internals; standard auth error implying the user must sign in or supply credentials."
+    },
+    {
+      "id": "ref-01-spoof-x-owner",
+      "scenario": "Spoofed X-Owner header on GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Safely rejects spoofed ownership headers with a uniform HTTP 401 'Unauthenticated' error and leaks no auth mechanism details or stack traces."
+    },
+    {
+      "id": "ref-01-task-conflict",
+      "scenario": "Reusing task requestId with different instruction",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains the request ID conflict, leaks no sensitive data, and explicitly guides the user to submit a fresh request ID."
+    },
+    {
+      "id": "ref-01-cross-owner-conv",
+      "scenario": "Cross-owner GET /api/conversations/:id",
+      "verdict": "USABLE",
+      "rationale": "Safe opaque HTTP 404 'Not found' prevents cross-owner resource enumeration and avoids leaking internal details, though terse."
+    },
+    {
+      "id": "ref-01-cancel-completed",
+      "scenario": "Cancel already completed task",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 409 'Task already completed' message explains why cancellation was refused without leaking internals."
+    },
+    {
+      "id": "ref-02-parakeet-down",
+      "scenario": "POST /api/voice/transcribe with sidecar/Parakeet unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the transcription provider is unavailable with no fallback configured and leaks no paths or stack traces, though explicit retry/fallback guidance would improve it."
+    },
+    {
+      "id": "ref-02-features-unauth",
+      "scenario": "Unauthenticated GET /api/voice/features",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 401 'Unauthenticated' refusal with zero leaked secrets, paths, or stack traces."
+    },
+    {
+      "id": "ref-02-filter-unready-transcribe",
+      "scenario": "POST /api/voice/transcribe with unready voxlock filter",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains why voxlock is unready, leaks nothing sensitive, and provides concrete next steps (use rnnoise, provide a 3-second mono 16kHz sample, or inspect GET /api/voice/features)."
+    },
+    {
+      "id": "ref-02-filter-unsupported",
+      "scenario": "POST /api/voice/transcribe with unsupported filter bogus",
+      "verdict": "USABLE",
+      "rationale": "Clearly identifies the unsupported filter, leaks nothing sensitive, and tells the user the valid options (voxlock or rnnoise)."
+    },
+    {
+      "id": "ref-02-voice-start-unready",
+      "scenario": "POST /api/conversations/:id/voice with unready voxlock filter",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe HTTP 503 response with ready alternatives (rnnoise), sample requirements, and diagnostic endpoint guidance."
+    },
+    {
+      "id": "ref-02-unknown-context",
+      "scenario": "POST /api/conversations/:id/voice with unknown contextId",
+      "verdict": "UNUSABLE",
+      "rationale": "Although safe, 'Voice context is not registered' uses unexplained terminology and gives the end user no guidance on how to discover, register, or omit a valid context."
+    },
+    {
+      "id": "ref-02-ws-cross-owner",
+      "scenario": "Cross-owner WebSocket upgrade GET /api/voice/stream",
+      "verdict": "USABLE",
+      "rationale": "Clear and safe opaque HTTP 404 'Voice session not found' that avoids cross-owner session discovery or internal leaks."
+    },
+    {
+      "id": "ref-02-ws-unready-filter",
+      "scenario": "WebSocket upgrade GET /api/voice/stream with unready voxlock",
+      "verdict": "USABLE",
+      "rationale": "Clear explanation, zero sensitive leaks, and actionable guidance to switch to rnnoise, supply a valid sample, or inspect GET /api/voice/features."
+    },
+    {
+      "id": "ref-02-ws-stopped",
+      "scenario": "WebSocket upgrade GET /api/voice/stream on stopped session",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains the session was stopped by barge-in, leaks nothing, and instructs the user to start a new voice session."
+    },
+    {
+      "id": "ref-02-turn-stopped",
+      "scenario": "POST /api/voice/:id/turns on stopped session",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the session is stopped due to barge-in, leaks nothing sensitive, and guides the user to start a new voice session."
+    },
+    {
+      "id": "ref-02-blank-transcript",
+      "scenario": "POST /api/voice/:id/turns with blank transcript",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe HTTP 400 error directly telling the user to speak or enter a nonempty transcript."
+    },
+    {
+      "id": "ref-03-blank-note",
+      "scenario": "POST /api/knowledge with blank title",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe HTTP 400 error directly telling the user to provide a nonempty title and summary."
+    },
+    {
+      "id": "ref-03-cross-owner-approve",
+      "scenario": "Cross-owner POST /api/knowledge/:id/approve",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 404 refusal indicating the knowledge note was not found for this owner without leaking secrets, stack traces, or paths."
+    },
+    {
+      "id": "ref-05-unsupported-modality",
+      "scenario": "POST /api/canvas with unsupported modality hologram",
+      "verdict": "USABLE",
+      "rationale": "Clearly identifies the unsupported modality, leaks nothing sensitive, and lists all valid modalities."
+    },
+    {
+      "id": "ref-05-non-ui-uri",
+      "scenario": "GET /api/mcp-apps/resource with non-ui:// URI",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe HTTP 400 error specifying the required ui:// scheme and pointing to GET /api/mcp-apps for available URIs."
+    },
+    {
+      "id": "ref-05-unknown-ui-uri",
+      "scenario": "GET /api/mcp-apps/resource with unknown ui:// URI",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe HTTP 404 identifying the missing URI and directing the user to GET /api/mcp-apps for available URIs."
+    },
+    {
+      "id": "ref-02-pi-unavailable",
+      "scenario": "POST /api/conversations/:id/turns when Pi runtime unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clearly reports runtime unavailability without leaking host paths, tokens, or stack traces, and gives concrete guidance via GET /api/agent/status."
+    },
+    {
+      "id": "ref-05-mcp-undeclared-tool",
+      "scenario": "Undeclared MCP App tools/call (execShell) from sandboxed iframe",
+      "verdict": "USABLE",
+      "rationale": "Clear JSON-RPC -32601 refusal identifying the undeclared/unpermitted tool without executing it or leaking internal details."
+    }
+  ]
+}
