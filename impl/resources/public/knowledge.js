@@ -27,7 +27,8 @@
         <div style="margin-bottom:10px"><span class="badge ${esc(note.status)}">${esc(note.status)}</span></div>
         <p style="font-size:13px;line-height:1.6">${esc(note.summary)}</p>
         <div class="tag-row">${(note.topics || []).map((t) => `<span class="badge"># ${esc(t)}</span>`).join("")}</div>
-        ${note.conversationId ? `<p style="font-size:11.5px;color:var(--text-muted);margin-top:12px">Source: ${esc(note.conversationId)}</p>` : ""}`;
+        ${note.conversationId ? `<p style="font-size:11.5px;color:var(--text-muted);margin-top:12px">Source conversation: ${esc(note.conversationId)}</p>` : ""}
+        ${note.sourceCanvasId ? `<p style="font-size:11.5px;color:var(--text-muted);margin-top:4px">Source canvas: ${esc(note.sourceCanvasId)}</p>` : ""}`;
       inspector.insertBefore(div, inspector.children[1]);
     }
     notesEl.querySelectorAll(".note-card").forEach((el) => el.classList.toggle("active", el.dataset.id === id));

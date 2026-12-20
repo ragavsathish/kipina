@@ -1,4 +1,4 @@
-(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui]) (:import [java.util UUID]))
+(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui] [kipina.canvas :as canvas] [kipina.canvas-ui :as canvas-ui] [kipina.mcp-apps :as mcp-apps]) (:import [java.util UUID]))
 (defn response [status value] {:status status :headers {"Content-Type" "application/json"} :body (j/generate-string value)})
 (defn body [r] (if (:body r) (j/parse-string (slurp (:body r)) true) {}))
 (defn owned [owner table id] (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
@@ -54,6 +54,37 @@
         nil)
       match (knowledge-item-route owner method match)
       :else nil)))
+(defn- canvas-item-route [owner method match p]
+  (let [[_ id action] match
+        res (cond
+              (and (= method :get) (nil? action)) (canvas/get-canvas owner id)
+              (and (= method :post) (= action "edits")) (canvas/save-edit! owner id p)
+              (and (= method :post) (= action "promote")) (canvas/promote! owner id p)
+              :else nil)]
+    (when res (response (:status res) (:body res)))))
+
+(defn- canvas-route [r owner p]
+  (let [uri (:uri r) method (:request-method r)
+        match (re-matches #"/api/canvas/([^/]+)(?:/(edits|promote))?" uri)]
+    (cond
+      (= uri "/api/canvas")
+      (case method
+        :get (let [res (canvas/list-canvases owner)] (response (:status res) (:body res)))
+        :post (let [res (canvas/create! owner p)] (response (:status res) (:body res)))
+        nil)
+      match (canvas-item-route owner method match p)
+      :else nil)))
+
+(defn- mcp-apps-route [r]
+  (when (= :get (:request-method r))
+    (case (:uri r)
+      "/api/mcp-apps"
+      (let [res (mcp-apps/list-apps)] (response (:status res) (:body res)))
+      "/api/mcp-apps/resource"
+      (let [res (mcp-apps/resource r)]
+        (if (string? (:body res)) res (response (:status res) (:body res))))
+      nil)))
+
 (defn- static-route [uri]
   (or (ui/asset uri)
       (case uri
@@ -62,6 +93,7 @@
         "/voice" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (voice-ui/page)}
         "/voice/deck-widget.js" {:status 200 :headers {"Content-Type" "application/javascript"} :body (voice-ui/widget)}
         "/knowledge" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (knowledge-ui/page)}
+        "/canvas" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (canvas-ui/page)}
         nil)))
 (defn- voice-json-route [r p]
   (when (= :post (:request-method r))
@@ -82,25 +114,42 @@
 
 (defn- api-route [r owner]
   (or (voice-direct-route r owner)
+      (mcp-apps-route r)
       (let [p (body r)]
-        (or (knowledge-route r owner p)
+        (or (canvas-route r owner p)
+            (knowledge-route r owner p)
             (voice-json-route r p)
             (conversation r owner p)
             (voice-routes/handle r owner p)
             (task-route r owner p)
             (response 404 {:error "Not found"})))))
 
-(defn- unauthenticated-message [uri method]
+(defn- canvas-unauth-message [uri method]
   (cond
-    (and (str/starts-with? uri "/api/knowledge") (= method :post))
-    "Sign in as the workspace owner to capture knowledge notes."
-    (str/starts-with? uri "/api/knowledge")
-    "Sign in as the workspace owner to search knowledge notes."
-    (= uri "/api/voice/diagnostics")
-    "Sign in as the workspace owner to view audio diagnostics."
-    (and (re-matches #"/api/conversations/[^/]+/voice" uri) (= method :post))
-    "Sign in as the workspace owner to start a voice session."
-    :else "Unauthenticated"))
+    (and (= uri "/api/canvas") (= method :post))
+    "Sign in as the workspace owner to transform replies."
+    (and (re-matches #"/api/canvas/[^/]+/edits" uri) (= method :post))
+    "Sign in as the workspace owner to edit canvases."
+    (and (re-matches #"/api/canvas/[^/]+/promote" uri) (= method :post))
+    "Sign in as the workspace owner to capture insights."
+    (str/starts-with? uri "/api/canvas")
+    "Sign in as the workspace owner to view canvases."
+    (str/starts-with? uri "/api/mcp-apps")
+    "Sign in as the workspace owner to access MCP Apps."
+    :else nil))
+
+(defn- unauthenticated-message [uri method]
+  (or (canvas-unauth-message uri method)
+      (cond
+        (and (str/starts-with? uri "/api/knowledge") (= method :post))
+        "Sign in as the workspace owner to capture knowledge notes."
+        (str/starts-with? uri "/api/knowledge")
+        "Sign in as the workspace owner to search knowledge notes."
+        (= uri "/api/voice/diagnostics")
+        "Sign in as the workspace owner to view audio diagnostics."
+        (and (re-matches #"/api/conversations/[^/]+/voice" uri) (= method :post))
+        "Sign in as the workspace owner to start a voice session."
+        :else "Unauthenticated")))
 
 (defn- unauthenticated [request]
   (response 401 {:error (unauthenticated-message (:uri request) (:request-method request))}))

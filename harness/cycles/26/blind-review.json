@@ -1,0 +1,65 @@
+{
+  "cycle": "26",
+  "reviews": [
+    {
+      "item": "item-01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Resubmit the request using a fresh request ID via AdmitTask.",
+      "notes": "Clearly states that req-1 was already used with different input and tells the user to submit a fresh request ID."
+    },
+    {
+      "item": "item-02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Speak or enter a nonempty transcript and send it again.",
+      "notes": "Directly explains the required input (nonempty transcript) and the exact corrective action."
+    },
+    {
+      "item": "item-02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) before submitting a spoken turn.",
+      "notes": "Clearly explains the session was stopped via barge-in and directs the user to start a new voice session."
+    },
+    {
+      "item": "item-02-010-unsupported",
+      "verdict": "USABLE",
+      "nextActionInferred": "Retry transcription using a supported inputFilter: voxlock or rnnoise.",
+      "notes": "Clearly states why 'bogus' was rejected and enumerates the exact valid filter options."
+    },
+    {
+      "item": "item-02-012-stopped-stream",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) and open the stream on the new session.",
+      "notes": "Clearly identifies that the voice session is stopped due to barge-in and specifies starting a new voice session."
+    },
+    {
+      "item": "item-02-010-unready",
+      "verdict": "USABLE",
+      "nextActionInferred": "Inspect GET /api/voice/features (or ReadVoiceDiagnostics), ensure the host voxlock package/model or 3-second mono 16kHz voice sample is configured, or start a new voice session without the unready filter.",
+      "notes": "Explains that voxlock is unready because its package is unavailable, surfaces empty readyAlternatives, and gives concrete diagnostic and remediation actions."
+    },
+    {
+      "item": "item-03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Enter a nonempty title and summary and resubmit the knowledge note.",
+      "notes": "Clearly communicates the missing required fields (nonempty title and summary) needed to capture the note."
+    },
+    {
+      "item": "item-05-005-modality",
+      "verdict": "USABLE",
+      "nextActionInferred": "Resubmit the canvas creation request with one of the supported modalities: diagram, slides, canvas, or audio_transform.",
+      "notes": "Explicitly states that 'hologram' is unsupported and lists all four valid modalities."
+    },
+    {
+      "item": "item-05-005-blank",
+      "verdict": "USABLE",
+      "nextActionInferred": "Provide both a nonempty title and nonempty content and retry creating the canvas.",
+      "notes": "Clearly indicates that nonempty title and content are required to create a canvas."
+    },
+    {
+      "item": "item-05-006-uri",
+      "verdict": "USABLE",
+      "nextActionInferred": "Inspect GET /api/mcp-apps to list available URIs and retry with a valid ui:// resource URI.",
+      "notes": "Makes clear that a ui:// MCP App resource URI is required and tells the user where to discover valid URIs."
+    }
+  ]
+}

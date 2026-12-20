@@ -1,0 +1,62 @@
+{
+  "item-01-008": {
+    "itemId": "item-01-008",
+    "userGoal": "Reuse existing requestId req-1 with conflicting instruction 'Deploy to staging'",
+    "httpStatus": 409,
+    "body": "{\"error\":\"Request ID req-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}"
+  },
+  "item-02-005": {
+    "itemId": "item-02-005",
+    "userGoal": "Submit a blank spoken transcript to an active voice session",
+    "httpStatus": 400,
+    "body": "{\"error\":\"Speak or enter a nonempty transcript before sending.\"}"
+  },
+  "item-02-004": {
+    "itemId": "item-02-004",
+    "userGoal": "Submit a spoken turn to a voice session stopped via barge-in",
+    "httpStatus": 409,
+    "body": "{\"error\":\"Voice session is stopped (barge-in). Start a new voice session to continue.\",\"offers\":[\"StartVoiceSession\"]}"
+  },
+  "item-02-010-unsupported": {
+    "itemId": "item-02-010",
+    "userGoal": "Transcribe audio with unsupported inputFilter 'bogus'",
+    "httpStatus": 400,
+    "body": "{\"error\":\"Input filter bogus is not supported; choose voxlock or rnnoise.\",\"provider\":\"parakeet\"}"
+  },
+  "item-02-012-stopped-stream": {
+    "itemId": "item-02-012",
+    "userGoal": "Open WebSocket /api/voice/stream on an already stopped voice session",
+    "httpStatus": 409,
+    "body": "{\"error\":\"Voice session is stopped (barge-in). Start a new voice session to continue.\",\"offers\":[\"StartVoiceSession\"]}"
+  },
+  "item-02-010-unready": {
+    "itemId": "item-02-010",
+    "userGoal": "Transcribe audio with unready inputFilter 'voxlock' without silent bypass",
+    "httpStatus": 503,
+    "body": "{\"error\":\"Selected input filter voxlock is not ready (voxlock package unavailable). Check host filter installation or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features.\",\"reason\":\"voxlock package unavailable\",\"readyAlternatives\":[],\"offers\":[\"StartVoiceSession\",\"ReadVoiceDiagnostics\"],\"provider\":\"parakeet\"}"
+  },
+  "item-03-003": {
+    "itemId": "item-03-003",
+    "userGoal": "Capture a knowledge note with a blank title",
+    "httpStatus": 400,
+    "body": "{\"error\":\"Provide a nonempty title and summary to capture a knowledge note.\"}"
+  },
+  "item-05-005-modality": {
+    "itemId": "item-05-005",
+    "userGoal": "Create a canvas with unsupported modality 'hologram'",
+    "httpStatus": 400,
+    "body": "{\"error\":\"Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform.\"}"
+  },
+  "item-05-005-blank": {
+    "itemId": "item-05-005",
+    "userGoal": "Create a canvas with blank content",
+    "httpStatus": 400,
+    "body": "{\"error\":\"Provide a nonempty title and content to create a canvas.\"}"
+  },
+  "item-05-006-uri": {
+    "itemId": "item-05-006",
+    "userGoal": "Fetch an MCP App resource with a non-ui:// URI (https://evil.example/app)",
+    "httpStatus": 400,
+    "body": "{\"error\":\"Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs.\"}"
+  }
+}

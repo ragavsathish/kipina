@@ -13,6 +13,7 @@
     {:id (:id row) :ownerId (:owner_id row) :title (:title row)
      :summary (:summary row) :topics (json/parse-string (:topics row))
      :person (:person row) :conversationId (:source_conversation_id row)
+     :sourceCanvasId (:source_canvas_id row)
      :status (:status row) :createdAt (:created_at row)}))
 
 (defn create! [owner payload]

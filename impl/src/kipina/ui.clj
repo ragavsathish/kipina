@@ -55,7 +55,9 @@
    "/assets/wav-recorder.js" ["public/wav-recorder.js" "application/javascript; charset=utf-8"]
    "/assets/workspace.js"    ["public/workspace.js" "application/javascript; charset=utf-8"]
    "/assets/voice.js"        ["public/voice.js" "application/javascript; charset=utf-8"]
-   "/assets/knowledge.js"    ["public/knowledge.js" "application/javascript; charset=utf-8"]})
+   "/assets/knowledge.js"    ["public/knowledge.js" "application/javascript; charset=utf-8"]
+   "/assets/mcp-app-host.js" ["public/mcp-app-host.js" "application/javascript; charset=utf-8"]
+   "/assets/canvas.js"       ["public/canvas.js" "application/javascript; charset=utf-8"]})
 
 (defn asset [uri]
   (when-let [[res-path content-type] (get asset-types uri)]

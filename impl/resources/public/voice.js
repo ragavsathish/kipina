@@ -41,6 +41,9 @@
   const micLevelMeter = el("micLevelMeter");
   const micLevelFill = el("micLevelFill");
   const micLevelPct = el("micLevelPct");
+  const voiceMcpHost = el("voiceMcpHost");
+  const closeVoiceMcpBtn = el("closeVoiceMcpBtn");
+  let activeVoiceMcp = null;
 
   const FILTER_LABELS = { voxlock: "VoxLock", rnnoise: "RNNoise" };
 
@@ -597,6 +600,65 @@
     await loadVoiceFeatures();
     const count = await loadDiagnostics();
     return `Loaded ${count} audio diagnostic summaries.`;
+  });
+
+  function closeVoiceCanvas() {
+    if (activeVoiceMcp) {
+      activeVoiceMcp.destroy();
+      activeVoiceMcp = null;
+    }
+    if (voiceMcpHost) {
+      voiceMcpHost.style.display = "none";
+      voiceMcpHost.innerHTML = "";
+    }
+    if (closeVoiceMcpBtn) closeVoiceMcpBtn.style.display = "none";
+  }
+
+  function currentReplyText() {
+    return (replyText.textContent || heardText.textContent || "").trim();
+  }
+
+  function mountVoiceArtifact(artifact) {
+    closeVoiceCanvas();
+    voiceMcpHost.style.display = "block";
+    if (closeVoiceMcpBtn) closeVoiceMcpBtn.style.display = "inline-flex";
+    activeVoiceMcp = window.KipinaMcpHost.mount(voiceMcpHost, {
+      resourceUri: artifact.resourceUri,
+      artifact,
+      onCommand: (_tool, data, ok) => {
+        if (ok) setAlert(data.message || "Canvas command saved.", "ok");
+      },
+    });
+  }
+
+  async function openVoiceTransform(modality) {
+    if (!voiceMcpHost || !window.KipinaMcpHost) return;
+    const content = currentReplyText();
+    if (!content) {
+      setAlert("Record or submit a spoken turn before transforming it.", "error");
+      return;
+    }
+    const convId = await resolveConversationId().catch(() => "");
+    const { res, json } = await postJson("/api/canvas", {
+      conversationId: convId || undefined,
+      modality,
+      title: `Voice ${modality}`,
+      content,
+    });
+    if (!res.ok) {
+      setAlert(json.error || "Unable to transform voice reply.", "error");
+      return;
+    }
+    mountVoiceArtifact(json);
+  }
+
+  if (closeVoiceMcpBtn) closeVoiceMcpBtn.onclick = closeVoiceCanvas;
+  document.querySelectorAll("[data-voice-transform]").forEach((btn) => {
+    btn.onclick = () => {
+      openVoiceTransform(btn.dataset.voiceTransform).catch((err) => {
+        setAlert(err.message || "Unable to open interactive canvas.", "error");
+      });
+    };
   });
 
   initTheme();

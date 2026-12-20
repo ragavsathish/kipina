@@ -1,0 +1,11 @@
+{
+  "cycle": "26",
+  "decision": "accepted",
+  "acceptedBy": "operator",
+  "acceptedAt": "2026-12-20T12:14:00Z",
+  "candidateSha256": "b1f42fad5049443a79e445a5e0a229d34d0781c229300b2ea32fed319dce82e8",
+  "score": "34/34 (100% across Slices 01, 02, 03, 05)",
+  "blindReview": "10/10 USABLE",
+  "evidenceAudit": "NEEDS_ATTENTION (minor conversationId vs sourceConversationId readback alias accepted by operator)",
+  "notes": "Promoted Cycle 26 Slice 05 Multimodal Canvas (append-only versions, durable domain events, owner isolation, promote-to-knowledge with sourceCanvasId) and First-Party MCP Apps Sandboxed Host (ui://diagram/main, ui://slides/main, ui://canvas/main, ui://audio-transform/main) in /canvas and /voice."
+}

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kipinä multimodal canvas for sandboxed diagrams, slides, editable canvases, and audio transforms.">
+  <title>Multimodal canvas — Kipinä</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600;700&display=swap">
+  <style>:root{VAR}</style>
+  <link rel="stylesheet" href="/assets/kipina.css">
+</head>
+<body>
+  <header class="app-header centered">
+    <div class="header-inner wide">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">K</div>
+        <div class="brand-copy">
+          <div class="brand-title">Kipinä / Canvas</div>
+          <p class="brand-sub">Sandboxed MCP Apps host</p>
+        </div>
+      </div>
+      <nav class="header-actions" aria-label="Canvas navigation">
+        <button type="button" class="btn ghost icon-only" data-theme-toggle aria-label="Toggle theme"></button>
+        <a class="btn nav-icon-collapse" href="/" title="Workspace" aria-label="Workspace">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Workspace</span>
+        </a>
+        <a class="btn nav-icon-collapse" href="/voice" title="Voice" aria-label="Voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+          <span>Voice</span>
+        </a>
+        <a class="btn nav-icon-collapse" href="/knowledge" title="Knowledge" aria-label="Knowledge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.7 7.2 10 10.2M17.3 7.2 14 10.2M6.7 16.8 10 13.8M17.3 16.8 14 13.8"/></svg>
+          <span>Knowledge</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="auth-banner" id="authBanner">
+    <span>Sign in with your workspace owner token (not required over Tailscale Serve).</span>
+    <form id="tokenForm" class="token-form">
+      <input type="password" name="token" placeholder="Owner bearer token" aria-label="Owner bearer token" class="token-input">
+      <button type="submit" class="btn primary token-btn">Unlock</button>
+    </form>
+  </section>
+
+  <main class="knowledge-shell">
+    <div class="knowledge-hero">
+      <div>
+        <div class="eyebrow">Slice 05 · MCP Apps Host</div>
+        <h1>Multimodal canvas</h1>
+        <p>Transform replies into sandboxed diagrams, slides, editable canvases, or audio transforms with append-only version history and durable domain events.</p>
+      </div>
+      <div class="canvas-metrics">
+        <div class="count-card">
+          <div class="count-num" id="canvasCount">00</div>
+          <div class="count-label">Canvases</div>
+        </div>
+        <div class="count-card">
+          <div class="count-num" id="eventCount">00</div>
+          <div class="count-label">Events</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="canvas-grid">
+      <aside class="panel canvas-sidebar">
+        <div class="rail-heading canvas-rail-head">
+          <span>Saved canvases</span>
+          <form toolname="readCanvas" id="readCanvas" class="read-canvas-form">
+            <input name="canvasId" id="readCanvasId" class="compact-id-input" placeholder="Canvas ID" aria-label="Canvas ID">
+            <button type="submit" class="btn compact-btn">Load canvas</button>
+            <div role="alert" class="alert-msg"></div>
+          </form>
+        </div>
+        <div class="rail-list" id="canvasList">
+          <div class="rail-empty">No canvases saved yet. Transform a reply to mount a sandboxed MCP App.</div>
+        </div>
+      </aside>
+
+      <section class="panel canvas-stage-panel" aria-label="Sandboxed canvas view">
+        <div class="canvas-stage-head">
+          <div>
+            <div class="eyebrow" id="stageModality">Isolated iframe host</div>
+            <h2 class="canvas-title" id="stageTitle">Select or create a canvas</h2>
+          </div>
+          <span class="badge" id="stageMeta">sandbox=allow-scripts</span>
+        </div>
+        <div id="canvasMcpStage" class="canvas-mcp-stage">
+          <div class="rail-empty">MCP App host ready. Choose a saved canvas or transform a reply below.</div>
+        </div>
+        <div class="canvas-history-grid">
+          <div>
+            <div class="rail-heading history-heading"><span>Version history</span></div>
+            <div id="versionHistory" class="rail-list">
+              <div class="rail-empty">No versions loaded.</div>
+            </div>
+          </div>
+          <div>
+            <div class="rail-heading history-heading"><span>Domain events</span></div>
+            <div id="eventHistory" class="rail-list">
+              <div class="rail-empty">No events loaded.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="canvas-actions-grid" aria-label="Canvas actions">
+      <form toolname="transformReply" id="transformReply" class="panel">
+        <div class="eyebrow card-eyebrow">TransformReply</div>
+        <div class="field">
+          <label for="transformConvId">Source conversation</label>
+          <input id="transformConvId" name="conversationId" aria-label="Source conversation" placeholder="Conversation ID">
+        </div>
+        <div class="field">
+          <label for="transformModality">Modality</label>
+          <input id="transformModality" name="modality" list="modalityOptions" value="diagram" aria-label="Modality" placeholder="diagram, slides, canvas, audio_transform">
+          <datalist id="modalityOptions">
+            <option value="diagram"></option>
+            <option value="slides"></option>
+            <option value="canvas"></option>
+            <option value="audio_transform"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="transformTitle">Canvas title</label>
+          <input id="transformTitle" name="title" aria-label="Canvas title" placeholder="Discovery to C4 flow">
+        </div>
+        <div class="field">
+          <label for="transformContent">Initial content</label>
+          <textarea id="transformContent" name="content" rows="3" aria-label="Initial content" placeholder="Event Storming -> Event Modeling -> C4"></textarea>
+        </div>
+        <button type="submit" class="btn primary">Transform reply</button>
+        <div role="alert" class="alert-msg"></div>
+      </form>
+
+      <form toolname="saveCanvasEdit" id="saveCanvasEdit" class="panel">
+        <div class="eyebrow card-eyebrow">SaveCanvasEdit</div>
+        <div class="field">
+          <label for="editCanvasId">Canvas ID</label>
+          <input id="editCanvasId" name="canvasId" aria-label="Canvas ID" placeholder="Canvas ID">
+        </div>
+        <div class="field">
+          <label for="editContent">Updated content</label>
+          <textarea id="editContent" name="content" rows="4" aria-label="Updated content" placeholder="Updated canvas payload"></textarea>
+        </div>
+        <div class="field">
+          <label for="editSummary">Edit note</label>
+          <input id="editSummary" name="summary" aria-label="Edit note" placeholder="Clarified bounded context boundary">
+        </div>
+        <button type="submit" class="btn primary">Save canvas edit</button>
+        <div role="alert" class="alert-msg"></div>
+      </form>
+
+      <form toolname="promoteCanvasInsight" id="promoteCanvasInsight" class="panel">
+        <div class="eyebrow card-eyebrow">PromoteCanvasInsight</div>
+        <div class="field">
+          <label for="promoteCanvasId">Canvas ID</label>
+          <input id="promoteCanvasId" name="canvasId" aria-label="Canvas ID" placeholder="Canvas ID">
+        </div>
+        <div class="field">
+          <label for="promoteTitle">Insight title</label>
+          <input id="promoteTitle" name="title" aria-label="Insight title" placeholder="MCP App boundary decision">
+        </div>
+        <div class="field">
+          <label for="promoteSummary">Insight summary</label>
+          <textarea id="promoteSummary" name="summary" rows="4" aria-label="Insight summary" placeholder="Canvas views render inside opaque-origin iframes."></textarea>
+        </div>
+        <button type="submit" class="btn primary">Capture insight</button>
+        <div role="alert" class="alert-msg"></div>
+      </form>
+    </section>
+
+    <footer class="page-footer">
+      <span>KIPINÄ / MULTIMODAL CANVAS</span>
+      <span>Opaque-origin MCP Apps sandbox</span>
+    </footer>
+  </main>
+
+  <script src="/assets/wav-recorder.js"></script>
+  <script src="/assets/mcp-app-host.js"></script>
+  <script src="/assets/canvas.js"></script>
+</body>
+</html>
