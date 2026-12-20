@@ -4,29 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Kipinä private voice workspace powered by local Apple Silicon Parakeet STT, Kokoro TTS, and VoxLock/RNNoise filtering.">
-  <title>Kipinä Voice — Local Speech Workspace</title>
+  <title>Kipinä Voice — Private Coding Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600;700&display=swap">
   <style>:root{VAR}</style>
   <link rel="stylesheet" href="/assets/kipina.css">
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand-group">
-      <div class="brand-mark" aria-hidden="true">K</div>
-      <div class="brand-copy">
-        <h1 class="brand-title">Kipinä Voice</h1>
-        <p class="brand-sub">Private coding workspace · Parakeet + Kokoro</p>
+  <header class="app-header centered">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">K</div>
+        <div class="brand-copy">
+          <h1 class="brand-title">Kipinä Voice</h1>
+          <p class="brand-sub">Private coding workspace</p>
+        </div>
       </div>
+      <nav class="header-actions" aria-label="Voice navigation">
+        <span class="status-pill" id="phasePill"><span class="status-dot" id="phaseDot"></span><span id="phaseLabel">READY</span></span>
+        <button type="button" class="btn ghost icon-only" data-theme-toggle aria-label="Toggle theme"></button>
+        <button type="button" class="btn" id="openDiagnosticsBtn" title="View audio diagnostics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 12v0M8 8v8M12 5v14M16 9v6M20 12v0"/></svg>
+          <span>Replays</span>
+        </button>
+        <a class="btn" href="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Workspace</span>
+        </a>
+        <a class="btn" href="/knowledge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.7 7.2 10 10.2M17.3 7.2 14 10.2M6.7 16.8 10 13.8M17.3 16.8 14 13.8"/></svg>
+          <span>Knowledge</span>
+        </a>
+      </nav>
     </div>
-    <nav class="header-actions" aria-label="Voice navigation">
-      <span class="status-pill" id="phasePill"><span class="status-dot" id="phaseDot"></span><span id="phaseLabel">READY</span></span>
-      <span class="filter-badge" id="filterReadinessBadge">VoxLock · UNKNOWN</span>
-      <button type="button" class="btn" data-theme-toggle>Light</button>
-      <a class="btn" href="/">Workspace</a>
-      <a class="btn active" href="/voice">Voice</a>
-      <a class="btn" href="/knowledge">Knowledge</a>
-    </nav>
   </header>
 
   <section class="auth-banner" id="authBanner">
@@ -38,119 +48,137 @@
   </section>
 
   <main class="voice-shell">
-    <section class="live-canvas" aria-label="Live voice response">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <div class="eyebrow">Live response</div>
-          <h2 style="margin:6px 0 0;font-size:17px" id="canvasHeadline">Interactive voice canvas</h2>
-        </div>
-        <div class="filter-controls">
-          <label for="inputFilterSelect" style="font-size:11.5px;color:var(--text-muted)">Input filter</label>
-          <select id="inputFilterSelect" class="filter-select" aria-label="Input audio filter">
-            <option value="voxlock">VoxLock (target speaker)</option>
-            <option value="rnnoise">RNNoise (noise suppression)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="voice-flow" id="voiceFlow">
-        <div class="flow-node" id="nodeVoice">Voice · Parakeet STT</div>
-        <div class="flow-arrow">↓</div>
-        <div class="flow-node" id="nodeCore">Kipinä Core</div>
-        <div class="flow-arrow">↓</div>
-        <div class="flow-node" id="nodeReply">Waiting for speech</div>
-      </div>
-
-      <div id="liveExchange" style="display:none;flex-direction:column;gap:12px">
-        <div class="voice-transcript-box">
-          <div class="eyebrow" style="margin-bottom:4px">Heard (Parakeet local STT)</div>
-          <div id="heardText"></div>
-        </div>
-        <div class="voice-transcript-box">
-          <div class="eyebrow" style="margin-bottom:4px">Reply (Kokoro local TTS)</div>
-          <div id="replyText"></div>
-        </div>
-      </div>
-
-      <div class="activity-strip" id="voiceActivity" aria-label="Live stream and microphone activity">
-        <span class="activity-pill" id="streamStatusPill">
-          <span class="status-dot idle" id="streamStatusDot"></span>
-          <span id="streamStatusLabel">Stream idle</span>
-        </span>
-        <span class="activity-pill" id="vadStatusPill">VAD: quiet</span>
-        <div class="level-meter-wrap" aria-label="Microphone input level (in-memory only)">
-          <span class="level-label">Mic</span>
-          <div class="level-track" role="meter" id="micLevelMeter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div class="level-fill" id="micLevelFill"></div>
+    <div class="voice-stage">
+      <section class="live-canvas" aria-label="Live voice response">
+        <div class="canvas-head">
+          <div>
+            <div class="eyebrow">Live response</div>
+            <h2 class="canvas-title" id="canvasHeadline">Interactive canvas</h2>
           </div>
-          <span class="level-pct" id="micLevelPct">0%</span>
-        </div>
-      </div>
-
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-        <div id="filesUsed" style="font-size:12px;color:var(--text-muted)">Cited files: none yet</div>
-        <div id="voiceAlert" role="alert" class="alert-msg" style="margin:0"></div>
-      </div>
-    </section>
-
-    <section class="voice-dock" aria-label="Voice controls">
-      <div class="voice-dock-left">
-        <div class="pulse-orb" id="pulseOrb" aria-hidden="true">K</div>
-        <div>
-          <div style="font-weight:600;font-size:13.5px" id="dockHeadline">Start when you are ready</div>
-          <div style="font-size:12px;color:var(--text-muted)">Audio stays on this machine · READY / LISTENING / THINKING / SPEAKING</div>
-        </div>
-      </div>
-      <div class="voice-dock-right">
-        <button type="button" class="btn primary" id="mic">Start voice</button>
-        <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
-      </div>
-    </section>
-
-    <section class="panel diagnostics-card" aria-label="Audio diagnostics">
-      <form toolname="readVoiceDiagnostics" id="readVoiceDiagnostics" class="diagnostics-head">
-        <div>
-          <div class="eyebrow">Audio diagnostics</div>
-          <div style="font-size:12px;color:var(--text-muted)">Up to 5 most recent sessions (payload-free metrics only)</div>
-        </div>
-        <button type="submit" class="btn">Refresh diagnostics</button>
-        <div role="alert" class="alert-msg" style="width:100%;margin:0"></div>
-      </form>
-      <div id="diagnosticsList" class="diagnostics-list">
-        <div class="rail-empty">No audio diagnostics recorded yet.</div>
-      </div>
-    </section>
-
-    <details class="dev-tools">
-      <summary>Manual session &amp; WebMCP voice tools</summary>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px">
-        <form toolname="startVoiceSession" id="startVoiceSession" class="panel">
-          <div class="field"><label>Conversation<input name="conversationId" aria-label="Conversation"></label></div>
-          <div class="field"><label>Context<input name="contextId" aria-label="Context" placeholder="Optional registered context"></label></div>
-          <div class="field">
-            <label>Input filter<input name="inputFilter" list="inputFilterOptions" value="voxlock" aria-label="Input filter" placeholder="voxlock or rnnoise"></label>
-            <datalist id="inputFilterOptions">
-              <option value="voxlock"></option>
-              <option value="rnnoise"></option>
-            </datalist>
+          <div class="filter-controls">
+            <span class="filter-badge" id="filterReadinessBadge">VoxLock · UNKNOWN</span>
+            <select id="inputFilterSelect" class="filter-select" aria-label="Input audio filter">
+              <option value="voxlock">VoxLock</option>
+              <option value="rnnoise">RNNoise</option>
+            </select>
           </div>
-          <button type="submit" class="btn primary">Start voice</button>
-          <div role="alert" class="alert-msg"></div>
-        </form>
-        <form toolname="submitSpokenTurn" id="submitSpokenTurn" class="panel">
-          <div class="field"><label>Voice session<input name="voiceSessionId" aria-label="Voice session"></label></div>
-          <div class="field"><label>Spoken transcript<textarea name="transcript" rows="2" aria-label="Spoken transcript"></textarea></label></div>
-          <button type="submit" class="btn primary">Send spoken turn</button>
-          <div role="alert" class="alert-msg"></div>
-        </form>
-        <form toolname="stopVoiceSession" id="stopVoiceSession" class="panel">
-          <div class="field"><label>Voice session<input name="voiceSessionId" aria-label="Voice session"></label></div>
-          <div class="field"><label>Stop reason<input name="reason" value="user-stop" aria-label="Stop reason"></label></div>
-          <button type="submit" class="btn danger">Stop voice</button>
-          <div role="alert" class="alert-msg"></div>
-        </form>
-      </div>
-    </details>
+        </div>
+
+        <div class="voice-flow" id="voiceFlow">
+          <div class="flow-node" id="nodeVoice">Voice</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-node" id="nodeCore">Kipinä</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-node" id="nodeReply">Waiting for response</div>
+        </div>
+
+        <div id="liveExchange" style="display:none;flex-direction:column;gap:12px">
+          <div class="voice-transcript-box">
+            <div class="eyebrow" style="margin-bottom:4px">Heard</div>
+            <div id="heardText"></div>
+          </div>
+          <div class="voice-transcript-box">
+            <div class="eyebrow" style="margin-bottom:4px">Reply</div>
+            <div id="replyText"></div>
+          </div>
+        </div>
+
+        <div class="canvas-footer">
+          <div class="activity-strip" id="voiceActivity" aria-label="Live stream and microphone activity">
+            <span class="activity-pill" id="streamStatusPill">
+              <span class="status-dot idle" id="streamStatusDot"></span>
+              <span id="streamStatusLabel">Stream idle</span>
+            </span>
+            <span class="activity-pill" id="vadStatusPill">VAD: quiet</span>
+            <div class="level-meter-wrap" aria-label="Microphone input level (in-memory only)">
+              <span class="level-label">Mic</span>
+              <div class="level-track" role="meter" id="micLevelMeter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="level-fill" id="micLevelFill"></div>
+              </div>
+              <span class="level-pct" id="micLevelPct">0%</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <div id="filesUsed" style="font-size:11.5px;color:var(--text-muted)"></div>
+            <div id="voiceAlert" role="alert" class="alert-msg" style="margin:0;min-height:0"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="voice-dock" aria-label="Voice controls">
+        <div class="voice-dock-left">
+          <div class="pulse-orb" id="pulseOrb" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <circle cx="24" cy="24" r="11" stroke-opacity="0.35"/>
+              <path d="M24 3v5M24 40v5M3 24h5M40 24h5M9.15 9.15l3.54 3.54M35.31 35.31l3.54 3.54M38.85 9.15l-3.54 3.54M12.69 35.31l-3.54 3.54M15.96 4.58l1.91 4.62M30.13 38.8l1.91 4.62M4.58 32.04l4.62-1.91M38.8 17.87l4.62-1.91M4.58 15.96l4.62 1.91M38.8 30.13l4.62 1.91M15.96 43.42l1.91-4.62M30.13 9.2l1.91-4.62"/>
+            </svg>
+            <span>K</span>
+          </div>
+          <div>
+            <div class="dock-headline" id="dockHeadline">Start when you are ready</div>
+            <div class="dock-sub">Audio stays on this machine</div>
+          </div>
+        </div>
+        <div class="voice-dock-right">
+          <span class="dock-divider" aria-hidden="true"></span>
+          <button type="button" class="btn primary" id="mic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+            <span id="micLabel">Start voice</span>
+          </button>
+          <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="voice-secondary">
+      <details class="drawer-card" id="diagnosticsDrawer">
+        <summary>
+          <span><strong>Audio diagnostics</strong> · Up to 5 recent sessions (payload-free metrics)</span>
+          <span style="font-size:11px">Toggle</span>
+        </summary>
+        <div class="diagnostics-card">
+          <form toolname="readVoiceDiagnostics" id="readVoiceDiagnostics" class="diagnostics-head">
+            <div class="eyebrow">Recent sessions</div>
+            <button type="submit" class="btn">Refresh diagnostics</button>
+            <div role="alert" class="alert-msg" style="width:100%;margin:0"></div>
+          </form>
+          <div id="diagnosticsList" class="diagnostics-list">
+            <div class="rail-empty">No audio diagnostics recorded yet.</div>
+          </div>
+        </div>
+      </details>
+
+      <details class="dev-tools">
+        <summary>Manual session &amp; WebMCP voice tools</summary>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px">
+          <form toolname="startVoiceSession" id="startVoiceSession" class="panel">
+            <div class="field"><label>Conversation<input name="conversationId" aria-label="Conversation"></label></div>
+            <div class="field"><label>Context<input name="contextId" aria-label="Context" placeholder="Optional registered context"></label></div>
+            <div class="field">
+              <label>Input filter<input name="inputFilter" list="inputFilterOptions" value="voxlock" aria-label="Input filter" placeholder="voxlock or rnnoise"></label>
+              <datalist id="inputFilterOptions">
+                <option value="voxlock"></option>
+                <option value="rnnoise"></option>
+              </datalist>
+            </div>
+            <button type="submit" class="btn primary">Start voice</button>
+            <div role="alert" class="alert-msg"></div>
+          </form>
+          <form toolname="submitSpokenTurn" id="submitSpokenTurn" class="panel">
+            <div class="field"><label>Voice session<input name="voiceSessionId" aria-label="Voice session"></label></div>
+            <div class="field"><label>Spoken transcript<textarea name="transcript" rows="2" aria-label="Spoken transcript"></textarea></label></div>
+            <button type="submit" class="btn primary">Send spoken turn</button>
+            <div role="alert" class="alert-msg"></div>
+          </form>
+          <form toolname="stopVoiceSession" id="stopVoiceSession" class="panel">
+            <div class="field"><label>Voice session<input name="voiceSessionId" aria-label="Voice session"></label></div>
+            <div class="field"><label>Stop reason<input name="reason" value="user-stop" aria-label="Stop reason"></label></div>
+            <button type="submit" class="btn danger">Stop voice</button>
+            <div role="alert" class="alert-msg"></div>
+          </form>
+        </div>
+      </details>
+    </div>
   </main>
 
   <script src="/assets/wav-recorder.js"></script>

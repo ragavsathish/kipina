@@ -11,21 +11,28 @@
   <link rel="stylesheet" href="/assets/kipina.css">
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand-group">
-      <div class="brand-mark" aria-hidden="true">K</div>
-      <div class="brand-copy">
-        <div class="brand-title">Kipinä / Personal Knowledge</div>
-        <p class="brand-sub">Knowledge stays on this device</p>
+  <header class="app-header centered">
+    <div class="header-inner wide">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">K</div>
+        <div class="brand-copy">
+          <div class="brand-title">Kipinä / Personal Knowledge</div>
+          <p class="brand-sub">Knowledge stays on this device</p>
+        </div>
       </div>
+      <nav class="header-actions" aria-label="Knowledge navigation">
+        <button type="button" class="btn ghost icon-only" data-theme-toggle aria-label="Toggle theme"></button>
+        <a class="btn" href="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Workspace</span>
+        </a>
+        <a class="btn" href="/voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+          <span>Voice</span>
+        </a>
+        <button type="button" class="btn primary" id="openCaptureBtn">+ Capture note</button>
+      </nav>
     </div>
-    <nav class="header-actions" aria-label="Knowledge navigation">
-      <a class="btn" href="/">Workspace</a>
-      <a class="btn" href="/voice">Voice</a>
-      <a class="btn active" href="/knowledge">Knowledge</a>
-      <button type="button" class="btn" data-theme-toggle>Light</button>
-      <button type="button" class="btn primary" id="openCaptureBtn">+ Capture note</button>
-    </nav>
   </header>
 
   <section class="auth-banner" id="authBanner">
@@ -91,6 +98,11 @@
         </div>
       </aside>
     </div>
+
+    <footer class="page-footer">
+      <span>KIPINÄ / PRIVATE DIGITAL TWIN</span>
+      <span>Knowledge stays on this device</span>
+    </footer>
   </main>
 
   <dialog class="modal" id="captureModal">

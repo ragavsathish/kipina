@@ -19,6 +19,7 @@
   const phaseDot = el("phaseDot");
   const pulseOrb = el("pulseOrb");
   const micBtn = el("mic");
+  const micLabel = el("micLabel");
   const stopBtn = el("stopVoiceBtn");
   const dockHeadline = el("dockHeadline");
   const voiceAlert = el("voiceAlert");
@@ -30,6 +31,9 @@
   const filterSelect = el("inputFilterSelect");
   const filterBadge = el("filterReadinessBadge");
   const diagList = el("diagnosticsList");
+  const voiceActivity = el("voiceActivity");
+  const diagDrawer = el("diagnosticsDrawer");
+  const openDiagBtn = el("openDiagnosticsBtn");
   const streamStatusPill = el("streamStatusPill");
   const streamStatusDot = el("streamStatusDot");
   const streamStatusLabel = el("streamStatusLabel");
@@ -42,7 +46,13 @@
 
   const allPresent = (...els) => els.every(Boolean);
 
+  function setMicLabel(text) {
+    if (micLabel) micLabel.textContent = text;
+    else micBtn.textContent = text;
+  }
+
   function setStreamStatus(label, kind = "idle") {
+    if (voiceActivity) voiceActivity.classList.toggle("active", kind !== "idle");
     if (!allPresent(streamStatusPill, streamStatusDot, streamStatusLabel)) return;
     const dotClass = kind === "ready" ? "" : ` ${kind}`;
     const pillClass = kind === "idle" ? "" : ` ${kind}`;
@@ -356,7 +366,7 @@
     setStreamStatus("Stream idle", "idle");
     setVadIndicator("quiet");
     setMicLevel(0);
-    micBtn.textContent = "Start voice";
+    setMicLabel("Start voice");
   }
 
   function shouldIgnoreEchoVad() {
@@ -466,10 +476,10 @@
       await openVoiceSocket(sid);
       await pcmStreamer.start();
       streaming = true;
-      micBtn.textContent = "Send turn now";
+      setMicLabel("Send turn now");
       setStreamStatus("Stream ready", "ready");
       setVadIndicator("quiet");
-      setPhase("LISTENING", "Hands-free listening — speak naturally (Silero VAD + Smart Turn v3)");
+      setPhase("LISTENING", "Listening — speak naturally");
     } catch (err) {
       stopLocalStream();
       setAlert(err.message || "Microphone or stream unavailable.", "error");
@@ -480,7 +490,7 @@
   function flushCurrentTurn() {
     if (streamWs && streamWs.readyState === WebSocket.OPEN) {
       streamWs.send(JSON.stringify({ type: "flush" }));
-      setPhase("THINKING", "End of turn detected — transcribing with Parakeet...");
+      setPhase("THINKING", "Transcribing...");
     }
   }
 
@@ -498,6 +508,14 @@
   }
 
   micBtn.onclick = () => (streaming ? flushCurrentTurn() : beginHandsFreeStream());
+
+  if (openDiagBtn && diagDrawer) {
+    openDiagBtn.onclick = async () => {
+      diagDrawer.open = true;
+      diagDrawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      try { await loadDiagnostics(); } catch (_e) {}
+    };
+  }
 
   stopBtn.onclick = async () => {
     clearReplyEnded();
