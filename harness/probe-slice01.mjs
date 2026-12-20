@@ -89,9 +89,11 @@ async function withServer(dbPath, extraEnv, fn) {
 async function checkUiAuthAndTurns() {
   const ui = await req('GET', '/');
   assert.equal(ui.status, 200, 'UI: GET / must return 200 HTML shell');
-  for (const name of ['startConversation', 'submitTurn', 'admitTask', 'readWorkspace']) {
-    assert.ok(ui.text.includes(`toolname="${name}"`), `UI: GET / missing form toolname="${name}"`);
+  for (const href of ['/voice', '/canvas', '/knowledge']) {
+    assert.ok(ui.text.includes(href), `UI: GET / missing navigation link ${href}`);
   }
+  assert.ok(!ui.text.includes('/assets/workspace.js'), 'UI: GET / must not load retired custom workspace.js chat UI (ADR-011)');
+  assert.ok(!ui.text.includes('toolname="submitTurn"'), 'UI: GET / must not render retired custom chat composer (ADR-011)');
   const proxyOk = await req('GET', '/api/workspace', { headers: { 'Tailscale-User-Login': 'alice' } });
   assert.equal(proxyOk.status, 200, '01-009: loopback Tailscale-User-Login must return 200');
   const spoof = await req('GET', '/api/workspace', { headers: { 'X-Owner': 'alice' } });

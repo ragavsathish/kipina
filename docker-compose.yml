@@ -29,7 +29,9 @@ services:
       KIPINA_ACP_CMD: '${KIPINA_ACP_CMD:-}'
       # Optional Mattermost Team Edition async chat bridge (--profile chat, ADR-011)
       KIPINA_MATTERMOST_URL: '${KIPINA_MATTERMOST_URL:-}'
+      KIPINA_MATTERMOST_PUBLIC_URL: '${KIPINA_MATTERMOST_PUBLIC_URL:-}'
       KIPINA_MATTERMOST_BOT_TOKEN: '${KIPINA_MATTERMOST_BOT_TOKEN:-}'
+      KIPINA_MATTERMOST_CHANNEL_ID: '${KIPINA_MATTERMOST_CHANNEL_ID:-}'
     volumes:
       - kipina_data:/data
     read_only: true

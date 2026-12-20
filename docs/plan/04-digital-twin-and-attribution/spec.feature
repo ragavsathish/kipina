@@ -57,11 +57,16 @@ Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch
     And requesting a raw discovery export without a topic or without authentication is refused
 
   @item-04-008
-  Scenario: Owner approves or rejects proposed digital twin notes and mirrors voice turns through an external chat bridge
-    Given owner "alice" has a proposed knowledge note and a configured external chat bridge
-    When the chat bridge delivers an authenticated interactive "approve" action for that note
-    Then the note transitions to confirmed and the bridge updates the chat post in place
-    And unauthenticated or invalid bridge actions are refused without mutating stored notes
-
-
-
+  Scenario: Owner approves or rejects proposed digital twin notes, mirrors voice turns, and chats with Pi through the Mattermost bridge while retiring the custom Workspace chat UI
+    Given owner "alice" has a proposed knowledge note and a configured Mattermost chat bridge ("KIPINA_MATTERMOST_URL", "KIPINA_MATTERMOST_BOT_TOKEN", optional "KIPINA_MATTERMOST_PUBLIC_URL")
+    When "alice" opens "GET /" or inspects "GET /api/bridge/mattermost/status"
+    Then "GET /" opens the Voice screen directly without a custom Workspace chat composer or Workspace tab, header navigation shows strictly Voice, Canvas, Knowledge, and Chat (linking to Mattermost when configured), and "GET /api/bridge/mattermost/status" reports configured/connected/chatUrl without disclosing the bot token (and refuses unauthenticated callers with 401)
+    When "alice" creates a proposed knowledge note
+    Then Kipinä posts the proposal to Mattermost with Approve and Reject actions
+    When the chat bridge delivers an authenticated interactive "approve" or "reject" action to "POST /api/bridge/mattermost/action"
+    Then the note transitions to confirmed or rejected and the bridge updates the Mattermost post in place
+    And unauthenticated (401) or invalid (400) bridge actions are refused without mutating stored notes
+    When "alice" completes a spoken voice turn in an active voice session
+    Then Kipinä mirrors the spoken turn to Mattermost
+    When Mattermost delivers an authenticated chat message to "POST /api/bridge/mattermost/message"
+    Then Kipinä records the turn in an owner conversation, generates the reply through the configured Pi agent runtime (or offline fallback when Pi is unconfigured), and returns the reply for Mattermost without maintaining custom chat UI code
