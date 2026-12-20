@@ -64,8 +64,7 @@ async function checkTypedTurn(convId) {
 }
 
 async function checkVoiceTurn(convId) {
-  const started = await req("POST", "/api/voice/start", ALICE, {
-    conversationId: convId,
+  const started = await req("POST", `/api/conversations/${convId}/voice`, ALICE, {
     contextId: CONTEXT_ID
   });
   assert.equal(started.status, 201, `voice start failed: ${started.status}`);
@@ -86,8 +85,7 @@ async function checkIsolationAndOverrides(convId) {
   const bobRead = await req("GET", `/api/conversations/${convId}`, BOB);
   assert.equal(bobRead.status, 404, "cross-owner conversation read must be 404");
 
-  const override = await req("POST", "/api/voice/start", ALICE, {
-    conversationId: convId,
+  const override = await req("POST", `/api/conversations/${convId}/voice`, ALICE, {
     repoRoot: "/etc"
   });
   assert.equal(override.status, 400, "caller repoRoot override must be refused with 400");
