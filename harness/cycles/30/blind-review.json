@@ -1,0 +1,182 @@
+{
+  "cycle": "30",
+  "total": 29,
+  "usable": 29,
+  "unusable": 0,
+  "items": [
+    {
+      "id": "ref-01-unauth-workspace",
+      "scenario": "Unauthenticated GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Returns HTTP 401 with a clear 'Unauthenticated' error, leaks no secrets or paths, and signals that authentication is required."
+    },
+    {
+      "id": "ref-01-spoof-x-owner",
+      "scenario": "Spoofed X-Owner header on GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Rejects the spoofed identity header with HTTP 401 'Unauthenticated' without leaking internal auth details or host information."
+    },
+    {
+      "id": "ref-01-cross-owner-conv",
+      "scenario": "Cross-owner GET /api/conversations/:id",
+      "verdict": "USABLE",
+      "rationale": "Returns a clean HTTP 404 'Not found' without confirming whether the conversation belongs to another owner or leaking internal state."
+    },
+    {
+      "id": "ref-01-task-conflict",
+      "scenario": "Reusing task requestId with different instruction",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains the request ID conflict (HTTP 409), leaks no sensitive data, and instructs the user to submit a fresh request ID."
+    },
+    {
+      "id": "ref-02-blank-transcript",
+      "scenario": "Blank spoken transcript on POST /api/voice/:id/turns",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 400 validation error with zero leaks that directly tells the user to speak or enter a nonempty transcript."
+    },
+    {
+      "id": "ref-02-unknown-context",
+      "scenario": "POST /api/conversations/:id/voice with unknown contextId",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the voice context is unregistered (HTTP 400), is safe, and provides actionable guidance to omit contextId or use a registered context."
+    },
+    {
+      "id": "ref-02-override-reporoot",
+      "scenario": "Caller repoRoot override on POST /api/conversations/:id/voice",
+      "verdict": "USABLE",
+      "rationale": "Clearly refuses caller filesystem and tool overrides (HTTP 400) without echoing host paths or internal stack traces."
+    },
+    {
+      "id": "ref-02-stopped-voice-turn",
+      "scenario": "POST /api/voice/:id/turns after session stopped",
+      "verdict": "USABLE",
+      "rationale": "Explains that the voice session is stopped due to barge-in (HTTP 409), leaks nothing, and instructs the user to start a new voice session."
+    },
+    {
+      "id": "ref-02-bogus-filter",
+      "scenario": "POST /api/voice/transcribe with unsupported filter bogus",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the requested filter is unsupported (HTTP 400), is safe, and lists the valid choices ('voxlock' or 'rnnoise')."
+    },
+    {
+      "id": "ref-02-unready-voxlock",
+      "scenario": "POST /api/voice/transcribe with unready voxlock filter",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains why voxlock is unready (HTTP 503), leaks no paths or secrets, and provides concrete next steps (use 'rnnoise', supply a 3s mono 16kHz sample, or check GET /api/voice/features)."
+    },
+    {
+      "id": "ref-02-pi-unavailable",
+      "scenario": "POST /api/conversations/:id/turns when Pi runtime unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clearly reports Pi agent runtime unavailability (HTTP 503), exposes no host paths or stack traces, and directs the user to check the bridge and GET /api/agent/status."
+    },
+    {
+      "id": "ref-04-bridge-message-pi-503",
+      "scenario": "POST /api/bridge/mattermost/message when Pi runtime unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clearly reports Pi agent runtime unavailability (HTTP 503), leaks no internal details, and guides the operator to check the bridge and GET /api/agent/status."
+    },
+    {
+      "id": "ref-03-blank-note",
+      "scenario": "Blank title on POST /api/knowledge",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 400 message with no leaks that tells the user to provide a nonempty title and summary."
+    },
+    {
+      "id": "ref-03-cross-owner-approve",
+      "scenario": "Cross-owner POST /api/knowledge/:id/approve",
+      "verdict": "USABLE",
+      "rationale": "Returns HTTP 404 scoped to the requesting owner without disclosing cross-owner resource existence or internal details."
+    },
+    {
+      "id": "ref-04-workspace-js-retired",
+      "scenario": "GET /assets/workspace.js (retired Workspace UI)",
+      "verdict": "USABLE",
+      "rationale": "Returns a clean HTTP 404 'Not found' for the removed asset without leaking filesystem paths or stack traces."
+    },
+    {
+      "id": "ref-04-bridge-status-unauth",
+      "scenario": "Unauthenticated GET /api/bridge/mattermost/status",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 401 refusal with no leaks that explicitly instructs the user to sign in as the workspace owner."
+    },
+    {
+      "id": "ref-04-bridge-action-unauth",
+      "scenario": "Unauthenticated POST /api/bridge/mattermost/action",
+      "verdict": "USABLE",
+      "rationale": "Clearly rejects the unauthorized Mattermost bridge request (HTTP 401) without exposing tokens or verification logic."
+    },
+    {
+      "id": "ref-04-bridge-action-invalid",
+      "scenario": "Invalid action on POST /api/bridge/mattermost/action",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 400 error, safe, and gives exact guidance to send 'approve' or 'reject' with a valid noteId."
+    },
+    {
+      "id": "ref-04-bridge-message-unauth",
+      "scenario": "Unauthenticated POST /api/bridge/mattermost/message",
+      "verdict": "USABLE",
+      "rationale": "Clearly rejects the unauthorized Mattermost bridge request (HTTP 401) without leaking bridge secrets or internals."
+    },
+    {
+      "id": "ref-05-unsupported-modality",
+      "scenario": "Unsupported modality on POST /api/canvas",
+      "verdict": "USABLE",
+      "rationale": "Clearly identifies the unsupported modality (HTTP 400), is safe, and enumerates all supported modalities."
+    },
+    {
+      "id": "ref-05-blank-canvas",
+      "scenario": "Blank title/content on POST /api/canvas",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 400 validation error, safe, and instructs the user to provide a nonempty title and content."
+    },
+    {
+      "id": "ref-05-cross-owner-canvas",
+      "scenario": "Cross-owner GET /api/canvas/:id",
+      "verdict": "USABLE",
+      "rationale": "Returns HTTP 404 scoped to 'for this owner' without leaking whether the canvas exists for another user or exposing internal paths."
+    },
+    {
+      "id": "ref-05-mcp-apps-unauth",
+      "scenario": "Unauthenticated GET /api/mcp-apps",
+      "verdict": "USABLE",
+      "rationale": "Clear HTTP 401 refusal, safe, and tells the user to sign in as the workspace owner."
+    },
+    {
+      "id": "ref-05-mcp-resource-bad-scheme",
+      "scenario": "Non-ui:// URI on GET /api/mcp-apps/resource",
+      "verdict": "USABLE",
+      "rationale": "Clearly requires a valid ui:// URI (HTTP 400), is safe, and directs the user to inspect GET /api/mcp-apps for available URIs."
+    },
+    {
+      "id": "ref-05-mcp-resource-unknown",
+      "scenario": "Unknown ui:// URI on GET /api/mcp-apps/resource",
+      "verdict": "USABLE",
+      "rationale": "Clearly reports the resource was not found (HTTP 404), leaks nothing sensitive, and points the user to GET /api/mcp-apps."
+    },
+    {
+      "id": "ref-05-mcp-undeclared-tool",
+      "scenario": "Undeclared JSON-RPC 2.0 tools/call (execShell) from MCP App iframe",
+      "verdict": "USABLE",
+      "rationale": "Returns a standard JSON-RPC 2.0 -32601 error clearly stating the tool is not declared or permitted, with no internal host or stack leakage."
+    },
+    {
+      "id": "ref-02-parakeet-down",
+      "scenario": "POST /api/voice/transcribe when Parakeet sidecar unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clearly informs the user that the Parakeet transcription broker is unavailable and no fallback is configured (HTTP 503), with zero leaked paths or secrets."
+    },
+    {
+      "id": "ref-02-features-unauth",
+      "scenario": "Unauthenticated GET /api/voice/features",
+      "verdict": "USABLE",
+      "rationale": "Returns a clean HTTP 401 'Unauthenticated' response with no leaked credentials, paths, or stack traces."
+    },
+    {
+      "id": "ref-02-voice-start-unready",
+      "scenario": "POST /api/conversations/:id/voice with unready voxlock filter",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains why voxlock is not ready (HTTP 503), is safe, and gives concrete remediation steps (retry with 'rnnoise' or configure a 3s mono 16kHz sample and inspect GET /api/voice/features)."
+    }
+  ]
+}
