@@ -191,3 +191,49 @@
     (is (= 200 (:status (server/route (req :get "/canvas" {} nil)))))
     (is (= 200 (:status (server/route (req :get "/assets/mcp-app-host.js" {} nil)))))
     (is (= 200 (:status (server/route (req :get "/assets/canvas.js" {} nil)))))))
+
+(defn- assert-single-header-chrome [body]
+  (is (every? #(str/includes? body %)
+              ["util-bar" "id='verMeta' hidden" "id='promoteBtn' hidden"
+               "<details class='source-toggle'" "<summary>Source</summary>" "<pre class='source-pre'"]))
+  (is (not (str/includes? body "id='appTitle'")))
+  (is (not (str/includes? body "class='bar'")))
+  (is (= 1 (count (re-seq #"</script>" body)))))
+
+(deftest mcp-apps-awp-single-header-diagram-and-slides
+  (testing "ui://diagram/main serves strict CSP, single-header chrome, Source toggle, and SVG flowchart parser"
+    (let [res (get-authed "alice" "/api/mcp-apps/resource" "uri=ui://diagram/main")
+          body (:body res)]
+      (is (= 200 (:status res)))
+      (is (= "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;"
+             (get-in res [:headers "Content-Security-Policy"])))
+      (assert-single-header-chrome body)
+      (is (every? #(str/includes? body %) ["parseMermaid" "viewBox" "tspan" "flowchart"]))))
+
+  (testing "ui://slides/main serves strict CSP, 16:9 stage, embedded mermaid renderer, and Arrow keyboard nav"
+    (let [res (get-authed "alice" "/api/mcp-apps/resource" "uri=ui://slides/main")
+          body (:body res)]
+      (is (= 200 (:status res)))
+      (is (= "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;"
+             (get-in res [:headers "Content-Security-Policy"])))
+      (assert-single-header-chrome body)
+      (is (every? #(str/includes? body %)
+                  ["slide-stage" "ArrowLeft" "ArrowRight" "Prev" "Next" "KipinaDiagram"]))))
+
+  (testing "ui://canvas/main and ui://audio-transform/main use single-header chrome"
+    (doseq [uri ["ui://canvas/main" "ui://audio-transform/main"]]
+      (assert-single-header-chrome (:body (get-authed "alice" "/api/mcp-apps/resource" (str "uri=" uri)))))))
+
+(deftest voice-page-awp-canvas-header
+  (let [root (:body (server/route (req :get "/" {} nil)))
+        voice (:body (server/route (req :get "/voice" {} nil)))
+        dock-pos (str/index-of voice "class=\"voice-dock\"")
+        filter-pos (str/index-of voice "id=\"inputFilterSelect\"")
+        badge-pos (str/index-of voice "id=\"filterReadinessBadge\"")]
+    (is (= root voice))
+    (is (every? #(str/includes? voice %)
+                ["LIVE RESPONSE" "MCP APP" "id=\"voiceMcpHost\""
+                 "id=\"filterReadinessBadge\"" "id=\"inputFilterSelect\""]))
+    (is (not (str/includes? voice "id=\"voiceFlow\"")))
+    (is (and dock-pos filter-pos badge-pos (< dock-pos filter-pos) (< dock-pos badge-pos)))))
+

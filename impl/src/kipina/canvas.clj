@@ -93,7 +93,9 @@
   (let [modality (trim-text (:modality payload))
         title (trim-text (:title payload))
         content (trim-text (:content payload))
-        conv-id (blank->nil (:conversationId payload))]
+        conv-id (or (blank->nil (:conversationId payload))
+                    (blank->nil (:sourceConversationId payload)))
+        summary (or (blank->nil (:summary payload)) "Initial transform")]
     (cond
       (not (contains? modality-uris modality))
       {:status 400
@@ -110,14 +112,15 @@
             :resource-uri (get modality-uris modality)
             :title title
             :content content
-            :conv-id conv-id}})))
+            :conv-id conv-id
+            :summary summary}})))
 
 (defn- insert-canvas-created! [{:keys [owner id spec now]}]
   (db/exec! (str "INSERT INTO canvases(id,owner_id,conversation_id,modality,resource_uri,title,"
                  "current_version,created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,?)")
             id owner (:conv-id spec) (:modality spec) (:resource-uri spec) (:title spec) now now)
   (db/exec! "INSERT INTO canvas_versions(canvas_id,version,content,summary,created_at) VALUES(?,1,?,?,?)"
-            id (:content spec) "Initial transform" now)
+            id (:content spec) (:summary spec) now)
   (append-event! {:owner owner
                   :aggregate-id id
                   :event-type "CanvasCreated"

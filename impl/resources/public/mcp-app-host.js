@@ -203,7 +203,9 @@ window.KipinaMcpHost = (() => {
     const res = await window.Kipina.apiFetch(url);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new Error(body.error || `Unable to load MCP App (${res.status}).`);
+      const err = new Error(body.error || `Unable to load MCP App (${res.status}).`);
+      err.status = res.status;
+      throw err;
     }
     return res.text();
   }
@@ -253,8 +255,11 @@ window.KipinaMcpHost = (() => {
 
   function showMountError(state, err, onError) {
     if (state.destroyed) return;
+    if (onError) {
+      onError(err);
+      return;
+    }
     state.container.appendChild(buildErrorEl(err.message || "MCP App load failed."));
-    if (onError) onError(err);
   }
 
   function mount(container, options = {}) {

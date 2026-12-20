@@ -42,7 +42,7 @@ async function assertCanvasTurn(vsId, convId, transcript, expectedModality) {
   assert.equal(turn.json?.presentation?.modality, expectedModality, `must return ${expectedModality} presentation`);
   const persisted = await req("GET", `/api/canvas/${turn.json.canvas.id}`, ALICE);
   assert.equal(persisted.status, 200, "auto-created canvas must persist in SQLite");
-  assert.equal(persisted.json?.sourceConversationId, convId, "canvas must link sourceConversationId");
+  assert.equal(persisted.json?.conversationId, convId, "canvas must link conversationId");
 }
 
 async function checkVoiceAutoPresentation() {

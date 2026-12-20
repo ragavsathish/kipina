@@ -9,6 +9,7 @@
 (def ^:dynamic *agent-token* nil)
 
 (def ^:private runtime-name "pi")
+(def ^:private allowed-presentation-modalities #{"diagram" "slides" "canvas"})
 (def ^:private max-model-chars 120)
 (def ^:private connect-timeout-secs 3)
 (def ^:private health-timeout-secs 3)
@@ -156,17 +157,40 @@
    :contextId (when (and (string? contextId) (not (str/blank? contextId)))
                 contextId)})
 
+(defn- trimmed-nonblank [value]
+  (when (string? value)
+    (let [trimmed (str/trim value)]
+      (when-not (str/blank? trimmed) trimmed))))
+
+(defn- normalize-presentation-modality [value]
+  (when (or (string? value) (keyword? value))
+    (let [normalized (str/trim (str/lower-case (name value)))]
+      (when (contains? allowed-presentation-modalities normalized)
+        normalized))))
+
+(defn- sanitize-presentation [raw]
+  (when (map? raw)
+    (let [modality (normalize-presentation-modality (:modality raw))
+          title (trimmed-nonblank (:title raw))
+          content (trimmed-nonblank (:content raw))]
+      (when (and modality title content)
+        {:modality modality
+         :title title
+         :content content}))))
+
 (defn- parse-turn-success [parsed]
-  (let [reply-text (:reply parsed)]
+  (let [reply-text (:reply parsed)
+        presentation (sanitize-presentation (:presentation parsed))]
     (when (and (string? reply-text) (not (str/blank? reply-text)))
-      {:ok true
-       :reply (str/trim reply-text)
-       :provider runtime-name
-       :model (sanitize-model (:model parsed))
-       :filesUsed (sanitize-files-used (:filesUsed parsed))
-       :toolCalls (if (sequential? (:toolCalls parsed))
-                    (vec (:toolCalls parsed))
-                    [])})))
+      (cond-> {:ok true
+               :reply (str/trim reply-text)
+               :provider runtime-name
+               :model (sanitize-model (:model parsed))
+               :filesUsed (sanitize-files-used (:filesUsed parsed))
+               :toolCalls (if (sequential? (:toolCalls parsed))
+                            (vec (:toolCalls parsed))
+                            [])}
+        presentation (assoc :presentation presentation)))))
 
 (defn reply! [turn]
   (if-not (configured?)

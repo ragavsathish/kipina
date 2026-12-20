@@ -26,7 +26,7 @@
   const heardText = el("heardText");
   const replyText = el("replyText");
   const filesUsed = el("filesUsed");
-  const voiceFlow = el("voiceFlow");
+  const canvasHeadline = el("canvasHeadline");
   const liveExchange = el("liveExchange");
   const filterSelect = el("inputFilterSelect");
   const filterBadge = el("filterReadinessBadge");
@@ -44,6 +44,20 @@
   const voiceMcpHost = el("voiceMcpHost");
   const closeVoiceMcpBtn = el("closeVoiceMcpBtn");
   let activeVoiceMcp = null;
+  let canvasSource = "none";
+
+  const DEFAULT_FLOW_ARTIFACT = {
+    title: "Interactive canvas",
+    modality: "diagram",
+    resourceUri: "ui://diagram/main",
+    content: "flowchart TD\n  Voice[Voice] --> Kipina[Kipinä]\n  Kipina --> Wait[Waiting for response]",
+  };
+  const MODALITY_URIS = {
+    diagram: "ui://diagram/main",
+    slides: "ui://slides/main",
+    canvas: "ui://canvas/main",
+    audio_transform: "ui://audio-transform/main",
+  };
 
   const FILTER_LABELS = { voxlock: "VoxLock", rnnoise: "RNNoise" };
 
@@ -119,9 +133,6 @@
     dockHeadline.textContent = headline;
     pulseOrb.classList.toggle("listening", phase === "LISTENING");
     phaseDot.className = "status-dot" + dotKindForPhase(phase);
-    el("nodeVoice").classList.toggle("active", phase === "LISTENING");
-    el("nodeCore").classList.toggle("active", phase === "THINKING");
-    el("nodeReply").classList.toggle("active", phase === "SPEAKING");
   }
 
   function setAlert(msg, kind = "") {
@@ -222,11 +233,8 @@
 
   async function hydrateOnAuth() {
     await loadVoiceFeatures();
-    try {
-      await loadDiagnostics();
-    } catch (_err) {
-      // Auth banner handles unauthenticated state without requesting mic access.
-    }
+    await loadDiagnostics().catch(() => {});
+    await hydrateMainCanvas();
   }
 
   async function resolveConversationId() {
@@ -269,7 +277,6 @@
   }
 
   function renderExchange(data, fallbackTranscript) {
-    voiceFlow.style.display = "none";
     liveExchange.style.display = "flex";
     heardText.textContent = data.transcript || fallbackTranscript;
     replyText.textContent = data.reply || "";
@@ -295,6 +302,7 @@
       throw new Error(msg);
     }
     renderExchange(json, transcript);
+    maybeAutoMountCanvas(json);
     return json.reply || "";
   }
 
@@ -614,33 +622,148 @@
     return `Loaded ${count} audio diagnostic summaries.`;
   });
 
-  function closeVoiceCanvas() {
-    if (activeVoiceMcp) {
-      activeVoiceMcp.destroy();
-      activeVoiceMcp = null;
-    }
-    if (voiceMcpHost) {
-      voiceMcpHost.style.display = "none";
-      voiceMcpHost.innerHTML = "";
-    }
+  function resolveResourceUri(artifact) {
+    if (artifact && artifact.resourceUri) return artifact.resourceUri;
+    return MODALITY_URIS[artifact && artifact.modality] || "ui://diagram/main";
+  }
+
+  function setCanvasHeadline(title) {
+    if (canvasHeadline) canvasHeadline.textContent = title || "Interactive canvas";
+  }
+
+  function destroyActiveMcp() {
+    if (!activeVoiceMcp) return;
+    activeVoiceMcp.destroy();
+    activeVoiceMcp = null;
+  }
+
+  function svgFallbackNode(tag, attrs, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach((k) => node.setAttribute(k, String(attrs[k])));
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function buildUnauthFlowSvg() {
+    const svg = svgFallbackNode("svg", {
+      class: "unauth-flow-svg",
+      viewBox: "0 0 280 220",
+      role: "img",
+      "aria-label": "Voice to Kipinä waiting for unlock",
+    });
+    const labels = ["Voice", "Kipinä", "Waiting for response"];
+    labels.forEach((label, i) => {
+      const y = 14 + i * 74;
+      svg.appendChild(svgFallbackNode("rect", {
+        x: 36, y, width: 208, height: 44, rx: 8,
+        fill: "var(--surface-raised)", stroke: "var(--border-strong)",
+      }));
+      svg.appendChild(svgFallbackNode("text", {
+        x: 140, y: y + 26, "text-anchor": "middle",
+        fill: "var(--text)", "font-size": "12.5",
+      }, label));
+      if (i < labels.length - 1) {
+        svg.appendChild(svgFallbackNode("line", {
+          x1: 140, y1: y + 44, x2: 140, y2: y + 70,
+          stroke: "var(--accent)", "stroke-width": "1.8",
+        }));
+      }
+    });
+    return svg;
+  }
+
+  function renderUnauthFallback() {
+    if (!voiceMcpHost) return;
+    destroyActiveMcp();
+    canvasSource = "unauth";
+    setCanvasHeadline("Interactive canvas");
     if (closeVoiceMcpBtn) closeVoiceMcpBtn.style.display = "none";
+    const wrap = document.createElement("div");
+    wrap.className = "unauth-canvas-fallback";
+    const note = document.createElement("p");
+    note.className = "unauth-canvas-note";
+    note.textContent = "Unlock workspace above to mount the live sandboxed MCP App.";
+    wrap.append(buildUnauthFlowSvg(), note);
+    voiceMcpHost.textContent = "";
+    voiceMcpHost.appendChild(wrap);
+  }
+
+  function handleMountError(err) {
+    if (err && err.status === 401) {
+      renderUnauthFallback();
+      return;
+    }
+    setAlert((err && err.message) || "Unable to mount MCP App.", "error");
+  }
+
+  function mountVoiceArtifact(artifact, source = "turn") {
+    if (!voiceMcpHost || !window.KipinaMcpHost) return;
+    destroyActiveMcp();
+    canvasSource = source;
+    const resourceUri = resolveResourceUri(artifact);
+    const payload = Object.assign({}, artifact, { resourceUri });
+    setCanvasHeadline(payload.title || "Interactive canvas");
+    if (closeVoiceMcpBtn) {
+      closeVoiceMcpBtn.style.display = source === "turn" ? "inline-flex" : "none";
+    }
+    activeVoiceMcp = window.KipinaMcpHost.mount(voiceMcpHost, {
+      resourceUri,
+      artifact: payload,
+      onCommand: (_tool, data, ok) => {
+        if (ok) setAlert(data.message || "Canvas command saved.", "ok");
+      },
+      onError: handleMountError,
+    });
+  }
+
+  function maybeAutoMountCanvas(data) {
+    const visual = data && (data.canvas || data.presentation);
+    if (!visual || !visual.content) return;
+    mountVoiceArtifact(visual, "turn");
+  }
+
+  async function fetchJsonOrUnauth(url) {
+    const res = await apiFetch(url);
+    if (res.status === 401) return { unauth: true, data: null };
+    if (!res.ok) return { unauth: false, data: null };
+    return { unauth: false, data: await res.json().catch(() => null) };
+  }
+
+  async function fetchLatestSavedCanvas() {
+    const list = await fetchJsonOrUnauth("/api/canvas");
+    if (list.unauth) return { unauth: true };
+    const latest = (list.data && list.data.canvases || [])[0];
+    if (!latest || !latest.id) return { detail: null };
+    const detail = await fetchJsonOrUnauth(`/api/canvas/${encodeURIComponent(latest.id)}`);
+    if (detail.unauth) return { unauth: true };
+    return { detail: detail.data };
+  }
+
+  function canHydrateMainCanvas() {
+    return Boolean(voiceMcpHost) && canvasSource !== "turn" && canvasSource !== "saved";
+  }
+
+  async function hydrateMainCanvas() {
+    if (!canHydrateMainCanvas()) return;
+    try {
+      const { unauth, detail } = await fetchLatestSavedCanvas();
+      if (unauth) {
+        renderUnauthFallback();
+        return;
+      }
+      if (detail && detail.content) mountVoiceArtifact(detail, "saved");
+      else mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
+    } catch (_err) {
+      mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
+    }
+  }
+
+  function closeVoiceCanvas() {
+    mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
   }
 
   function currentReplyText() {
     return (replyText.textContent || heardText.textContent || "").trim();
-  }
-
-  function mountVoiceArtifact(artifact) {
-    closeVoiceCanvas();
-    voiceMcpHost.style.display = "block";
-    if (closeVoiceMcpBtn) closeVoiceMcpBtn.style.display = "inline-flex";
-    activeVoiceMcp = window.KipinaMcpHost.mount(voiceMcpHost, {
-      resourceUri: artifact.resourceUri,
-      artifact,
-      onCommand: (_tool, data, ok) => {
-        if (ok) setAlert(data.message || "Canvas command saved.", "ok");
-      },
-    });
   }
 
   async function openVoiceTransform(modality) {

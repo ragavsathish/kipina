@@ -53,25 +53,13 @@
       <section class="live-canvas" aria-label="Live voice response">
         <div class="canvas-head">
           <div>
-            <div class="eyebrow">Live response</div>
+            <div class="eyebrow">LIVE RESPONSE</div>
             <h2 class="canvas-title" id="canvasHeadline">Interactive canvas</h2>
           </div>
-          <div class="filter-controls">
-            <span class="filter-badge" id="filterReadinessBadge">VoxLock · UNKNOWN</span>
-            <select id="inputFilterSelect" class="filter-select" aria-label="Input audio filter">
-              <option value="voxlock">VoxLock</option>
-              <option value="rnnoise">RNNoise</option>
-            </select>
-          </div>
+          <span class="mcp-app-badge" id="mcpAppBadge">MCP APP</span>
         </div>
 
-        <div class="voice-flow" id="voiceFlow">
-          <div class="flow-node" id="nodeVoice">Voice</div>
-          <div class="flow-arrow">↓</div>
-          <div class="flow-node" id="nodeCore">Kipinä</div>
-          <div class="flow-arrow">↓</div>
-          <div class="flow-node" id="nodeReply">Waiting for response</div>
-        </div>
+        <div id="voiceMcpHost" class="voice-mcp-host" aria-label="Live sandboxed MCP App"></div>
 
         <div id="liveExchange" style="display:none;flex-direction:column;gap:12px">
           <div class="voice-transcript-box">
@@ -88,7 +76,6 @@
             <button type="button" class="btn compact-btn" data-voice-transform="canvas">Canvas</button>
             <button type="button" class="btn ghost compact-btn" id="closeVoiceMcpBtn" style="display:none">Close canvas</button>
           </div>
-          <div id="voiceMcpHost" class="voice-mcp-host" style="display:none"></div>
         </div>
 
         <div class="canvas-footer">
@@ -114,26 +101,38 @@
       </section>
 
       <section class="voice-dock" aria-label="Voice controls">
-        <div class="voice-dock-left">
-          <div class="pulse-orb" id="pulseOrb" aria-hidden="true">
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-              <circle cx="24" cy="24" r="11" stroke-opacity="0.35"/>
-              <path d="M24 3v5M24 40v5M3 24h5M40 24h5M9.15 9.15l3.54 3.54M35.31 35.31l3.54 3.54M38.85 9.15l-3.54 3.54M12.69 35.31l-3.54 3.54M15.96 4.58l1.91 4.62M30.13 38.8l1.91 4.62M4.58 32.04l4.62-1.91M38.8 17.87l4.62-1.91M4.58 15.96l4.62 1.91M38.8 30.13l4.62 1.91M15.96 43.42l1.91-4.62M30.13 9.2l1.91-4.62"/>
-            </svg>
-            <span>K</span>
+        <div class="voice-dock-main">
+          <div class="voice-dock-left">
+            <div class="pulse-orb" id="pulseOrb" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <circle cx="24" cy="24" r="11" stroke-opacity="0.35"/>
+                <path d="M24 3v5M24 40v5M3 24h5M40 24h5M9.15 9.15l3.54 3.54M35.31 35.31l3.54 3.54M38.85 9.15l-3.54 3.54M12.69 35.31l-3.54 3.54M15.96 4.58l1.91 4.62M30.13 38.8l1.91 4.62M4.58 32.04l4.62-1.91M38.8 17.87l4.62-1.91M4.58 15.96l4.62 1.91M38.8 30.13l4.62 1.91M15.96 43.42l1.91-4.62M30.13 9.2l1.91-4.62"/>
+              </svg>
+              <span>K</span>
+            </div>
+            <div>
+              <div class="dock-headline" id="dockHeadline">Start when you are ready</div>
+              <div class="dock-sub">Audio stays on this machine</div>
+            </div>
           </div>
-          <div>
-            <div class="dock-headline" id="dockHeadline">Start when you are ready</div>
-            <div class="dock-sub">Audio stays on this machine</div>
+          <div class="voice-dock-right">
+            <span class="dock-divider" aria-hidden="true"></span>
+            <button type="button" class="btn primary" id="mic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+              <span id="micLabel">Start voice</span>
+            </button>
+            <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
           </div>
         </div>
-        <div class="voice-dock-right">
-          <span class="dock-divider" aria-hidden="true"></span>
-          <button type="button" class="btn primary" id="mic">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
-            <span id="micLabel">Start voice</span>
-          </button>
-          <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
+        <div class="voice-dock-footer">
+          <span class="dock-filter-label">Input filter</span>
+          <div class="filter-controls">
+            <span class="filter-badge" id="filterReadinessBadge">VoxLock · UNKNOWN</span>
+            <select id="inputFilterSelect" class="filter-select" aria-label="Input audio filter">
+              <option value="voxlock">VoxLock</option>
+              <option value="rnnoise">RNNoise</option>
+            </select>
+          </div>
         </div>
       </section>
     </div>
