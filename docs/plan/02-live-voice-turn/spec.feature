@@ -114,3 +114,17 @@ Feature: Live voice turn and explicit microphone lifecycle
     Then the browser unlocks both audio capture ("AudioContext") and a reusable Kokoro reply audio element within the click gesture (never on page load), displays payload-free live microphone and stream activity feedback, plays Kokoro replies without premature self-barge-in on playback start, and still honors automatic voice barge-in while speaking
     When an unauthenticated caller, another owner "bob", a stopped voice session, or a caller requesting an unsupported or unready "inputFilter" attempts to open "GET /api/voice/stream"
     Then Kipinä refuses the connection (401 unauthenticated, 404 cross-owner, 409 stopped, 400 unsupported, 503 unready with actionable guidance) without opening a stream or bypassing audio filtering
+
+  @item-02-013
+  Scenario: Voice and workspace turns route through the configured Pi agent runtime with multi-turn context, read-only tool grounding, status reporting, and fail-closed errors
+    Given Kipinä Core has "KIPINA_PI_AGENT_URL" configured pointing to a token-authenticated Pi agent bridge (using "KIPINA_PI_AGENT_TOKEN")
+    When an authenticated owner "alice" reads "GET /api/agent/status"
+    Then Kipinä returns configured true, runtime "pi", ready status, and model metadata without disclosing tokens, API keys, or host filesystem paths
+    When an unauthenticated caller calls "GET /api/agent/status"
+    Then Kipinä refuses the request with 401
+    When "alice" sends a typed turn in a workspace conversation and then speaks a follow-up turn in an active voice session on the same conversation
+    Then Kipinä Core forwards the bounded conversation history, modality ("text" or "voice"), and message to the Pi agent bridge with "X-Pi-Agent-Token"
+    And Kipinä returns a real Pi-generated conversational reply (not echoing the user's message), records it in the same durable conversation with "provider" set to "pi" and "model" metadata, and returns cited relative "filesUsed" when a server-registered read-only voice context is bound without ever accepting caller-supplied "repoRoot" or "tools" overrides
+    When the configured Pi agent bridge is unavailable or returns an upstream failure while "alice" submits a typed or spoken turn
+    Then Kipinä fails closed with 503 and actionable guidance (naming runtime "pi") without silently echoing the prompt or recording a fabricated assistant reply
+
