@@ -64,18 +64,23 @@
     (.write out body)
     (.flush out)))
 
-(defn- send-scripted-events! [out]
+(defn- send-scripted-events! [out empty-mode?]
   (write-ws-text! out {:type "ready" :inputFilter "rnnoise" :turnDetector "LocalSmartTurnAnalyzerV3"})
   (write-ws-text! out {:type "vad" :state "speaking"})
   (write-ws-text! out {:type "turn_complete" :phase "thinking" :turnDetector "LocalSmartTurnAnalyzerV3"})
-  (write-ws-text! out {:type "transcript"
-                       :text "live ws ok"
-                       :provider "parakeet"
-                       :inputFilter "rnnoise"
-                       :turnDetector "LocalSmartTurnAnalyzerV3"
-                       :filterMetrics {:latencyMs 3.3 :suppressionDb 6.1 :droppedChunks 0}}))
+  (if empty-mode?
+    (write-ws-text! out {:type "transcript_empty"
+                         :inputFilter "rnnoise"
+                         :turnDetector "LocalSmartTurnAnalyzerV3"
+                         :filterMetrics {:latencyMs 4.7 :suppressionDb 9.2 :droppedChunks 1}})
+    (write-ws-text! out {:type "transcript"
+                         :text "live ws ok"
+                         :provider "parakeet"
+                         :inputFilter "rnnoise"
+                         :turnDetector "LocalSmartTurnAnalyzerV3"
+                         :filterMetrics {:latencyMs 3.3 :suppressionDb 6.1 :droppedChunks 0}})))
 
-(defn- send-ws-stream! [out hdrs received]
+(defn- send-ws-stream! [out hdrs received empty-mode?]
   (reset! received hdrs)
   (let [accept (ws-accept-key (get hdrs "sec-websocket-key"))]
     (.write out (.getBytes (str "HTTP/1.1 101 Switching Protocols\r\n"
@@ -84,10 +89,10 @@
                                 "Sec-WebSocket-Accept: " accept "\r\n\r\n")
                            StandardCharsets/UTF_8))
     (.flush out)
-    (send-scripted-events! out)
+    (send-scripted-events! out empty-mode?)
     (Thread/sleep 250)))
 
-(defn- serve-ws-loop! [^ServerSocket srv received]
+(defn- serve-ws-loop! [^ServerSocket srv received empty-mode]
   (try
     (while (not (.isClosed srv))
       (with-open [sock (.accept srv)]
@@ -95,16 +100,18 @@
           (let [out (.getOutputStream sock)]
             (if (str/includes? line " /api/features")
               (send-features-json! out)
-              (send-ws-stream! out headers received))))))
+              (send-ws-stream! out headers received @empty-mode))))))
     (catch Exception _ nil)))
 
 (defn- start-ws-echo-sidecar []
   (let [srv (ServerSocket. 0 10 (InetAddress/getByName "127.0.0.1"))
-        received (atom nil)]
+        received (atom nil)
+        empty-mode (atom false)]
     {:server srv
      :port (.getLocalPort srv)
      :headers received
-     :worker (future (serve-ws-loop! srv received))}))
+     :empty-mode empty-mode
+     :worker (future (serve-ws-loop! srv received empty-mode))}))
 
 (defn- collect-ws-messages [uri]
   (let [queue (LinkedBlockingQueue.)
@@ -166,11 +173,28 @@
       (is (nil? (auth/owner (stream-req {} "token=alice-ws-tok"))))
       (is (= "alice" (auth/owner (stream-req {"upgrade" "websocket"} "token=alice-ws-tok")))))))
 
-(defn- assert-live-diagnostics [vs-id latest]
+(defn- assert-live-diagnostics [vs-id expected latest]
   (is (= vs-id (:voiceSessionId latest)))
-  (is (= 3.3 (:latencyMs latest)))
-  (is (= 6.1 (:suppressionDb latest)))
-  (is (= 0 (:droppedChunks latest))))
+  (is (= (:latencyMs expected) (:latencyMs latest)))
+  (is (= (:suppressionDb expected) (:suppressionDb latest)))
+  (is (= (:droppedChunks expected) (:droppedChunks latest))))
+
+(defn- stream-url [port vs-id]
+  (str "ws://127.0.0.1:" port "/api/voice/stream?voiceSessionId=" vs-id "&inputFilter=rnnoise&token=alice-ws-tok"))
+
+(defn- run-bridge-case! [echo port spec]
+  (reset! (:empty-mode echo) (:empty? spec))
+  (let [vs-id ((:start-vs! spec) "rnnoise")
+        msgs (collect-ws-messages (stream-url port vs-id))
+        final-msg (nth msgs 3)]
+    (is (= ["ready" "vad" "turn_complete" (:final-type spec)] (map :type msgs)))
+    (is (= "LocalSmartTurnAnalyzerV3" (:turnDetector final-msg)))
+    (when (:empty? spec)
+      (is (nil? (:text final-msg)))
+      (is (= "rnnoise" (:inputFilter final-msg))))
+    (is (= "sidecar-test-token" (get @(:headers echo) "x-voice-sidecar-token")))
+    ((:stop-vs! spec) vs-id)
+    (assert-live-diagnostics vs-id (:expected spec) ((:latest-diag spec)))))
 
 (defn verify-live-bridge! [start-vs! stop-vs! latest-diag]
   (let [echo (start-ws-echo-sidecar)
@@ -184,15 +208,16 @@
                   voice-proxy/*sidecar-token* "sidecar-test-token"]
           (let [srv (server/start! 0)
                 port (:local-port (meta srv))
-                vs-id (start-vs! "rnnoise")
-                url (str "ws://127.0.0.1:" port "/api/voice/stream?voiceSessionId=" vs-id "&inputFilter=rnnoise&token=alice-ws-tok")]
+                base {:start-vs! start-vs! :stop-vs! stop-vs! :latest-diag latest-diag}]
             (reset! http-stop srv)
-            (let [msgs (collect-ws-messages url)]
-              (is (= ["ready" "vad" "turn_complete" "transcript"] (map :type msgs)))
-              (is (= "LocalSmartTurnAnalyzerV3" (:turnDetector (nth msgs 3))))
-              (is (= "sidecar-test-token" (get @(:headers echo) "x-voice-sidecar-token")))
-              (stop-vs! vs-id)
-              (assert-live-diagnostics vs-id (latest-diag))))))
+            (run-bridge-case! echo port (assoc base
+                                               :empty? false
+                                               :final-type "transcript"
+                                               :expected {:latencyMs 3.3 :suppressionDb 6.1 :droppedChunks 0}))
+            (run-bridge-case! echo port (assoc base
+                                               :empty? true
+                                               :final-type "transcript_empty"
+                                               :expected {:latencyMs 4.7 :suppressionDb 9.2 :droppedChunks 1})))))
       (finally
         (when-let [stop-fn @http-stop] (stop-fn :timeout 200))
         (.close ^ServerSocket (:server echo))))))

@@ -1,5 +1,7 @@
 (() => {
-  const { initTheme, initAuthBanner, getBearerToken, apiFetch, esc, createPcmStreamer, playSpeech, stopSpeech } = window.Kipina;
+  const { initTheme, initAuthBanner, getBearerToken, apiFetch, esc, unlockAudio, createPcmStreamer, playSpeech, stopSpeech } = window.Kipina;
+  const ECHO_GUARD_MS = 400;
+  const EMPTY_TRANSCRIPT_HINT = "No speech recognized — still listening";
   let streamWs = null;
   let streaming = false;
   let currentPhase = "READY";
@@ -8,11 +10,9 @@
   let selectedFilter = "voxlock";
   let readiness = {};
   let lastFilterMetrics = null;
-  const pcmStreamer = createPcmStreamer({
-    onChunk(buf) {
-      if (streamWs && streamWs.readyState === WebSocket.OPEN) streamWs.send(buf);
-    },
-  });
+  let playbackStartedAt = 0;
+  let detachReplyEnded = null;
+  let lastLevelPct = -1;
 
   const el = (id) => document.getElementById(id);
   const phaseLabel = el("phaseLabel");
@@ -30,8 +30,59 @@
   const filterSelect = el("inputFilterSelect");
   const filterBadge = el("filterReadinessBadge");
   const diagList = el("diagnosticsList");
+  const streamStatusPill = el("streamStatusPill");
+  const streamStatusDot = el("streamStatusDot");
+  const streamStatusLabel = el("streamStatusLabel");
+  const vadStatusPill = el("vadStatusPill");
+  const micLevelMeter = el("micLevelMeter");
+  const micLevelFill = el("micLevelFill");
+  const micLevelPct = el("micLevelPct");
 
   const FILTER_LABELS = { voxlock: "VoxLock", rnnoise: "RNNoise" };
+
+  const allPresent = (...els) => els.every(Boolean);
+
+  function setStreamStatus(label, kind = "idle") {
+    if (!allPresent(streamStatusPill, streamStatusDot, streamStatusLabel)) return;
+    const dotClass = kind === "ready" ? "" : ` ${kind}`;
+    const pillClass = kind === "idle" ? "" : ` ${kind}`;
+    streamStatusLabel.textContent = label;
+    streamStatusDot.className = "status-dot" + dotClass;
+    streamStatusPill.className = "activity-pill" + pillClass;
+  }
+
+  function setVadIndicator(state) {
+    if (!vadStatusPill) return;
+    if (state === "speaking") {
+      vadStatusPill.textContent = "VAD: speaking";
+      vadStatusPill.className = "activity-pill speaking";
+      return;
+    }
+    if (state === "echo-guard") {
+      vadStatusPill.textContent = "VAD: echo guard";
+      vadStatusPill.className = "activity-pill warn";
+      return;
+    }
+    vadStatusPill.textContent = "VAD: quiet";
+    vadStatusPill.className = "activity-pill";
+  }
+
+  function setMicLevel(level) {
+    if (!allPresent(micLevelMeter, micLevelFill, micLevelPct)) return;
+    const pct = Math.max(0, Math.min(100, Math.round((Number(level) || 0) * 100)));
+    if (pct === lastLevelPct) return;
+    lastLevelPct = pct;
+    micLevelMeter.setAttribute("aria-valuenow", String(pct));
+    micLevelFill.style.width = `${pct}%`;
+    micLevelPct.textContent = `${pct}%`;
+  }
+
+  const pcmStreamer = createPcmStreamer({
+    onChunk(buf) {
+      if (streamWs && streamWs.readyState === WebSocket.OPEN) streamWs.send(buf);
+    },
+    onLevel: setMicLevel,
+  });
 
   async function postJson(url, body) {
     const res = await apiFetch(url, {
@@ -239,17 +290,52 @@
     }
   }
 
+  function clearReplyEnded() {
+    if (detachReplyEnded) {
+      detachReplyEnded();
+      detachReplyEnded = null;
+    }
+  }
+
+  function handleReplyEnded() {
+    detachReplyEnded = null;
+    playbackStartedAt = 0;
+    setVadIndicator("quiet");
+    if (currentPhase === "SPEAKING") returnToIdleOrListening("Start when you are ready");
+  }
+
+  function attachReplyEnded(audio) {
+    clearReplyEnded();
+    playbackStartedAt = Date.now();
+    audio.addEventListener("ended", handleReplyEnded, { once: true });
+    detachReplyEnded = () => audio.removeEventListener("ended", handleReplyEnded);
+  }
+
+  function handlePlaybackFailure(err) {
+    clearReplyEnded();
+    playbackStartedAt = 0;
+    const detail = err?.name === "NotAllowedError"
+      ? "Browser blocked audio playback — click Start voice to re-enable replies."
+      : (err?.message || "Kokoro speech playback failed.");
+    setAlert(`Reply ready, but audio playback failed: ${detail}`, "error");
+    returnToIdleOrListening("Reply ready (Kokoro speech unavailable)");
+  }
+
   async function speakReply(reply) {
     if (!reply) {
       returnToIdleOrListening("Start when you are ready");
       return;
     }
+    playbackStartedAt = 0;
     setPhase("SPEAKING", "Speaking reply with Kokoro...");
     try {
-      const audio = await playSpeech(reply);
-      audio.onended = () => returnToIdleOrListening("Start when you are ready");
-    } catch (_err) {
-      returnToIdleOrListening("Reply ready (Kokoro speech unavailable)");
+      const audio = await playSpeech(reply, { onStart: attachReplyEnded });
+      if (!audio) {
+        clearReplyEnded();
+        playbackStartedAt = 0;
+      }
+    } catch (err) {
+      handlePlaybackFailure(err);
     }
   }
 
@@ -267,22 +353,50 @@
     streamWs = null;
     try { pcmStreamer.stop(); } catch (_e) {}
     if (ws && ws.readyState < WebSocket.CLOSING) ws.close();
+    setStreamStatus("Stream idle", "idle");
+    setVadIndicator("quiet");
+    setMicLevel(0);
     micBtn.textContent = "Start voice";
   }
 
+  function shouldIgnoreEchoVad() {
+    if (currentPhase !== "SPEAKING" || playbackStartedAt <= 0) return false;
+    return Date.now() - playbackStartedAt < ECHO_GUARD_MS;
+  }
+
   async function handleVadSpeaking() {
+    if (shouldIgnoreEchoVad()) {
+      setVadIndicator("echo-guard");
+      return;
+    }
+    setVadIndicator("speaking");
     if (currentPhase === "SPEAKING" && sessionId) {
+      clearReplyEnded();
+      playbackStartedAt = 0;
       stopSpeech();
+      setPhase("LISTENING", "Listening...");
       try { await postJson(`/api/voice/${encodeURIComponent(sessionId)}/barge-in`, {}); } catch (_e) {}
+      return;
     }
     setPhase("LISTENING", "Listening...");
   }
 
+  function handleEmptyTranscript(msg) {
+    captureFilterMetrics(msg.filterMetrics);
+    setVadIndicator("quiet");
+    setAlert(EMPTY_TRANSCRIPT_HINT, "");
+    returnToIdleOrListening(EMPTY_TRANSCRIPT_HINT);
+  }
+
   async function handleStreamTranscript(msg) {
     const text = (msg.text || "").trim();
-    if (!text) return;
+    if (!text) {
+      handleEmptyTranscript(msg);
+      return;
+    }
     captureFilterMetrics(msg.filterMetrics);
     const usedFilter = msg.inputFilter || selectedFilter;
+    setVadIndicator("quiet");
     setAlert(`Parakeet (${msg.model || "parakeet"}, ${usedFilter}) transcribed cleanly.`, "ok");
     try {
       const reply = await submitTranscript(text);
@@ -293,16 +407,31 @@
     }
   }
 
+  function handleVadEvent(msg) {
+    if (msg.state === "speaking") return void handleVadSpeaking();
+    if (msg.state === "quiet") setVadIndicator("quiet");
+  }
+
+  function handleStreamError(msg) {
+    setStreamStatus("Stream error", "danger");
+    setAlert(msg.error || "Voice stream error.", "error");
+    returnToIdleOrListening("Start when you are ready");
+  }
+
+  const STREAM_EVENT_HANDLERS = {
+    ready: () => setStreamStatus("Stream ready", "ready"),
+    vad: handleVadEvent,
+    turn_complete: () => setPhase("THINKING", "End of turn detected — transcribing with Parakeet..."),
+    transcript_empty: handleEmptyTranscript,
+    transcript: handleStreamTranscript,
+    error: handleStreamError,
+  };
+
   function handleStreamEvent(raw) {
     let msg;
     try { msg = JSON.parse(raw); } catch (_e) { return; }
-    if (msg.type === "vad" && msg.state === "speaking") return void handleVadSpeaking();
-    if (msg.type === "turn_complete") return void setPhase("THINKING", "End of turn detected — transcribing with Parakeet...");
-    if (msg.type === "transcript") return void handleStreamTranscript(msg);
-    if (msg.type === "error") {
-      setAlert(msg.error || "Voice stream error.", "error");
-      returnToIdleOrListening("Start when you are ready");
-    }
+    const handler = msg && STREAM_EVENT_HANDLERS[msg.type];
+    if (handler) handler(msg);
   }
 
   function openVoiceSocket(sid) {
@@ -313,6 +442,7 @@
       ws.onopen = () => { opened = true; resolve(ws); };
       ws.onmessage = (e) => { if (typeof e.data === "string") handleStreamEvent(e.data); };
       ws.onerror = () => {
+        setStreamStatus("Stream error", "danger");
         if (!opened) reject(new Error("Unable to open voice stream WebSocket."));
         else setAlert("Voice stream connection interrupted.", "error");
       };
@@ -325,14 +455,20 @@
   }
 
   async function beginHandsFreeStream() {
+    clearReplyEnded();
+    playbackStartedAt = 0;
     stopSpeech();
+    unlockAudio();
     setAlert("");
+    setStreamStatus("Stream connecting", "warn");
     try {
       const sid = await ensureVoiceSession();
       await openVoiceSocket(sid);
       await pcmStreamer.start();
       streaming = true;
       micBtn.textContent = "Send turn now";
+      setStreamStatus("Stream ready", "ready");
+      setVadIndicator("quiet");
       setPhase("LISTENING", "Hands-free listening — speak naturally (Silero VAD + Smart Turn v3)");
     } catch (err) {
       stopLocalStream();
@@ -364,6 +500,8 @@
   micBtn.onclick = () => (streaming ? flushCurrentTurn() : beginHandsFreeStream());
 
   stopBtn.onclick = async () => {
+    clearReplyEnded();
+    playbackStartedAt = 0;
     stopSpeech();
     stopLocalStream();
     if (sessionId) {

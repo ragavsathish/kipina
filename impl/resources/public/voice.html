@@ -72,6 +72,21 @@
         </div>
       </div>
 
+      <div class="activity-strip" id="voiceActivity" aria-label="Live stream and microphone activity">
+        <span class="activity-pill" id="streamStatusPill">
+          <span class="status-dot idle" id="streamStatusDot"></span>
+          <span id="streamStatusLabel">Stream idle</span>
+        </span>
+        <span class="activity-pill" id="vadStatusPill">VAD: quiet</span>
+        <div class="level-meter-wrap" aria-label="Microphone input level (in-memory only)">
+          <span class="level-label">Mic</span>
+          <div class="level-track" role="meter" id="micLevelMeter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="level-fill" id="micLevelFill"></div>
+          </div>
+          <span class="level-pct" id="micLevelPct">0%</span>
+        </div>
+      </div>
+
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
         <div id="filesUsed" style="font-size:12px;color:var(--text-muted)">Cited files: none yet</div>
         <div id="voiceAlert" role="alert" class="alert-msg" style="margin:0"></div>

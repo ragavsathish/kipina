@@ -1,0 +1,30 @@
+{
+  "cycle": "24",
+  "approved": true,
+  "regen_scope": "C2-slice-02-voice-playback-and-empty-turn-recovery",
+  "ratification_scope": "slices-01-02-03",
+  "source_repo": "ragavsathish/kipina",
+  "source_commit": "9b3a0ea8d6ba5e5116872fc23bf4340c71f6e9c0",
+  "controller_repo": "ragavsathish/loyly",
+  "controller_commit": "609846c5778cd6fc3034872b9c28a6f076a20c1b",
+  "slices": [
+    "01-owner-session-task-core",
+    "02-live-voice-turn",
+    "03-personal-knowledge-capture"
+  ],
+  "item_count": 28,
+  "runtime_pins": {
+    "builder_image": "loyly-builder-clj:latest@sha256:b8c8f6cfddda7598328885039b96b8c5a9cdbdaa8450afedbc84fece37936bca",
+    "clojure": "1.12.0",
+    "pipecat_ai": "1.19.0",
+    "voxlock_package": "voxlock[pipecat]==1.1.0",
+    "voxlock_model_repo": "arbazsiddiqui/voxlock",
+    "voxlock_model_revision": "a50f4e1d109301d4b6f61dec57ebb1a61e7d8f03"
+  },
+  "models": {
+    "builder": "pro",
+    "grader": "flash",
+    "blind_reviewer": "flash",
+    "evidence_auditor": "flash"
+  }
+}

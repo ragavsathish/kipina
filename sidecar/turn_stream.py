@@ -321,6 +321,14 @@ class TurnStreamSession:
             return
         text = str(result.get("text") or "").strip()
         if not text:
+            self._emit(
+                {
+                    "type": "transcript_empty",
+                    "inputFilter": self.input_filter,
+                    "turnDetector": TURN_DETECTOR_NAME,
+                    "filterMetrics": metrics,
+                }
+            )
             return
         self._emit(
             {

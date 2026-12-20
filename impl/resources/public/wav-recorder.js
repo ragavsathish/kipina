@@ -112,11 +112,84 @@ window.Kipina = (() => {
     return new Blob([buf], { type: "audio/wav" });
   }
 
-  function teardownAudio(nodes) {
+  const SILENT_WAV_DATA_URI =
+    "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA==";
+  let sharedAudioCtx = null;
+  let sharedPlaybackEl = null;
+  let activeAudio = null;
+  let activeObjectUrl = null;
+  let detachActiveEnded = null;
+  let speechSeq = 0;
+
+  function getAudioContextCtor() {
+    return window.AudioContext || window.webkitAudioContext || null;
+  }
+
+  function unlockAudioContext() {
+    const Ctor = getAudioContextCtor();
+    if (!Ctor) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+      sharedAudioCtx = new Ctor();
+    }
+    if (sharedAudioCtx.state === "suspended" && typeof sharedAudioCtx.resume === "function") {
+      Promise.resolve(sharedAudioCtx.resume()).catch(() => {});
+    }
+    return sharedAudioCtx;
+  }
+
+  function ensurePlaybackElement() {
+    if (!sharedPlaybackEl) {
+      sharedPlaybackEl = new Audio();
+      sharedPlaybackEl.preload = "auto";
+    }
+    return sharedPlaybackEl;
+  }
+
+  function settlePrimedAudio(audio, primSeq) {
+    if (speechSeq !== primSeq || activeAudio === audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.muted = false;
+  }
+
+  function unlockPlayback() {
+    const audio = ensurePlaybackElement();
+    const primSeq = speechSeq;
+    audio.muted = true;
+    audio.src = SILENT_WAV_DATA_URI;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise.then(
+        () => settlePrimedAudio(audio, primSeq),
+        () => { if (speechSeq === primSeq && activeAudio !== audio) audio.muted = false; }
+      );
+    } else {
+      audio.muted = false;
+    }
+    return audio;
+  }
+
+  function unlockAudio() {
+    unlockAudioContext();
+    unlockPlayback();
+  }
+
+  function computeRms(samples) {
+    if (!samples.length) return 0;
+    let sumSq = 0;
+    for (let i = 0; i < samples.length; i++) sumSq += samples[i] * samples[i];
+    return Math.sqrt(sumSq / samples.length);
+  }
+
+  function closeIfOpen(ctx) {
+    if (ctx && ctx.state !== "closed") ctx.close();
+  }
+
+  function teardownAudio(nodes, closeCtx = true) {
     if (nodes.processor) nodes.processor.disconnect();
     if (nodes.source) nodes.source.disconnect();
     if (nodes.stream) nodes.stream.getTracks().forEach((t) => t.stop());
-    if (nodes.ctx) nodes.ctx.close();
+    if (closeCtx) closeIfOpen(nodes.ctx);
     nodes.processor = null;
     nodes.source = null;
     nodes.stream = null;
@@ -131,7 +204,7 @@ window.Kipina = (() => {
       async start() {
         chunks = [];
         nodes.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        nodes.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        nodes.ctx = new (getAudioContextCtor())();
         nodes.source = nodes.ctx.createMediaStreamSource(nodes.stream);
         nodes.processor = nodes.ctx.createScriptProcessor(4096, 1, 1);
         nodes.processor.onaudioprocess = (e) => {
@@ -142,7 +215,7 @@ window.Kipina = (() => {
       },
       stop() {
         const rate = nodes.ctx ? nodes.ctx.sampleRate : 16000;
-        teardownAudio(nodes);
+        teardownAudio(nodes, true);
         const total = chunks.reduce((n, c) => n + c.length, 0);
         const merged = new Float32Array(total);
         let pos = 0;
@@ -160,12 +233,24 @@ window.Kipina = (() => {
     return merged;
   }
 
-  function createPcmStreamer({ onChunk }) {
+  async function resolveStreamContext() {
+    const ctx = sharedAudioCtx && sharedAudioCtx.state !== "closed"
+      ? sharedAudioCtx
+      : unlockAudioContext();
+    if (!ctx) throw new Error("Web Audio API is unavailable in this browser.");
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      await ctx.resume();
+    }
+    return ctx;
+  }
+
+  function createPcmStreamer({ onChunk, onLevel }) {
     const chunkSamples = 1024;
     const nodes = { ctx: null, stream: null, processor: null, source: null };
     let pending = new Int16Array(0);
 
     function handleSamples(floatSamples, srcRate) {
+      if (onLevel) onLevel(Math.min(1, computeRms(floatSamples) * 4));
       pending = appendInt16(pending, floatToInt16(downsample(floatSamples, srcRate, 16000)));
       while (pending.length >= chunkSamples) {
         const slice = pending.slice(0, chunkSamples);
@@ -180,7 +265,7 @@ window.Kipina = (() => {
         nodes.stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
         });
-        nodes.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        nodes.ctx = await resolveStreamContext();
         nodes.source = nodes.ctx.createMediaStreamSource(nodes.stream);
         nodes.processor = nodes.ctx.createScriptProcessor(1024, 1, 1);
         nodes.processor.onaudioprocess = (e) => {
@@ -190,36 +275,80 @@ window.Kipina = (() => {
         nodes.processor.connect(nodes.ctx.destination);
       },
       stop() {
-        teardownAudio(nodes);
+        teardownAudio(nodes, nodes.ctx !== sharedAudioCtx);
         pending = new Int16Array(0);
+        if (onLevel) onLevel(0);
       },
     };
   }
 
-  let activeAudio = null;
-
-  function stopSpeech() {
+  function clearActivePlayback() {
+    if (detachActiveEnded) {
+      detachActiveEnded();
+      detachActiveEnded = null;
+    }
     if (activeAudio) {
       activeAudio.pause();
+      activeAudio.currentTime = 0;
       activeAudio = null;
+    }
+    if (activeObjectUrl) {
+      URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = null;
     }
   }
 
-  async function playSpeech(text) {
+  function stopSpeech() {
+    speechSeq += 1;
+    clearActivePlayback();
+  }
+
+  async function readSpeechError(res) {
+    try {
+      const data = await res.json();
+      const message = typeof data?.error === "string" ? data.error.trim() : "";
+      if (message) return message;
+    } catch (_err) {
+      // Fall back to HTTP status error.
+    }
+    return `Speech synthesis unavailable (HTTP ${res.status})`;
+  }
+
+  async function startPlaybackBlob(blob, seq, onStart) {
+    const url = URL.createObjectURL(blob);
+    const audio = ensurePlaybackElement();
+    audio.muted = false;
+    audio.src = url;
+    activeAudio = audio;
+    activeObjectUrl = url;
+    const onEnded = () => {
+      if (activeObjectUrl === url) clearActivePlayback();
+    };
+    detachActiveEnded = () => audio.removeEventListener("ended", onEnded);
+    audio.addEventListener("ended", onEnded, { once: true });
+    if (typeof onStart === "function") onStart(audio);
+    try {
+      await audio.play();
+      return seq === speechSeq ? audio : null;
+    } catch (err) {
+      if (activeObjectUrl === url) clearActivePlayback();
+      throw err;
+    }
+  }
+
+  async function playSpeech(text, opts = {}) {
     stopSpeech();
+    const seq = speechSeq;
     const res = await apiFetch("/api/voice/speech", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ input: text }),
     });
-    if (!res.ok) throw new Error("Speech synthesis unavailable");
+    if (seq !== speechSeq) return null;
+    if (!res.ok) throw new Error(await readSpeechError(res));
     const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    activeAudio = audio;
-    audio.onended = () => URL.revokeObjectURL(url);
-    await audio.play();
-    return audio;
+    if (seq !== speechSeq) return null;
+    return startPlaybackBlob(blob, seq, opts.onStart);
   }
 
   return {
@@ -228,6 +357,7 @@ window.Kipina = (() => {
     getBearerToken,
     apiFetch,
     esc,
+    unlockAudio,
     createWavRecorder,
     createPcmStreamer,
     playSpeech,

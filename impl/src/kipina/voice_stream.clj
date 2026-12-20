@@ -48,10 +48,13 @@
      (str ws-base "/api/stream?inputFilter=" (encode-param input-filter)
           "&voiceSessionId=" (encode-param voice-session-id)))))
 
+(def ^:private metrics-event-types #{"transcript" "transcript_empty"})
+
 (defn- record-transcript-metrics! [voice-session-id raw-text]
   (try
     (let [parsed (json/parse-string raw-text true)]
-      (when (and (= "transcript" (:type parsed)) (map? (:filterMetrics parsed)))
+      (when (and (contains? metrics-event-types (:type parsed))
+                 (map? (:filterMetrics parsed)))
         (voice/record-session-metrics! voice-session-id (:filterMetrics parsed))))
     (catch Exception _ nil)))
 

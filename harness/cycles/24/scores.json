@@ -1,0 +1,21 @@
+{
+  "cycle": "24",
+  "score": "28/28",
+  "passed": 28,
+  "total": 28,
+  "passRate": 1,
+  "bySlice": {
+    "01-owner-session-task-core": {
+      "passed": 12,
+      "total": 12
+    },
+    "02-live-voice-turn": {
+      "passed": 12,
+      "total": 12
+    },
+    "03-personal-knowledge-capture": {
+      "passed": 4,
+      "total": 4
+    }
+  }
+}

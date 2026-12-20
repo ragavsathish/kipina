@@ -1,0 +1,75 @@
+{
+  "item-01-008": {
+    "itemId": "item-01-008",
+    "userGoal": "Reuse requestId \"req-1\" with a different instruction (\"Deploy to staging\")",
+    "httpStatus": 409,
+    "body": {
+      "error": "Request ID req-1 was already used with different input. Submit a fresh request ID for new work.",
+      "offers": [
+        "AdmitTask"
+      ]
+    }
+  },
+  "item-02-005": {
+    "itemId": "item-02-005",
+    "userGoal": "Submit a blank whitespace-only spoken transcript (\"   \") to an active voice session",
+    "httpStatus": 400,
+    "body": {
+      "error": "Speak or enter a nonempty transcript before sending."
+    }
+  },
+  "item-02-004": {
+    "itemId": "item-02-004",
+    "userGoal": "Submit another spoken turn to a voice session after stopping it with reason \"barge-in\"",
+    "httpStatus": 409,
+    "body": {
+      "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  "item-02-010-unsupported": {
+    "itemId": "item-02-010",
+    "userGoal": "Start a voice session requesting unsupported input audio filter \"krisp-unsupported\"",
+    "httpStatus": 400,
+    "body": {
+      "error": "Input filter krisp-unsupported is not supported; choose voxlock or rnnoise."
+    }
+  },
+  "item-02-012-stopped-stream": {
+    "itemId": "item-02-012",
+    "userGoal": "Open continuous voice WebSocket stream (GET /api/voice/stream) for an already-stopped voice session",
+    "httpStatus": 409,
+    "body": {
+      "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  "item-02-010-unready": {
+    "itemId": "item-02-010",
+    "userGoal": "Start a voice session with inputFilter \"voxlock\" while VoxLock enrollment sample is missing/unready",
+    "httpStatus": 503,
+    "body": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features.",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  },
+  "item-03-003": {
+    "itemId": "item-03-003",
+    "userGoal": "Capture a knowledge note with a blank whitespace-only title (\"   \")",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a nonempty title and summary to capture a knowledge note."
+    }
+  }
+}

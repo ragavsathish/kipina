@@ -232,11 +232,60 @@ class VoiceStreamTest(test_pipecat_voice.SidecarTestBase):
         asyncio.run(session.process_pcm(_pcm_frame(2000, 2048)))
         asyncio.run(session.handle_control(b'{"type":"flush"}'))
         self.assertEqual([e for e in events if e["type"] == "transcript"], [])
+        empty_events = [e for e in events if e["type"] == "transcript_empty"]
+        self.assertEqual(len(empty_events), 1)
+        self._assert_empty_event(empty_events[0], "rnnoise")
         asyncio.run(session.process_pcm(_pcm_frame(2000, 2048)))
         asyncio.run(session.handle_control(b'{"type":"flush"}'))
         transcripts = [e for e in events if e["type"] == "transcript"]
         self.assertEqual(len(transcripts), 1)
         self.assertEqual(transcripts[0]["text"], "flushed ok")
+
+    def _assert_empty_event(self, event: dict[str, object], expected_filter: str) -> None:
+        self.assertEqual(
+            set(event.keys()),
+            {"type", "inputFilter", "turnDetector", "filterMetrics"},
+        )
+        self.assertEqual(event["type"], "transcript_empty")
+        self.assertEqual(event["inputFilter"], expected_filter)
+        self.assertEqual(event["turnDetector"], "LocalSmartTurnAnalyzerV3")
+        metrics = event["filterMetrics"]
+        assert isinstance(metrics, dict)
+        self.assertIsInstance(metrics["latencyMs"], (int, float))
+        self.assertIsInstance(metrics["suppressionDb"], (int, float))
+        self.assertEqual(metrics["droppedChunks"], 0)
+
+    def test_stream_empty_transcript_emits_metrics_without_logging(self) -> None:
+        _register_fake_vad_and_turn()
+        raw_marker = "secret-empty-marker"
+        turn_stream.register_stream_hooks(
+            transcribe_fn=lambda _wav, _cfg: {
+                "text": "   \t  ",
+                "provider": "parakeet",
+                "model": "parakeet-tdt-0.6b-v3",
+                "debug": raw_marker,
+            }
+        )
+        stdout_buf, stderr_buf = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+            sock, head, reader, rfile = _open_stream_ws(self.sidecar_port, "?inputFilter=rnnoise")
+            try:
+                self.assertIn(b"101 Switching Protocols", head)
+                self.assertEqual(self._read_json(reader)["type"], "ready")
+                sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, _pcm_frame(2000, 2048)))
+                sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, _pcm_frame(0, 4096)))
+                self.assertEqual(self._read_json(reader), {"type": "vad", "state": "speaking"})
+                self.assertEqual(self._read_json(reader), {"type": "vad", "state": "quiet"})
+                self.assertEqual(self._read_json(reader)["type"], "turn_complete")
+                empty_evt = self._read_json(reader)
+                sock.sendall(_masked_ws_frame(ws_proto.OP_CLOSE, b""))
+            finally:
+                rfile.close()
+                sock.close()
+        self._assert_empty_event(empty_evt, "rnnoise")
+        logged = stdout_buf.getvalue() + stderr_buf.getvalue()
+        self.assertNotIn(raw_marker, logged)
+        self.assertNotIn("transcript_empty", logged)
 
     def test_ws_proto_rejects_oversized_frame_and_replies_pong(self) -> None:
         oversized = _masked_ws_frame(ws_proto.OP_BINARY, b"x" * (ws_proto.MAX_FRAME_BYTES + 1))

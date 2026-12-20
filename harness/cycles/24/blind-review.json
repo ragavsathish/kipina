@@ -1,0 +1,47 @@
+{
+  "cycle": "24",
+  "reviews": [
+    {
+      "item": "item-01-008",
+      "verdict": "USABLE",
+      "nextActionInferred": "Submit the new instruction with a new, unused requestId (AdmitTask).",
+      "notes": "Clearly states that requestId req-1 was already used with different input (HTTP 409) and specifies submitting a fresh request ID for new work."
+    },
+    {
+      "item": "item-02-005",
+      "verdict": "USABLE",
+      "nextActionInferred": "Speak or enter a nonempty transcript and submit it again.",
+      "notes": "Clearly tells the user to provide a nonempty transcript before sending (HTTP 400)."
+    },
+    {
+      "item": "item-02-004",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) before submitting further spoken turns.",
+      "notes": "Clearly states the voice session is stopped due to barge-in (HTTP 409) and instructs starting a new voice session."
+    },
+    {
+      "item": "item-02-010-unsupported",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start the voice session using a supported input filter: voxlock or rnnoise.",
+      "notes": "Clearly explains that krisp-unsupported is not supported (HTTP 400) and lists the exact supported filter options."
+    },
+    {
+      "item": "item-02-012-stopped-stream",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start a new voice session (StartVoiceSession) and open the stream for that new session.",
+      "notes": "Clearly explains the session is stopped due to barge-in (HTTP 409) and directs the user to start a new voice session."
+    },
+    {
+      "item": "item-02-010-unready",
+      "verdict": "USABLE",
+      "nextActionInferred": "Start the voice session with ready filter rnnoise, or configure a valid 3-second mono 16kHz voice sample/model and check GET /api/voice/features.",
+      "notes": "Clearly explains voxlock is unready because the enrollment sample is missing or invalid (HTTP 503) and provides both an immediate ready alternative and setup/diagnostic steps."
+    },
+    {
+      "item": "item-03-003",
+      "verdict": "USABLE",
+      "nextActionInferred": "Enter a nonempty title (along with a summary) and resubmit the knowledge note.",
+      "notes": "Clearly states that a nonempty title and summary are required to capture a knowledge note (HTTP 400)."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "cycle": "24",
+  "decision": "accepted",
+  "acceptedBy": "operator",
+  "acceptedAt": "2026-12-20T07:03:00Z",
+  "candidateSha256": "35dd0e5e9289f34a3608ad840b20e27bfd10a7f3bbcaf19c5cd5c5cfa59a9158",
+  "score": "28/28 (100% across Slices 01-03)",
+  "blindReview": "7/7 USABLE",
+  "evidenceAudit": "CLEAN",
+  "notes": "Promoted Cycle 24 browser gesture-unlocked AudioContext + reusable Kokoro Audio playback, 400ms echo-safe barge-in guard, payload-free transcript_empty recovery with persisted filterMetrics, and live mic/VAD activity strip on /voice."
+}
