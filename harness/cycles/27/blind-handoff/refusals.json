@@ -1,0 +1,165 @@
+[
+  {
+    "id": "ref-01-unauth-workspace",
+    "scenario": "Unauthenticated GET /api/workspace",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "id": "ref-01-spoofed-header",
+    "scenario": "Spoofed X-Owner header on GET /api/workspace",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "id": "ref-02-agent-status-unauth",
+    "scenario": "Unauthenticated GET /api/agent/status",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "id": "ref-01-cross-owner-conversation",
+    "scenario": "Cross-owner GET /api/conversations/:id",
+    "httpStatus": 404,
+    "body": {
+      "error": "Not found"
+    }
+  },
+  {
+    "id": "ref-02-cross-owner-voice-stream",
+    "scenario": "Cross-owner WebSocket upgrade GET /api/voice/stream",
+    "httpStatus": 404,
+    "body": {
+      "error": "Voice session not found"
+    }
+  },
+  {
+    "id": "ref-01-task-conflict",
+    "scenario": "Reusing task requestId with different instruction",
+    "httpStatus": 409,
+    "body": {
+      "error": "Request ID req-1 was already used with different input. Submit a fresh request ID for new work.",
+      "offers": [
+        "AdmitTask"
+      ]
+    }
+  },
+  {
+    "id": "ref-01-cancel-completed-task",
+    "scenario": "Cancel already completed task via POST /api/tasks/:id/cancel",
+    "httpStatus": 409,
+    "body": {
+      "error": "Task already completed"
+    }
+  },
+  {
+    "id": "ref-02-stopped-voice-turn",
+    "scenario": "Spoken turn on stopped voice session",
+    "httpStatus": 409,
+    "body": {
+      "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  {
+    "id": "ref-02-caller-override",
+    "scenario": "Start voice session with caller repoRoot and tools overrides",
+    "httpStatus": 400,
+    "body": {
+      "error": "Caller filesystem and tool overrides are not allowed"
+    }
+  },
+  {
+    "id": "ref-02-unsupported-filter",
+    "scenario": "Start voice session with unsupported inputFilter",
+    "httpStatus": 400,
+    "body": {
+      "error": "Input filter bogusfilter is not supported; choose voxlock or rnnoise."
+    }
+  },
+  {
+    "id": "ref-02-blank-transcript",
+    "scenario": "Submit blank spoken transcript",
+    "httpStatus": 400,
+    "body": {
+      "error": "Speak or enter a nonempty transcript before sending."
+    }
+  },
+  {
+    "id": "ref-03-blank-note",
+    "scenario": "Capture knowledge note with blank title",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a nonempty title and summary to capture a knowledge note."
+    }
+  },
+  {
+    "id": "ref-05-unsupported-modality",
+    "scenario": "Create canvas with unsupported modality",
+    "httpStatus": 400,
+    "body": {
+      "error": "Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform."
+    }
+  },
+  {
+    "id": "ref-05-blank-canvas",
+    "scenario": "Create canvas with blank title and content",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a nonempty title and content to create a canvas."
+    }
+  },
+  {
+    "id": "ref-05-invalid-mcp-uri",
+    "scenario": "Fetch MCP App resource with non-ui:// URI",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."
+    }
+  },
+  {
+    "id": "ref-02-unready-voxlock-transcribe",
+    "scenario": "Transcribe audio with unready voxlock input filter",
+    "httpStatus": 503,
+    "body": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.",
+      "provider": "parakeet",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  },
+  {
+    "id": "ref-02-pi-unavailable-text",
+    "scenario": "Workspace text turn when Pi agent bridge is unavailable",
+    "httpStatus": 503,
+    "body": {
+      "error": "Pi agent runtime is unavailable.",
+      "runtime": "pi",
+      "guidance": "Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+    }
+  },
+  {
+    "id": "ref-02-pi-unavailable-voice",
+    "scenario": "Voice spoken turn when Pi agent bridge is unavailable",
+    "httpStatus": 503,
+    "body": {
+      "error": "Pi agent runtime is unavailable.",
+      "runtime": "pi",
+      "guidance": "Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+    }
+  }
+]

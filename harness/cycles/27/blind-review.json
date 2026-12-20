@@ -1,0 +1,116 @@
+{
+  "cycle": "27",
+  "total": 18,
+  "usable": 18,
+  "unusable": 0,
+  "items": [
+    {
+      "id": "ref-01-unauth-workspace",
+      "scenario": "Unauthenticated GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Clear 401 status and message indicating authentication is required, with no leaked details; terse, though signing in is implied."
+    },
+    {
+      "id": "ref-01-spoofed-header",
+      "scenario": "Spoofed X-Owner header on GET /api/workspace",
+      "verdict": "USABLE",
+      "rationale": "Safely rejects spoofed identity headers with a clean 401 Unauthenticated message and zero internal validation leaks."
+    },
+    {
+      "id": "ref-02-agent-status-unauth",
+      "scenario": "Unauthenticated GET /api/agent/status",
+      "verdict": "USABLE",
+      "rationale": "Clean 401 Unauthenticated response with no leaked paths, tokens, or stack traces; clearly signals that authentication is needed."
+    },
+    {
+      "id": "ref-01-cross-owner-conversation",
+      "scenario": "Cross-owner GET /api/conversations/:id",
+      "verdict": "USABLE",
+      "rationale": "Appropriately returns a safe 404 Not found without disclosing whether another user's conversation exists."
+    },
+    {
+      "id": "ref-02-cross-owner-voice-stream",
+      "scenario": "Cross-owner WebSocket upgrade GET /api/voice/stream",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the voice session was not found (404) without leaking cross-owner existence or internal details."
+    },
+    {
+      "id": "ref-01-task-conflict",
+      "scenario": "Reusing task requestId with different instruction",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains the request ID conflict, leaks nothing, and instructs the user to submit a fresh request ID."
+    },
+    {
+      "id": "ref-01-cancel-completed-task",
+      "scenario": "Cancel already completed task via POST /api/tasks/:id/cancel",
+      "verdict": "USABLE",
+      "rationale": "Clearly explains why cancellation is rejected (task already completed) with an appropriate 409 status and no leaked internals."
+    },
+    {
+      "id": "ref-02-stopped-voice-turn",
+      "scenario": "Spoken turn on stopped voice session",
+      "verdict": "USABLE",
+      "rationale": "Explains why the session stopped (barge-in), leaks nothing, and tells the user to start a new voice session."
+    },
+    {
+      "id": "ref-02-caller-override",
+      "scenario": "Start voice session with caller repoRoot and tools overrides",
+      "verdict": "USABLE",
+      "rationale": "Clearly states that caller filesystem and tool overrides are disallowed without echoing sensitive paths or internal details."
+    },
+    {
+      "id": "ref-02-unsupported-filter",
+      "scenario": "Start voice session with unsupported inputFilter",
+      "verdict": "USABLE",
+      "rationale": "Clearly identifies the invalid filter and tells the user the exact supported options (voxlock or rnnoise), with zero leaks."
+    },
+    {
+      "id": "ref-02-blank-transcript",
+      "scenario": "Submit blank spoken transcript",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe, and directly tells the user to speak or enter a nonempty transcript before sending."
+    },
+    {
+      "id": "ref-03-blank-note",
+      "scenario": "Capture knowledge note with blank title",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe, and specifies the required fields (nonempty title and summary) to create the note."
+    },
+    {
+      "id": "ref-05-unsupported-modality",
+      "scenario": "Create canvas with unsupported modality",
+      "verdict": "USABLE",
+      "rationale": "Clearly identifies the unsupported modality and lists all valid modalities (diagram, slides, canvas, audio_transform)."
+    },
+    {
+      "id": "ref-05-blank-canvas",
+      "scenario": "Create canvas with blank title and content",
+      "verdict": "USABLE",
+      "rationale": "Clear, safe, and explicitly instructs the user to provide a nonempty title and content."
+    },
+    {
+      "id": "ref-05-invalid-mcp-uri",
+      "scenario": "Fetch MCP App resource with non-ui:// URI",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the required ui:// URI scheme and directs the user to GET /api/mcp-apps for valid URIs."
+    },
+    {
+      "id": "ref-02-unready-voxlock-transcribe",
+      "scenario": "Transcribe audio with unready voxlock input filter",
+      "verdict": "USABLE",
+      "rationale": "Explains why voxlock is unready without leaking internals, and gives concrete next steps (use rnnoise, provide a valid 3-second mono 16kHz sample, or inspect GET /api/voice/features)."
+    },
+    {
+      "id": "ref-02-pi-unavailable-text",
+      "scenario": "Workspace text turn when Pi agent bridge is unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the Pi runtime is unavailable, avoids leaking paths or stack traces, and points the user to check the bridge and GET /api/agent/status."
+    },
+    {
+      "id": "ref-02-pi-unavailable-voice",
+      "scenario": "Voice spoken turn when Pi agent bridge is unavailable",
+      "verdict": "USABLE",
+      "rationale": "Clearly states the Pi runtime is unavailable, leaks no internal details, and guides the user to check the bridge and GET /api/agent/status."
+    }
+  ]
+}
