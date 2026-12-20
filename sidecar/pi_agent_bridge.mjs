@@ -18,7 +18,10 @@ const MAX_BODY = 262144;
 const VOICE_SYSTEM_PROMPT = [
   "You are Kipina, a warm, sharp, concise personal voice assistant.",
   "Reply in 1 to 3 natural spoken sentences suitable for text-to-speech.",
-  "Avoid markdown bullets, code fences, or repeating the user's words back."
+  "Avoid markdown bullets, code fences, or repeating the user's words back.",
+  "When the user asks to draw, diagram, visualize, or make slides, append one fenced",
+  "```kipina-visual JSON block {\"modality\":\"diagram\"|\"slides\"|\"canvas\",\"title\":\"...\",\"content\":\"...\"}```",
+  "after your spoken reply (use Mermaid flowchart TD for diagram or --- separated Markdown for slides)."
 ].join(" ");
 
 const TEXT_SYSTEM_PROMPT = [
@@ -263,17 +266,45 @@ function invokePi(prompt, modality, repoRoot) {
   });
 }
 
+const VALID_VISUAL_MODALITIES = new Set(["diagram", "slides", "canvas"]);
+const VISUAL_BLOCK_RE = /```kipina-visual\s*([\s\S]*?)```/i;
+
+function parsePresentationJson(raw) {
+  try {
+    const obj = JSON.parse(raw.trim());
+    const modality = String(obj.modality || "").trim();
+    const title = String(obj.title || "").trim();
+    const content = String(obj.content || "").trim();
+    if (!VALID_VISUAL_MODALITIES.has(modality)) return null;
+    if (!title || !content) return null;
+    return { modality, title, content };
+  } catch {
+    return null;
+  }
+}
+
+function splitVisualFromReply(rawReply) {
+  const match = String(rawReply || "").match(VISUAL_BLOCK_RE);
+  if (!match) return { reply: rawReply, presentation: null };
+  const presentation = parsePresentationJson(match[1]);
+  const cleaned = String(rawReply).replace(VISUAL_BLOCK_RE, "").trim();
+  const fallback = presentation ? `Here is ${presentation.title} on your canvas.` : rawReply;
+  return { reply: cleaned || fallback, presentation };
+}
+
 async function executeTurn(res, payload, message) {
   const modality = payload.modality === "voice" ? "voice" : "text";
   const repoRoot = CONTEXTS.get(String(payload.contextId || "").trim()) || null;
   try {
     const result = await invokePi(buildPrompt(payload.history, message), modality, repoRoot);
+    const split = splitVisualFromReply(result.reply);
     sendJson(res, 200, {
-      reply: result.reply,
+      reply: split.reply,
       provider: "pi",
       model: result.model,
       filesUsed: result.filesUsed,
-      toolCalls: result.toolCalls
+      toolCalls: result.toolCalls,
+      ...(split.presentation ? { presentation: split.presentation } : {})
     });
   } catch (err) {
     sendJson(res, 503, { error: "Pi agent unavailable", runtime: "pi", reason: err.message });

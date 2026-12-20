@@ -115,6 +115,25 @@ function buildSimulatedReply(payload, filesUsed) {
   return `${tag} from Pi ready to help with your request.`;
 }
 
+function buildSimulatedPresentation(message) {
+  const lower = String(message || "").toLowerCase();
+  if (/slide|deck|present/.test(lower)) {
+    return {
+      modality: "slides",
+      title: "Voice Architecture Deck",
+      content: "# Voice Architecture\n- Browser streams 16kHz PCM\n- VoxLock isolates owner voice\n---\n# Pi & MCP Apps\n- Pi answers concisely\n- Visual renders on main canvas"
+    };
+  }
+  if (/diagram|flowchart|architecture|visual/.test(lower)) {
+    return {
+      modality: "diagram",
+      title: "Voice to Pi Flow",
+      content: "flowchart TD\n  Voice[Browser Voice] --> Filter[VoxLock Filter]\n  Filter --> Pi[Pi Agent]\n  Pi --> Canvas[MCP App Canvas]"
+    };
+  }
+  return null;
+}
+
 function respondWithTurn(res, payload, message) {
   const historyCount = Array.isArray(payload.history) ? payload.history.length : 0;
   requests.push({
@@ -123,12 +142,14 @@ function respondWithTurn(res, payload, message) {
     contextId: payload.contextId || null
   });
   const filesUsed = payload.contextId ? findContextFiles(payload.contextId, message) : [];
+  const presentation = payload.modality === "voice" ? buildSimulatedPresentation(message) : null;
   sendJson(res, 200, {
     reply: buildSimulatedReply(payload, filesUsed),
     provider: "pi",
     model: MODEL,
     filesUsed,
-    toolCalls: filesUsed.length ? ["read"] : []
+    toolCalls: filesUsed.length ? ["read"] : [],
+    ...(presentation ? { presentation } : {})
   });
 }
 

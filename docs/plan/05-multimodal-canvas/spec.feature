@@ -46,3 +46,14 @@ Feature: Multi-Modality Understanding & Collaborative Canvas
     When the owner renders the artifact inside "/canvas" or "/voice"'s interactive canvas
     Then the browser mounts the MCP App inside an opaque-origin sandboxed iframe ("sandbox=allow-scripts" without "allow-same-origin"), completes the MCP Apps JSON-RPC 2.0 handshake ("ui/initialize" and single "ui/notifications/tool-result" delivery per mount), syncs Dark/Light theme updates ("ui/notifications/host-context-changed"), and routes only declared owner canvas commands ("saveCanvasEdit", "promoteCanvasInsight") through authenticated Kipinä Core APIs while refusing undeclared tool calls
 
+  @item-05-007
+  Scenario: Main voice screen renders an AWP-grade live MCP App from load, cleans up diagram and slide renderers, and auto-presents Pi voice visuals
+    Given an authenticated owner opens "/" or "/voice" with strict CSP first-party MCP Apps enabled
+    When the page loads before any microphone capture is requested
+    Then the main "Interactive canvas" mounts a live sandboxed MCP App iframe ("sandbox=allow-scripts", "MCP APP" badge, zero duplicate outer/inner title headers, and audio filter selector tucked out of the canvas header) restoring the owner's latest saved visual or rendering the default "Voice -> Kipinä -> Waiting for response" flow via "ui://diagram/main"
+    When "ui://diagram/main" renders a Mermaid flowchart ("flowchart TD" or "flowchart LR" with "id[Label]" nodes and edge labels)
+    Then the SVG strips the "flowchart" directive, honors TD vertical vs LR horizontal layout, unwraps node bracket labels cleanly without right-edge clipping across desktop and 390px mobile, and keeps raw source collapsed behind a "Source" toggle
+    When "ui://slides/main" renders a multi-slide Markdown deck separated by "---"
+    Then the slide stage renders formatted 16:9 HTML headings, bullet lists, inline code/bold, and embedded mermaid blocks (never printing raw "#" or "-" Markdown syntax verbatim) with Prev/Next controls and keyboard ArrowLeft/ArrowRight navigation
+    When the owner speaks a voice turn that asks Pi to visualize, diagram, or present slides and the Pi agent bridge returns a structured "presentation" alongside the spoken reply
+    Then Kipinä persists the presentation as a durable owner canvas artifact linked to the conversation, returns both the concise spoken "reply" and the created "canvas"/"presentation" on "POST /api/voice/:voiceSessionId/turns", and "/voice" mounts that MCP App directly onto the main screen while Kokoro speaks
