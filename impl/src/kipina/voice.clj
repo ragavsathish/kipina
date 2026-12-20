@@ -3,7 +3,8 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [kipina.agent :as agent]
-            [kipina.db :as db])
+            [kipina.db :as db]
+            [kipina.mattermost :as mattermost])
   (:import [java.net URI]
            [java.net.http HttpClient HttpClient$Version HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
            [java.util UUID]))
@@ -85,6 +86,10 @@
   (db/exec! "INSERT INTO turns(conversation_id,role,content,modality) VALUES(?,?,?,?)"
             conversation "assistant" reply "voice"))
 
+(defn- mirror-turn! [result]
+  (mattermost/mirror-voice-turn! result)
+  result)
+
 (defn- offline-spoken! [vs text]
   (let [id (:id vs)
         conversation (:conversation_id vs)
@@ -93,12 +98,13 @@
                 (str "I found relevant information in " (str/join ", " files) ".")
                 (str "I recorded your message: " (subs text 0 (min 450 (count text)))))]
     (persist-voice-turns! conversation text reply)
-    {:voiceSessionId id
-     :conversationId conversation
-     :transcript text
-     :reply reply
-     :filesUsed files
-     :allowedTools allowed}))
+    (mirror-turn!
+     {:voiceSessionId id
+      :conversationId conversation
+      :transcript text
+      :reply reply
+      :filesUsed files
+      :allowedTools allowed})))
 
 (defn- agent-spoken! [vs text]
   (let [id (:id vs)
@@ -116,14 +122,15 @@
                     (:filesUsed res)
                     (files-for context-id text))]
         (persist-voice-turns! conversation text (:reply res))
-        {:voiceSessionId id
-         :conversationId conversation
-         :transcript text
-         :reply (:reply res)
-         :provider (:provider res)
-         :model (:model res)
-         :filesUsed files
-         :allowedTools allowed}))))
+        (mirror-turn!
+         {:voiceSessionId id
+          :conversationId conversation
+          :transcript text
+          :reply (:reply res)
+          :provider (:provider res)
+          :model (:model res)
+          :filesUsed files
+          :allowedTools allowed})))))
 
 (defn spoken! [vs transcript]
   (let [text (str/trim (or transcript ""))]

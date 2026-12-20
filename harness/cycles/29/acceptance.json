@@ -1,0 +1,13 @@
+{
+  "cycle": "29",
+  "decision": "accepted",
+  "accepted_by": "operator",
+  "accepted_at": "2026-12-20T15:14:07Z",
+  "source_commit": "36d591725b30d7b3dc17c6fb2f09e5cb05e93046",
+  "controller_commit": "609846c5778cd6fc3034872b9c28a6f076a20c1b",
+  "candidate_sha256": "bf449ee4e87b9fac8439408aa28ee71e7b96697bc68a46e862bdd1e378149615",
+  "score": "36/36",
+  "blind_review": "29/29 USABLE (0 leaks)",
+  "evidence_audit": "CLEAN",
+  "codescene": "9/9 files 10.00/10.00"
+}

@@ -321,12 +321,24 @@
             (is (nil? (:suppressionDb latest)))))))))
 
 (deftest ui-and-tailscale-auth-checks
-  (testing "AWP-styled workspace, voice, knowledge pages and CSS/JS assets render 200"
-    (is (= 200 (:status (server/route (req :get "/" {} nil)))))
-    (is (= 200 (:status (server/route (req :get "/voice" {} nil)))))
-    (is (= 200 (:status (server/route (req :get "/knowledge" {} nil)))))
-    (is (= 200 (:status (server/route (req :get "/assets/kipina.css" {} nil)))))
-    (is (= 200 (:status (server/route (req :get "/assets/wav-recorder.js" {} nil))))))
+  (testing "ADR-011 root opens Voice directly with Voice/Canvas/Knowledge/Chat nav and retired workspace.js"
+    (let [root (server/route (req :get "/" {} nil))
+          voice-page (server/route (req :get "/voice" {} nil))
+          body (:body root)]
+      (is (= 200 (:status root)))
+      (is (= 200 (:status voice-page)))
+      (is (= (:body voice-page) body))
+      (is (not (.contains ^String body "workspace.js")))
+      (is (not (.contains ^String body "submitTurn")))
+      (is (not (.contains ^String body ">Workspace<")))
+      (is (.contains ^String body "<span>Voice</span>"))
+      (is (.contains ^String body "<span>Canvas</span>"))
+      (is (.contains ^String body "<span>Knowledge</span>"))
+      (is (.contains ^String body "<span>Chat</span>"))
+      (is (= 404 (:status (server/route (req :get "/assets/workspace.js" {} nil)))))
+      (is (= 200 (:status (server/route (req :get "/knowledge" {} nil)))))
+      (is (= 200 (:status (server/route (req :get "/assets/kipina.css" {} nil)))))
+      (is (= 200 (:status (server/route (req :get "/assets/wav-recorder.js" {} nil)))))))
 
   (testing "loopback Tailscale header authenticates and spoofed/public requests are rejected"
     (is (= "alice@example.com"

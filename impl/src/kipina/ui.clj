@@ -1,7 +1,8 @@
 (ns kipina.ui
   (:require [cheshire.core :as j]
             [clojure.java.io :as io]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [kipina.mattermost :as mattermost]))
 
 (defn- tokens-file []
   (io/file (or (not-empty (System/getenv "KIPINA_DESIGN_TOKENS_PATH"))
@@ -47,13 +48,33 @@
                  :when val]
              (str "--" (name k) ":" val (when (number? val) "px") ";")))))
 
+(def ^:private chat-icon-svg
+  "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/></svg>")
+
+(defn- escape-html [value]
+  (-> (str value)
+      (str/replace "&" "&amp;")
+      (str/replace "<" "&lt;")
+      (str/replace ">" "&gt;")
+      (str/replace "\"" "&quot;")
+      (str/replace "'" "&#39;")))
+
+(defn chat-nav-html []
+  (if-let [url (mattermost/chat-url)]
+    (str "<a class=\"btn nav-icon-collapse\" href=\"" (escape-html url)
+         "\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Chat (Mattermost)\" aria-label=\"Chat\">"
+         chat-icon-svg "<span>Chat</span></a>")
+    (str "<span class=\"btn nav-icon-collapse\" aria-disabled=\"true\" title=\"Start Mattermost (--profile chat) to enable Chat\">"
+         chat-icon-svg "<span>Chat</span></span>")))
+
 (defn render-html [resource-path]
-  (str/replace (slurp (io/resource resource-path)) "VAR" (css-vars)))
+  (-> (slurp (io/resource resource-path))
+      (str/replace "CHAT_NAV" (chat-nav-html))
+      (str/replace "VAR" (css-vars))))
 
 (def ^:private asset-types
   {"/assets/kipina.css"      ["public/kipina.css" "text/css; charset=utf-8"]
    "/assets/wav-recorder.js" ["public/wav-recorder.js" "application/javascript; charset=utf-8"]
-   "/assets/workspace.js"    ["public/workspace.js" "application/javascript; charset=utf-8"]
    "/assets/voice.js"        ["public/voice.js" "application/javascript; charset=utf-8"]
    "/assets/knowledge.js"    ["public/knowledge.js" "application/javascript; charset=utf-8"]
    "/assets/mcp-app-host.js" ["public/mcp-app-host.js" "application/javascript; charset=utf-8"]
@@ -66,4 +87,4 @@
      :body (slurp (io/resource res-path))}))
 
 (defn page []
-  (render-html "public/workspace.html"))
+  (render-html "public/voice.html"))

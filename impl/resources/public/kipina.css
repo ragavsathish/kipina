@@ -111,7 +111,7 @@ button { cursor: pointer; }
 .brand-title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; margin: 0; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { font-size: 12px; color: var(--text-muted); margin: 1px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
 
 .status-dot {
   width: 8px;
@@ -178,7 +178,8 @@ button { cursor: pointer; }
 }
 .btn.danger:hover { background: rgba(255, 107, 120, 0.10); border-color: var(--danger); }
 .btn.icon-only { width: 36px; padding: 0; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.btn[aria-disabled="true"]:hover { background: var(--surface); border-color: var(--border); }
 
 /* Workspace Split Shell (AWP v2 Conversation Layout) */
 .workspace-shell {
@@ -560,6 +561,7 @@ details.drawer-card[open] summary {
 }
 .knowledge-hero h1 { margin: 4px 0 6px; font-size: 28px; letter-spacing: -0.02em; }
 .knowledge-hero p { margin: 0; color: var(--text-muted); max-width: 600px; }
+.knowledge-hero-actions { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .count-card {
   min-width: 112px;
   padding: 12px 16px;

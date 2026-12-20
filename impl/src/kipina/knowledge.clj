@@ -1,7 +1,8 @@
 (ns kipina.knowledge
   (:require [cheshire.core :as json]
             [clojure.string :as str]
-            [kipina.db :as db])
+            [kipina.db :as db]
+            [kipina.mattermost :as mattermost])
   (:import [java.util UUID]))
 
 (defn- topics [value]
@@ -24,7 +25,9 @@
       (let [id (str (UUID/randomUUID)) now (str (java.time.Instant/now)) tags (topics (:topics payload))]
         (db/exec! "INSERT INTO knowledge_notes(id,owner_id,title,summary,topics,person,source_conversation_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'proposed',?,?)"
                   id owner title summary (json/generate-string tags) (:person payload) (:conversationId payload) now now)
-        {:status 201 :body (note (first (db/query "SELECT * FROM knowledge_notes WHERE id=?" id)))}))))
+        (let [created (note (first (db/query "SELECT * FROM knowledge_notes WHERE id=?" id)))]
+          (mattermost/post-note-proposal! created)
+          {:status 201 :body created})))))
 
 (defn- includes-query? [note query]
   (or (nil? query)
@@ -58,6 +61,9 @@
 
 (defn get-note [owner id]
   (note (first (db/query "SELECT * FROM knowledge_notes WHERE id=? AND owner_id=?" id owner))))
+
+(defn get-note-by-id [id]
+  (note (first (db/query "SELECT * FROM knowledge_notes WHERE id=?" id))))
 
 (defn transition! [owner id status]
   (if-not (get-note owner id)

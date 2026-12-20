@@ -1,4 +1,4 @@
-(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.agent :as agent] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui] [kipina.canvas :as canvas] [kipina.canvas-ui :as canvas-ui] [kipina.mcp-apps :as mcp-apps]) (:import [java.util UUID]))
+(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.agent :as agent] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui] [kipina.canvas :as canvas] [kipina.canvas-ui :as canvas-ui] [kipina.mcp-apps :as mcp-apps] [kipina.mattermost-routes :as mm-routes]) (:import [java.util UUID]))
 (defn response [status value] {:status status :headers {"Content-Type" "application/json"} :body (j/generate-string value)})
 (defn body [r] (if (:body r) (j/parse-string (slurp (:body r)) true) {}))
 (defn owned [owner table id] (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
@@ -165,6 +165,7 @@
 
 (defn- api-route [r owner]
   (or (agent-route r)
+      (mm-routes/status-route r)
       (voice-direct-route r owner)
       (mcp-apps-route r)
       (let [p (body r)]
@@ -197,6 +198,8 @@
         "Sign in as the workspace owner to capture knowledge notes."
         (str/starts-with? uri "/api/knowledge")
         "Sign in as the workspace owner to search knowledge notes."
+        (= uri "/api/bridge/mattermost/status")
+        "Sign in as the workspace owner to view Mattermost bridge status."
         (= uri "/api/voice/diagnostics")
         "Sign in as the workspace owner to view audio diagnostics."
         (and (re-matches #"/api/conversations/[^/]+/voice" uri) (= method :post))
@@ -211,6 +214,7 @@
     (or (static-route uri)
         (when (and (= uri "/api/voice/offer") (= :post (:request-method r)))
           (voice-routes/offer r (body r)))
+        (mm-routes/bridge-post-route r #(body r))
         (if-let [owner (auth/owner r)]
           (api-route r owner)
           (if (str/starts-with? uri "/api/")

@@ -37,7 +37,8 @@
       (nil? (owned owner "conversations" id))
       (response 404 {:error "Conversation not found"})
       (and context (nil? (get (voice/contexts) context)))
-      (response 400 {:error "Voice context is not registered"})
+      (response 400 {:error "Voice context is not registered."
+                     :guidance "Omit contextId for general voice chat or use a server-registered context."})
       :else
       (let [checked (voice-proxy/validate-input-filter requested-filter)]
         (if (:ok checked)
