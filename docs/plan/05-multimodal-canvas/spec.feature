@@ -50,20 +50,19 @@ Feature: Multi-Modality Understanding & Collaborative Canvas
   Scenario: Main voice screen renders an AWP-grade live MCP App from load, cleans up diagram and slide renderers, and auto-presents Pi voice visuals
     Given an authenticated owner opens "/" or "/voice" with strict CSP first-party MCP Apps enabled
     When the page loads before any microphone capture is requested
-    Then the main "Interactive canvas" mounts a live sandboxed MCP App iframe ("sandbox=allow-scripts", "MCP APP" badge, zero duplicate outer/inner title headers, and audio filter selector tucked out of the canvas header) restoring the owner's latest saved visual or rendering the default "Voice -> Kipinä -> Waiting for response" flow via "ui://diagram/main"
-    When "ui://diagram/main" renders a Mermaid flowchart ("flowchart TD" or "flowchart LR" with "id[Label]" nodes and edge labels)
-    Then the SVG strips the "flowchart" directive, honors TD vertical vs LR horizontal layout, unwraps node bracket labels cleanly without right-edge clipping across desktop and 390px mobile, and keeps raw source collapsed behind a "Source" toggle
+    Then the main "Interactive canvas" mounts a live sandboxed MCP App iframe ("sandbox=allow-scripts", "MCP APP" badge, zero duplicate outer/inner title headers, and audio filter selector tucked out of the canvas header) rendering the clean default "Voice -> Kipinä -> Waiting for response" flow via "ui://diagram/main" and offering a subtle "Last visual" button whenever saved visuals exist (plus "Reset" to return to the clean idle canvas)
+    When "ui://diagram/main" renders a Mermaid flowchart ("flowchart TD" or "flowchart LR" with "id[Label]" nodes and edge labels) or plain-text prose
+    Then the SVG strips the "flowchart" directive, honors TD vertical vs LR horizontal layout, unwraps node bracket labels cleanly without mid-sentence truncation or right-edge clipping across desktop and 390px mobile, and keeps raw source collapsed behind a "Source" toggle
     When "ui://slides/main" renders a multi-slide Markdown deck separated by "---"
     Then the slide stage renders formatted 16:9 HTML headings, bullet lists, inline code/bold, and embedded mermaid blocks (never printing raw "#" or "-" Markdown syntax verbatim) with Prev/Next controls and keyboard ArrowLeft/ArrowRight navigation
     When the owner speaks a voice turn that asks Pi to visualize, diagram, or present slides and the Pi agent bridge returns a structured "presentation" alongside the spoken reply
     Then Kipinä persists the presentation as a durable owner canvas artifact linked to the conversation, returns both the concise spoken "reply" and the created "canvas"/"presentation" on "POST /api/voice/:voiceSessionId/turns", and "/voice" mounts that MCP App directly onto the main screen while Kokoro speaks
 
   @item-05-008
-  Scenario: Main voice screen with MCP App adheres to the AWP visual golden contract across desktop and mobile
-    Given an authenticated owner opens "/" at desktop (1280x800) and mobile (390x844) viewports with no prior saved visuals
-    When the idle voice screen renders against "docs/plan/05-multimodal-canvas/visual-golden.md" and "raw/ux-goldens/awp-v2-client-*.png"
-    Then the single-row header, main Interactive canvas, and single-tier Voice dock all fit cleanly above the fold within the initial viewport with 0px horizontal overflow and 0 clipped navigation controls
-    And the idle "ui://diagram/main" MCP App floats borderlessly inside the Interactive canvas without an inner utility bar, inner card border, or visible Source disclosure, while the idle stream meter is hidden until listening starts and the audio input filter selector ("#inputFilterSelect") and readiness badge ("#filterReadinessBadge") live inside a collapsible drawer below the fold
-    When a saved diagram or slide visual is mounted on "/"
-    Then the compact utility controls ("vN", "Promote insight") and collapsed "Source" disclosure appear without duplicating the host title or causing horizontal clipping across desktop and 390px mobile
-
+  Scenario: Main voice screen with MCP App adheres closely to the AWP visual golden contract across desktop and mobile
+    Given an authenticated owner opens "/" at desktop (1280x800) and mobile (390x844) viewports (both with empty history and when prior saved canvases exist)
+    When the voice screen renders against "docs/plan/05-multimodal-canvas/visual-golden.md" and "raw/ux-goldens/awp-v2-client-*.png"
+    Then the single-row header, 18px-radius gradient Interactive canvas (max-width 1180px), and single-tier Voice dock all fit cleanly above the fold within the initial viewport with 0px horizontal overflow and 0 clipped navigation controls
+    And "/" starts cleanly on the borderless idle "ui://diagram/main" MCP App ("Voice -> Kipinä -> Waiting for response" in AWP neutral surface/border styling, hidden utility bar and Source disclosure, hidden idle stream meter, and "#inputFilterSelect"/"#filterReadinessBadge" inside a collapsible drawer below the fold) while offering a quiet "Last visual" control when saved visuals exist
+    When the owner opens "Last visual" or mounts a saved diagram or slide visual on "/"
+    Then the visual renders borderlessly without a nested inner card box or giant vertical dead gap, shows compact bottom-edge utility controls ("vN", "Promote insight", collapsed "Source"), offers a "Reset" control to return to the clean idle canvas, and causes zero horizontal clipping across desktop and 390px mobile
