@@ -1,0 +1,192 @@
+[
+  {
+    "id": "01-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs passed (exit 0); unauthenticated GET /api/workspace returned HTTP 401 {\"error\":\"Unauthenticated\"} without exposing owner conversation or task records."
+  },
+  {
+    "id": "01-002",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs passed; authenticated owner bob received HTTP 404 on GET /api/conversations/:id, GET /api/tasks/:id, and POST /api/tasks/:id/cancel for alice's records."
+  },
+  {
+    "id": "01-009",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified Tailscale-User-Login: alice on loopback GET /api/workspace returned 200 while spoofed X-Owner: alice returned HTTP 401 {\"error\":\"Unauthenticated\"}; impl/test.sh (27 tests, 434 assertions) passed."
+  },
+  {
+    "id": "01-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs passed; GET / returned 200 HTML; POST /api/conversations + POST /api/conversations/:id/turns recorded ordered turns readable on GET /api/conversations/:id and GET /api/workspace."
+  },
+  {
+    "id": "01-004",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified committed conversations and tasks survive abrupt SIGKILL restart against the same SQLite DB."
+  },
+  {
+    "id": "01-005",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified POST /api/tasks with requestId returns HTTP 201 and one durable UUID task identity."
+  },
+  {
+    "id": "01-006",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified repeating the same requestId with canonicalized whitespace-padded input reuses the identical task ID (HTTP 200)."
+  },
+  {
+    "id": "01-007",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified concurrent identical task admissions resolve to exactly one durable task."
+  },
+  {
+    "id": "01-008",
+    "verdict": "PASS",
+    "evidence": "Reusing requestId c31-ref-task with different instruction returned HTTP 409 {\"error\":\"Request ID c31-ref-task was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}."
+  },
+  {
+    "id": "01-010",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified slow ACP tasks advance through atomic durable phase checkpoints and resume safely to completion after SIGKILL."
+  },
+  {
+    "id": "01-011",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified both blank KIPINA_ACP_CMD fallback and live KIPINA_ACP_CMD (acp-sim.mjs) execution with streamed traces persisted on GET /api/tasks/:id/audit."
+  },
+  {
+    "id": "01-012",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified cancelling an in-flight durable task transitions durably to cancelled across restarts, leaves 0 orphan acp-sim processes across concurrent cancel races, and refuses completed/cancelled re-cancel with 409."
+  },
+  {
+    "id": "02-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs and Playwright across 1280x800 and 390x844 (Light & Dark) verified 0 getUserMedia calls on load; explicit POST /api/conversations/:id/voice returned 201 listening session."
+  },
+  {
+    "id": "02-002",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs verified unauthenticated voice start returned 401 and cross-owner bob received 404 on POST /api/voice/:id/turns leaving alice's session intact."
+  },
+  {
+    "id": "02-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs and probe-pi-agent.mjs verified spoken turns persist in order on the same conversation as typed turns and survive restart."
+  },
+  {
+    "id": "02-004",
+    "verdict": "PASS",
+    "evidence": "POST /api/voice/:id/stop with reason barge-in returned 200; subsequent POST /api/voice/:id/turns returned HTTP 409 {\"error\":\"Voice session is stopped (barge-in). Start a new voice session to continue.\",\"offers\":[\"StartVoiceSession\"]}."
+  },
+  {
+    "id": "02-005",
+    "verdict": "PASS",
+    "evidence": "POST /api/voice/:id/turns with blank transcript '   ' returned HTTP 400 {\"error\":\"Speak or enter a nonempty transcript before sending.\"} without polluting conversation history."
+  },
+  {
+    "id": "02-006",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs and probe-pi-agent.mjs verified context-bound voice turns return relative filesUsed and read-only allowedTools without exposing offerToken on GET /api/voice/:id; unknown contextId and caller repoRoot overrides returned 400."
+  },
+  {
+    "id": "02-007",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs verified unauth POST /api/voice/offer returns 401, single-use X-Voice-Token returns 200 SDP answer and replay returns 401, and POST /api/voice/:id/barge-in returns 200 in <300ms."
+  },
+  {
+    "id": "02-008",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs passed (/voice HTML + /voice/deck-widget.js); Playwright verified 0 getUserMedia calls on fresh / load across 1280x800 and 390x844 (Light & Dark) and explicit Start voice / Stop voice controls with 'Audio stays on this machine'."
+  },
+  {
+    "id": "02-009",
+    "verdict": "PASS",
+    "evidence": "POST /api/voice/transcribe with 16kHz mono WAV and rnnoise returned 200 provider parakeet and returned 503 ('Parakeet transcription broker is unavailable; no fallback is configured.') when sidecar down; POST /api/voice/speech returned 200 audio/wav (RIFF header); 19/19 sidecar unit tests passed."
+  },
+  {
+    "id": "02-010",
+    "verdict": "PASS",
+    "evidence": "GET /api/voice/features returned 401 unauth and 200 path-free readiness (sttProvider parakeet, whisperFallbackEnabled false); POST /api/voice/transcribe with rnnoise returned filterMetrics; unsupported filter bogus returned 400; unready voxlock returned 503 with readyAlternatives [\"rnnoise\"] on both /api/voice/transcribe and POST /api/conversations/:id/voice."
+  },
+  {
+    "id": "02-011",
+    "verdict": "PASS",
+    "evidence": "GET /api/voice/diagnostics returned 0 entries for bob and remained bounded to the 5 most recent sessions for alice after 6 completed/stopped sessions."
+  },
+  {
+    "id": "02-012",
+    "verdict": "PASS",
+    "evidence": "WS /api/voice/stream refused 401/404/400 on invalid handshake and emitted ready (DiagnosticSileroVADAnalyzer stopSecs 0.2, LocalSmartTurnAnalyzerV3) plus vad speaking on voiced PCM frames; Playwright verified clicking Start voice unhides #voiceActivity and Stop voice hides it again; 19/19 sidecar Python tests and impl/test.sh (27 tests, 434 assertions) passed."
+  },
+  {
+    "id": "02-013",
+    "verdict": "PASS",
+    "evidence": "probe-pi-agent.mjs exited 0 ('probe-pi-agent OK (@item-02-013)'), verifying /api/agent/status auth and token/path redaction, typed & context-bound spoken turns with provider pi and relative filesUsed, repoRoot override 400 refusal, and 503 fail-closed with 0 fabricated turns on Pi outage."
+  },
+  {
+    "id": "03-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs verified POST /api/knowledge with conversationId creates a durable source-linked proposed knowledge note."
+  },
+  {
+    "id": "03-002",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs and refusal checks verified unauth GET /api/knowledge returns 401 and cross-owner bob receives 404 on POST /api/knowledge/:id/approve while seeing 0 of alice's notes."
+  },
+  {
+    "id": "03-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs verified proposed notes remain distinct from confirmed facts until explicit approve (confirmed) or reject (rejected), and blank notes return 400."
+  },
+  {
+    "id": "03-004",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs verified search and filter by keyword, topic, person, and status plus SIGKILL persistence; Playwright verified /knowledge renders cleanly with 0px overflow across 1280x800, 768x1024, and 390x844."
+  },
+  {
+    "id": "04-008",
+    "verdict": "PASS",
+    "evidence": "probe-mattermost.mjs exited 0 ('probe-mattermost OK (@item-04-008 + ADR-011)'); GET /assets/workspace.js returned 404; Playwright verified 4-item nav (Voice, Canvas, Knowledge, Chat), zero workspace.js, 0px overflow across mobile/tablet/desktop; Mattermost bridge verified note posting, in-place approve/reject edits, voice mirroring, inbound Pi routing, and 503 fail-closed on Pi outage."
+  },
+  {
+    "id": "05-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified POST /api/canvas returns 201 version 1 with bound ui:// resourceUri across all 4 modalities and records durable CanvasCreated events reflected in GET /api/canvas eventCount."
+  },
+  {
+    "id": "05-002",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified POST /api/canvas/:id/edits persists append-only version 2 without overwriting version 1 and preserves chronological [1, 2] history across SIGKILL."
+  },
+  {
+    "id": "05-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified unauthenticated POST /api/canvas returns 401 and bob receives 404 on GET /api/canvas/:id and POST /api/canvas/:id/edits."
+  },
+  {
+    "id": "05-004",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified POST /api/canvas/:id/promote returns 201 proposed note preserving sourceCanvasId and sourceConversationId on GET /api/knowledge readback."
+  },
+  {
+    "id": "05-005",
+    "verdict": "PASS",
+    "evidence": "Unsupported modality 'hologram' returned 400 naming diagram, slides, canvas, and audio_transform; blank title/content returned 400; probe-slice05.mjs confirmed zero canvas or eventCount mutations."
+  },
+  {
+    "id": "05-006",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified catalog, strict CSP (default-src 'none'), and 400/404 refusals; Playwright verified opaque-origin iframe (sandbox=allow-scripts, window.origin === 'null'), Dark/Light theme sync via ui/notifications/host-context-changed, declared tools/call saveCanvasEdit, and undeclared tools/call execShell refused with JSON-RPC -32601."
+  },
+  {
+    "id": "05-007",
+    "verdict": "PASS",
+    "evidence": "probe-visual-mcp.mjs exited 0 ('probe-visual-mcp OK (@item-05-007)'); Playwright verified fresh / load, 5-node flowchart TD with unwrapped labels & edge labels, collapsed .source-toggle, 0 right-edge clipping at 1280x800 & 390x844, TD vertical (dy>20) vs LR horizontal (dx>dy) layout, 16:9 Slides Markdown (<h1>, <ul><li>, <code>, <strong>, embedded <svg>, Prev/Next + ArrowRight/ArrowLeft nav), and /voice Pi diagram turn auto-presenting in #voiceMcpHost and restoring on / reload."
+  },
+  {
+    "id": "05-008",
+    "verdict": "PASS",
+    "evidence": "probe-ux-golden.mjs exited 0 on a fresh empty DB ('probe-ux-golden OK (@item-05-008)'); Playwright verified fresh / at 1280x800 (dockBottom 776<=800) & 390x844 (dockBottom 832<=844) in both Light & Dark themes: 0px horizontal overflow, 0 clipped nav items, #voiceActivity hidden while idle and toggling visible on Start voice / hidden on Stop voice, #inputFilterSelect & #filterReadinessBadge inside <details id='diagnosticsDrawer'> (outside .voice-dock and .canvas-head), idle MCP App data-idle='true', .box border 'none', .util-bar & .source-toggle hidden; saved Diagram & 16:9 Slides clear data-idle, display compact .util-bar ('v1', 'Promote insight') & collapsed .source-toggle with 0 raw syntax or clipping at 390x844 & 1280x800."
+  }
+]
