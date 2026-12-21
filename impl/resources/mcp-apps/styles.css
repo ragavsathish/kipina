@@ -34,20 +34,26 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--surface);
+  background: transparent;
   color: var(--text);
   font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .shell {
-  padding: 12px 14px 14px;
+  padding: 8px 0 4px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
+:root[data-idle='true'] body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 :root[data-idle='true'] .shell {
-  padding: 20px 14px;
+  padding: 12px 0;
   align-items: center;
   justify-content: center;
   gap: 0;
@@ -71,9 +77,9 @@ html, body {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  min-height: 28px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+  min-height: 24px;
+  padding: 6px 2px 0;
+  opacity: 0.85;
 }
 
 .row {
@@ -86,19 +92,19 @@ html, body {
 .pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: var(--raised);
+  background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
 }
 
 .status {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
-  min-height: 16px;
+  min-height: 14px;
 }
 .status.ok { color: var(--accent); }
 .status.err { color: var(--danger); }
@@ -135,18 +141,24 @@ textarea, input {
 }
 
 .box {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 8px 0;
+}
+.card-grid .box {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
-  padding: 14px;
+  padding: 12px 14px;
 }
 
 .diagram-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 180px;
-  padding: 16px 12px;
+  min-height: 120px;
+  padding: 8px 0;
   overflow: hidden;
 }
 .diagram-svg {
@@ -157,10 +169,10 @@ textarea, input {
 }
 
 .source-toggle {
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 8px;
-  background: var(--bg);
-  padding: 6px 10px;
+  background: transparent;
+  padding: 2px 2px;
 }
 .source-toggle summary {
   cursor: pointer;
@@ -336,7 +348,7 @@ textarea, input {
 }
 
 @media (max-width: 520px) {
-  .shell { padding: 10px; }
+  .shell { padding: 6px 0 4px; }
   .slide-stage {
     aspect-ratio: auto;
     min-height: 210px;

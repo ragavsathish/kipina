@@ -43,8 +43,11 @@
   const micLevelPct = el("micLevelPct");
   const voiceMcpHost = el("voiceMcpHost");
   const closeVoiceMcpBtn = el("closeVoiceMcpBtn");
+  const restoreLastVisualBtn = el("restoreLastVisualBtn");
+  const resetVisualBtn = el("resetVisualBtn");
   let activeVoiceMcp = null;
   let canvasSource = "none";
+  let latestSavedMeta = null;
 
   const DEFAULT_FLOW_ARTIFACT = {
     title: "Interactive canvas",
@@ -688,11 +691,28 @@
     return svg;
   }
 
+  function syncCanvasHeaderButtons() {
+    const showingVisual = canvasSource === "saved" || canvasSource === "turn";
+    if (resetVisualBtn) resetVisualBtn.hidden = !showingVisual;
+    if (restoreLastVisualBtn) {
+      const canRestore = Boolean(latestSavedMeta && latestSavedMeta.id) && canvasSource === "default";
+      restoreLastVisualBtn.hidden = !canRestore;
+    }
+  }
+
+  function rememberSavedCanvas(artifact) {
+    const id = artifact && (artifact.canvasId || artifact.id);
+    if (!id) return;
+    latestSavedMeta = { id, title: artifact.title || "Interactive canvas" };
+  }
+
   function renderUnauthFallback() {
     if (!voiceMcpHost) return;
     destroyActiveMcp();
     canvasSource = "unauth";
+    latestSavedMeta = null;
     setCanvasHeadline("Interactive canvas");
+    syncCanvasHeaderButtons();
     if (closeVoiceMcpBtn) closeVoiceMcpBtn.style.display = "none";
     const wrap = document.createElement("div");
     wrap.className = "unauth-canvas-fallback";
@@ -719,6 +739,7 @@
     const resourceUri = resolveResourceUri(artifact);
     const payload = Object.assign({}, artifact, { resourceUri });
     setCanvasHeadline(payload.title || "Interactive canvas");
+    syncCanvasHeaderButtons();
     if (closeVoiceMcpBtn) {
       closeVoiceMcpBtn.style.display = source === "turn" ? "inline-flex" : "none";
     }
@@ -735,6 +756,7 @@
   function maybeAutoMountCanvas(data) {
     const visual = data && (data.canvas || data.presentation);
     if (!visual || !visual.content) return;
+    rememberSavedCanvas(visual);
     mountVoiceArtifact(visual, "turn");
   }
 
@@ -745,36 +767,46 @@
     return { unauth: false, data: await res.json().catch(() => null) };
   }
 
-  async function fetchLatestSavedCanvas() {
-    const list = await fetchJsonOrUnauth("/api/canvas");
-    if (list.unauth) return { unauth: true };
-    const latest = (list.data && list.data.canvases || [])[0];
-    if (!latest || !latest.id) return { detail: null };
-    const detail = await fetchJsonOrUnauth(`/api/canvas/${encodeURIComponent(latest.id)}`);
-    if (detail.unauth) return { unauth: true };
-    return { detail: detail.data };
-  }
-
-  function canHydrateMainCanvas() {
-    return Boolean(voiceMcpHost) && canvasSource !== "turn" && canvasSource !== "saved";
-  }
-
-  async function hydrateMainCanvas() {
-    if (!canHydrateMainCanvas()) return;
+  async function refreshLatestSavedMeta() {
     try {
-      const { unauth, detail } = await fetchLatestSavedCanvas();
-      if (unauth) {
+      const list = await fetchJsonOrUnauth("/api/canvas");
+      if (list.unauth) {
         renderUnauthFallback();
         return;
       }
-      if (detail && detail.content) mountVoiceArtifact(detail, "saved");
-      else mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
+      const latest = (list.data && list.data.canvases || [])[0];
+      latestSavedMeta = latest && latest.id ? { id: latest.id, title: latest.title || "Interactive canvas" } : null;
+      syncCanvasHeaderButtons();
     } catch (_err) {
-      mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
+      syncCanvasHeaderButtons();
     }
   }
 
-  function closeVoiceCanvas() {
+  function applySavedVisualResult(detail) {
+    if (detail.unauth) return renderUnauthFallback();
+    if (detail.data && detail.data.content) mountVoiceArtifact(detail.data, "saved");
+    else setAlert("Saved visual could not be loaded.", "error");
+  }
+
+  async function restoreLastVisual() {
+    const id = latestSavedMeta && latestSavedMeta.id;
+    if (!id) return;
+    try {
+      applySavedVisualResult(await fetchJsonOrUnauth(`/api/canvas/${encodeURIComponent(id)}`));
+    } catch (err) {
+      setAlert(err?.message || "Unable to load saved visual.", "error");
+    }
+  }
+
+  function hydrateMainCanvas() {
+    if (!voiceMcpHost) return Promise.resolve();
+    if (canvasSource === "none" || canvasSource === "unauth") {
+      mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
+    }
+    return refreshLatestSavedMeta();
+  }
+
+  function resetVoiceCanvas() {
     mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
   }
 
@@ -800,10 +832,13 @@
       setAlert(json.error || "Unable to transform voice reply.", "error");
       return;
     }
-    mountVoiceArtifact(json);
+    rememberSavedCanvas(json);
+    mountVoiceArtifact(json, "turn");
   }
 
-  if (closeVoiceMcpBtn) closeVoiceMcpBtn.onclick = closeVoiceCanvas;
+  if (restoreLastVisualBtn) restoreLastVisualBtn.onclick = restoreLastVisual;
+  if (resetVisualBtn) resetVisualBtn.onclick = resetVoiceCanvas;
+  if (closeVoiceMcpBtn) closeVoiceMcpBtn.onclick = resetVoiceCanvas;
   document.querySelectorAll("[data-voice-transform]").forEach((btn) => {
     btn.onclick = () => {
       openVoiceTransform(btn.dataset.voiceTransform).catch((err) => {

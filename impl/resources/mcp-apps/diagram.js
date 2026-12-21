@@ -161,17 +161,22 @@ window.KipinaDiagram = (() => {
       });
     });
     if (current) lines.push(current);
-    return lines.length > 3 ? [lines[0], lines[1], lines.slice(2).join(" ").slice(0, maxChars - 1) + "…"] : lines;
+    return lines;
   }
 
-  function sizeNode(node) {
-    const lines = wrapLabel(node.label, 20);
+  function wrapCharsFor(label) {
+    return String(label || "").length > 26 ? 34 : 24;
+  }
+
+  function sizeNode(node, horizontal) {
+    const lines = wrapLabel(node.label, wrapCharsFor(node.label));
     const maxLen = lines.reduce((acc, l) => Math.max(acc, l.length), 6);
+    const minW = horizontal ? 156 : 220;
     return {
       id: node.id,
       lines,
-      w: Math.max(132, Math.min(220, Math.ceil(maxLen * 7.4 + 34))),
-      h: Math.max(44, lines.length * 16 + 24),
+      w: Math.max(minW, Math.min(320, Math.ceil(maxLen * 7.6 + 38))),
+      h: Math.max(58, lines.length * 18 + 24),
     };
   }
 
@@ -318,8 +323,8 @@ window.KipinaDiagram = (() => {
     const attrs = {
       d: pathInfo.d,
       fill: "none",
-      stroke: "var(--accent)",
-      "stroke-width": edge.style === "thick" ? "2.8" : "1.8",
+      stroke: "var(--muted)",
+      "stroke-width": edge.style === "thick" ? "2.4" : "1.4",
       "marker-end": `url(#${markerId})`,
     };
     if (edge.style === "dashed") attrs["stroke-dasharray"] = "5 4";
@@ -333,12 +338,12 @@ window.KipinaDiagram = (() => {
       y: box.y,
       width: box.w,
       height: box.h,
-      rx: 8,
+      rx: 4,
       fill: "var(--raised)",
       stroke: "var(--strong)",
       "stroke-width": "1.2",
     }));
-    const lineH = 16;
+    const lineH = 18;
     const startY = box.y + box.h / 2 - ((box.lines.length - 1) * lineH) / 2 + 4;
     const txt = svgEl("text", {
       x: box.x + box.w / 2,
@@ -346,7 +351,7 @@ window.KipinaDiagram = (() => {
       "text-anchor": "middle",
       fill: "var(--text)",
       "font-size": "12",
-      "font-family": "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",
+      "font-family": '"Source Code Pro",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
     });
     box.lines.forEach((line, i) => {
       txt.appendChild(svgEl("tspan", { x: box.x + box.w / 2, dy: i === 0 ? 0 : lineH }, line));
@@ -362,7 +367,7 @@ window.KipinaDiagram = (() => {
       y: pill.y,
       width: pill.w,
       height: pill.h,
-      rx: 9,
+      rx: 4,
       fill: "var(--surface)",
       stroke: "var(--border)",
       "stroke-width": "1",
@@ -373,16 +378,16 @@ window.KipinaDiagram = (() => {
       "text-anchor": "middle",
       fill: "var(--muted)",
       "font-size": "10",
-      "font-family": "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",
+      "font-family": '"Source Code Pro",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
     }, pill.label));
     return g;
   }
 
   function buildLayout(parsed) {
-    const sized = parsed.nodes.map(sizeNode);
+    const horizontal = parsed.direction === "LR" || parsed.direction === "RL";
+    const sized = parsed.nodes.map((node) => sizeNode(node, horizontal));
     const ranks = groupByRank(sized, assignRanks(parsed.nodes, parsed.edges));
     const hasLabels = parsed.edges.some((e) => Boolean(e.label));
-    const horizontal = parsed.direction === "LR" || parsed.direction === "RL";
     const boxes = horizontal
       ? layoutHorizontal(ranks, parsed.direction === "RL", hasLabels)
       : layoutVertical(ranks, parsed.direction === "BT", hasLabels);
@@ -399,7 +404,7 @@ window.KipinaDiagram = (() => {
       const pathInfo = edgePath(a, b, horizontal);
       edgeInfos.push({ edge: e, pathInfo });
       if (e.label) {
-        const pw = Math.max(44, Math.ceil(e.label.length * 6.4 + 16));
+        const pw = Math.max(48, Math.ceil(e.label.length * 6.8 + 18));
         pills.push({ label: e.label, x: pathInfo.mx - pw / 2, y: pathInfo.my - 9, w: pw, h: 18 });
       }
     });
@@ -410,13 +415,21 @@ window.KipinaDiagram = (() => {
     const defs = svgEl("defs");
     const marker = svgEl("marker", {
       id: markerId,
-      markerWidth: 8,
-      markerHeight: 8,
-      refX: 6.5,
-      refY: 4,
+      viewBox: "0 0 10 10",
+      markerWidth: 9,
+      markerHeight: 9,
+      refX: 8,
+      refY: 5,
       orient: "auto",
     });
-    marker.appendChild(svgEl("path", { d: "M0,0 L8,4 L0,8 Z", fill: "var(--accent)" }));
+    marker.appendChild(svgEl("path", {
+      d: "M 1 1 L 8 5 L 1 9",
+      fill: "none",
+      stroke: "var(--muted)",
+      "stroke-width": "1.5",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    }));
     defs.appendChild(marker);
     return defs;
   }
@@ -429,7 +442,10 @@ window.KipinaDiagram = (() => {
     const markerId = "kip-arr-" + (++svgSeq);
     const svg = svgEl("svg", {
       class: "diagram-svg",
+      width: "100%",
+      height: "auto",
       viewBox: `0 0 ${bounds.w} ${bounds.h}`,
+      preserveAspectRatio: "xMidYMid meet",
       role: "img",
       "aria-label": label || "Diagram",
       style: `max-width:${bounds.w}px`,

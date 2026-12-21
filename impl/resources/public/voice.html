@@ -52,11 +52,16 @@
     <div class="voice-stage">
       <section class="live-canvas" aria-label="Live voice response">
         <div class="canvas-head">
-          <div>
-            <div class="eyebrow">LIVE RESPONSE</div>
+          <div class="canvas-head-left">
+            <div class="eyebrow canvas-eyebrow">LIVE RESPONSE</div>
+            <span class="canvas-mobile-label">Live response</span>
             <h2 class="canvas-title" id="canvasHeadline">Interactive canvas</h2>
           </div>
-          <span class="mcp-app-badge" id="mcpAppBadge">MCP APP</span>
+          <div class="canvas-head-actions">
+            <button type="button" class="btn ghost compact-btn canvas-head-btn" id="restoreLastVisualBtn" hidden>Last visual</button>
+            <button type="button" class="btn ghost compact-btn canvas-head-btn" id="resetVisualBtn" hidden>Reset</button>
+            <span class="mcp-app-badge" id="mcpAppBadge">MCP APP</span>
+          </div>
         </div>
 
         <div id="voiceMcpHost" class="voice-mcp-host" aria-label="Live sandboxed MCP App"></div>
@@ -123,6 +128,7 @@
             </button>
             <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
           </div>
+        </div>
       </section>
     </div>
 

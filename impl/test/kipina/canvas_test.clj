@@ -238,20 +238,43 @@
     (is (every? #(not (str/includes? dock %)) ["inputFilterSelect" "filterReadinessBadge" "voice-dock-footer"]))
     (is (every? #(str/includes? drawer %) ["id=\"inputFilterSelect\"" "id=\"filterReadinessBadge\""]))))
 
+(defn- hidden-button? [html id-attr]
+  (let [tag (html-section html (str "id=\"" id-attr "\"") ">")]
+    (and tag (str/includes? tag "hidden"))))
+
 (deftest voice-page-awp-canvas-header
   (let [root (:body (server/route (req :get "/" {} nil)))
         voice (:body (server/route (req :get "/voice" {} nil)))
         activity-tag (html-section voice "id=\"voiceActivity\"" ">")]
     (is (= root voice))
     (is (every? #(str/includes? voice %)
-                ["LIVE RESPONSE" "MCP APP" "id=\"voiceMcpHost\""
+                ["LIVE RESPONSE" "Live response" "MCP APP" "id=\"voiceMcpHost\""
+                 "id=\"restoreLastVisualBtn\"" "id=\"resetVisualBtn\""
                  "id=\"filterReadinessBadge\"" "id=\"inputFilterSelect\""]))
     (is (not (str/includes? voice "id=\"voiceFlow\"")))
     (assert-filter-in-drawer voice)
+    (is (hidden-button? voice "restoreLastVisualBtn"))
+    (is (hidden-button? voice "resetVisualBtn"))
     (is (and activity-tag (str/includes? activity-tag "hidden")))))
+
+(defn- assert-bottom-utility-order [body]
+  (let [host-idx (str/index-of body "id='viewHost'")
+        util-idx (str/index-of body "class='util-bar' hidden")
+        src-idx (str/index-of body "class='source-toggle' id='sourceToggle' hidden")]
+    (is (and host-idx util-idx src-idx))
+    (is (< host-idx util-idx src-idx))))
+
+(defn- assert-borderless-and-no-truncation [body]
+  (is (every? #(str/includes? body %)
+              ["background: transparent;" "border: none;"
+               "rx: 4" "stroke: \"var(--muted)\"" "M 1 1 L 8 5 L 1 9"]))
+  (is (not (str/includes? body "+ \"…\"")))
+  (is (not (str/includes? body "+ \"...\""))))
 
 (deftest mcp-apps-seamless-idle-golden
   (let [body (:body (get-authed "alice" "/api/mcp-apps/resource" "uri=ui://diagram/main"))]
     (assert-single-header-chrome body)
+    (assert-bottom-utility-order body)
+    (assert-borderless-and-no-truncation body)
     (is (every? #(str/includes? body %)
                 ["data-idle" ":root[data-idle='true']" "utilBar.hidden" "sourceToggle.hidden"]))))
