@@ -224,16 +224,34 @@
     (doseq [uri ["ui://canvas/main" "ui://audio-transform/main"]]
       (assert-single-header-chrome (:body (get-authed "alice" "/api/mcp-apps/resource" (str "uri=" uri)))))))
 
+(defn- html-section [html start-marker end-marker]
+  (let [start (str/index-of html start-marker)
+        end (when start (str/index-of html end-marker start))]
+    (when (and start end) (subs html start end))))
+
+(defn- assert-filter-in-drawer [voice]
+  (let [canvas-head (html-section voice "class=\"canvas-head\"" "id=\"voiceMcpHost\"")
+        dock (html-section voice "class=\"voice-dock\"" "</section>")
+        drawer (html-section voice "id=\"diagnosticsDrawer\"" "</details>")]
+    (is (and canvas-head dock drawer))
+    (is (every? #(not (str/includes? canvas-head %)) ["inputFilterSelect" "filterReadinessBadge"]))
+    (is (every? #(not (str/includes? dock %)) ["inputFilterSelect" "filterReadinessBadge" "voice-dock-footer"]))
+    (is (every? #(str/includes? drawer %) ["id=\"inputFilterSelect\"" "id=\"filterReadinessBadge\""]))))
+
 (deftest voice-page-awp-canvas-header
   (let [root (:body (server/route (req :get "/" {} nil)))
         voice (:body (server/route (req :get "/voice" {} nil)))
-        dock-pos (str/index-of voice "class=\"voice-dock\"")
-        filter-pos (str/index-of voice "id=\"inputFilterSelect\"")
-        badge-pos (str/index-of voice "id=\"filterReadinessBadge\"")]
+        activity-tag (html-section voice "id=\"voiceActivity\"" ">")]
     (is (= root voice))
     (is (every? #(str/includes? voice %)
                 ["LIVE RESPONSE" "MCP APP" "id=\"voiceMcpHost\""
                  "id=\"filterReadinessBadge\"" "id=\"inputFilterSelect\""]))
     (is (not (str/includes? voice "id=\"voiceFlow\"")))
-    (is (and dock-pos filter-pos badge-pos (< dock-pos filter-pos) (< dock-pos badge-pos)))))
+    (assert-filter-in-drawer voice)
+    (is (and activity-tag (str/includes? activity-tag "hidden")))))
 
+(deftest mcp-apps-seamless-idle-golden
+  (let [body (:body (get-authed "alice" "/api/mcp-apps/resource" "uri=ui://diagram/main"))]
+    (assert-single-header-chrome body)
+    (is (every? #(str/includes? body %)
+                ["data-idle" ":root[data-idle='true']" "utilBar.hidden" "sourceToggle.hidden"]))))

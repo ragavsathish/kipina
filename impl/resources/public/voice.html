@@ -79,7 +79,7 @@
         </div>
 
         <div class="canvas-footer">
-          <div class="activity-strip" id="voiceActivity" aria-label="Live stream and microphone activity">
+          <div class="activity-strip" id="voiceActivity" aria-label="Live stream and microphone activity" hidden>
             <span class="activity-pill" id="streamStatusPill">
               <span class="status-dot idle" id="streamStatusDot"></span>
               <span id="streamStatusLabel">Stream idle</span>
@@ -123,27 +123,26 @@
             </button>
             <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
           </div>
-        </div>
-        <div class="voice-dock-footer">
-          <span class="dock-filter-label">Input filter</span>
-          <div class="filter-controls">
-            <span class="filter-badge" id="filterReadinessBadge">VoxLock · UNKNOWN</span>
-            <select id="inputFilterSelect" class="filter-select" aria-label="Input audio filter">
-              <option value="voxlock">VoxLock</option>
-              <option value="rnnoise">RNNoise</option>
-            </select>
-          </div>
-        </div>
       </section>
     </div>
 
     <div class="voice-secondary">
       <details class="drawer-card" id="diagnosticsDrawer">
         <summary>
-          <span><strong>Audio diagnostics</strong> · Up to 5 recent sessions (payload-free metrics)</span>
+          <span><strong>Audio diagnostics &amp; input filter</strong> · Up to 5 recent sessions (payload-free metrics)</span>
           <span style="font-size:11px">Toggle</span>
         </summary>
         <div class="diagnostics-card">
+          <div class="diagnostics-filter-row">
+            <span class="dock-filter-label">Input filter</span>
+            <div class="filter-controls">
+              <span class="filter-badge" id="filterReadinessBadge">VoxLock · UNKNOWN</span>
+              <select id="inputFilterSelect" class="filter-select" aria-label="Input audio filter">
+                <option value="voxlock">VoxLock</option>
+                <option value="rnnoise">RNNoise</option>
+              </select>
+            </div>
+          </div>
           <form toolname="readVoiceDiagnostics" id="readVoiceDiagnostics" class="diagnostics-head">
             <div class="eyebrow">Recent sessions</div>
             <button type="submit" class="btn">Refresh diagnostics</button>

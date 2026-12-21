@@ -91,11 +91,22 @@ function saveCurrent(text, note) {
     .catch((err) => setStatus(err.message || "Save refused.", "err"));
 }
 
+function syncIdleChrome(saved) {
+  const utilBar = document.querySelector(".util-bar");
+  const sourceToggle = document.getElementById("sourceToggle");
+  if (utilBar) utilBar.hidden = !saved;
+  if (sourceToggle) sourceToggle.hidden = !saved;
+  if (sourceToggle && !saved) sourceToggle.open = false;
+  if (saved) document.documentElement.removeAttribute("data-idle");
+  else document.documentElement.setAttribute("data-idle", "true");
+}
+
 function syncUtilityBar(artifact) {
   const saved = Boolean(artifactId(artifact));
   const verEl = document.getElementById("verMeta");
   const promoteBtn = document.getElementById("promoteBtn");
   const sourcePre = document.getElementById("sourcePre");
+  syncIdleChrome(saved);
   if (verEl) {
     verEl.hidden = !saved;
     verEl.textContent = "v" + (artifact.version || 1);
@@ -171,3 +182,4 @@ function wireSourceToggle() {
 
 window.addEventListener("message", handleHostMessage);
 wireSourceToggle();
+syncIdleChrome(false);

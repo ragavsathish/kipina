@@ -1,0 +1,13 @@
+{
+  "cycle": "31",
+  "decision": "accepted",
+  "accepted_by": "operator",
+  "accepted_at": "2026-12-21T15:26:30Z",
+  "source_commit": "550bcca31c519c4d206ecb2168a37aa1752e7c35",
+  "controller_commit": "609846c5778cd6fc3034872b9c28a6f076a20c1b",
+  "candidate_sha256": "ef97be5e0ac196e913ff3ca3cb03c5771fccd3e5cef77f6cb3a84f16c31b8f5e",
+  "score": "38/38",
+  "blind_review": "29/29 USABLE (0 leaks)",
+  "evidence_audit": "CLEAN",
+  "codescene": "10.00/10.00 across all .clj and .js files"
+}

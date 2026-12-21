@@ -61,6 +61,7 @@ a { color: inherit; text-decoration: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
 
 /* Top App Header (matches original AWP PiAppHeader) */
 .app-header {
@@ -384,10 +385,12 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
   min-height: calc(100vh - var(--header-h) - 44px);
 }
 .live-canvas {
   flex: 1;
+  min-width: 0;
   min-height: 440px;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -459,15 +462,18 @@ button { cursor: pointer; }
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+.canvas-footer:has(#voiceActivity[hidden]):has(#filesUsed:empty):has(#voiceAlert:empty) {
+  display: none;
+}
 .voice-dock {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--shadow-raised);
-  padding: 14px 20px 12px;
+  padding: 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 .voice-dock-main {
   display: flex;
@@ -475,15 +481,6 @@ button { cursor: pointer; }
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-}
-.voice-dock-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-top: 9px;
-  border-top: 1px solid var(--border);
 }
 .dock-filter-label {
   font-size: 11px;
@@ -745,6 +742,15 @@ details.dev-tools summary { cursor: pointer; font-size: 12px; color: var(--text-
   flex-direction: column;
   gap: 12px;
 }
+.diagnostics-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
 .diagnostics-head {
   display: flex;
   align-items: center;
@@ -914,6 +920,9 @@ details.dev-tools summary { cursor: pointer; font-size: 12px; color: var(--text-
 .voice-mcp-host {
   flex: 1;
   min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   border: 0;
   border-radius: var(--r);
   background: transparent;
@@ -943,6 +952,7 @@ details.dev-tools summary { cursor: pointer; font-size: 12px; color: var(--text-
 .mcp-app-frame {
   width: 100%;
   min-height: 280px;
+  flex-shrink: 0;
   border: 0;
   border-radius: var(--r-sm);
   background: var(--surface);
@@ -1022,7 +1032,8 @@ details.dev-tools summary { cursor: pointer; font-size: 12px; color: var(--text-
   .voice-stage { min-height: calc(100vh - var(--header-h) - 24px); gap: 12px; }
   .live-canvas { padding: 16px; min-height: 360px; gap: 14px; }
   .flow-node { width: min(260px, 100%); padding: 13px 14px; }
-  .voice-dock { padding: 14px; gap: 12px; }
+  .voice-dock { padding: 14px; }
+  .voice-dock-main { gap: 12px; }
   .voice-dock-right { width: 100%; }
   .voice-dock-right .btn { flex: 1; height: 44px; }
   .knowledge-shell { padding: 16px 12px 28px; gap: 14px; }

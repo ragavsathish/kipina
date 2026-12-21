@@ -68,8 +68,23 @@
     else micBtn.textContent = text;
   }
 
+  function isActivePhase(phase) {
+    return phase === "LISTENING" || phase === "THINKING" || phase === "SPEAKING";
+  }
+
+  function syncVoiceActivity(phase) {
+    if (!voiceActivity) return;
+    const show = streaming || isActivePhase(phase);
+    voiceActivity.hidden = !show;
+    voiceActivity.classList.toggle("active", show);
+  }
+
   function setStreamStatus(label, kind = "idle") {
-    if (voiceActivity) voiceActivity.classList.toggle("active", kind !== "idle");
+    if (voiceActivity) {
+      const active = kind !== "idle" || isActivePhase(currentPhase);
+      voiceActivity.classList.toggle("active", active);
+      voiceActivity.hidden = !active;
+    }
     if (!allPresent(streamStatusPill, streamStatusDot, streamStatusLabel)) return;
     const dotClass = kind === "ready" ? "" : ` ${kind}`;
     const pillClass = kind === "idle" ? "" : ` ${kind}`;
@@ -133,6 +148,7 @@
     dockHeadline.textContent = headline;
     pulseOrb.classList.toggle("listening", phase === "LISTENING");
     phaseDot.className = "status-dot" + dotKindForPhase(phase);
+    syncVoiceActivity(phase);
   }
 
   function setAlert(msg, kind = "") {
