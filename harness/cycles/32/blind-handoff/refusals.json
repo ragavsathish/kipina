@@ -1,0 +1,270 @@
+[
+  {
+    "id": "ref-01-unauth-workspace",
+    "scenario": "Unauthenticated GET /api/workspace",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "id": "ref-01-spoof-x-owner",
+    "scenario": "Spoofed X-Owner header on GET /api/workspace",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "id": "ref-01-cross-owner-conv",
+    "scenario": "Cross-owner GET /api/conversations/:id",
+    "httpStatus": 404,
+    "body": {
+      "error": "Not found"
+    }
+  },
+  {
+    "id": "ref-01-task-conflict",
+    "scenario": "Reusing task requestId with different instruction",
+    "httpStatus": 409,
+    "body": {
+      "error": "Request ID c32-ref-task was already used with different input. Submit a fresh request ID for new work.",
+      "offers": [
+        "AdmitTask"
+      ]
+    }
+  },
+  {
+    "id": "ref-02-features-unauth",
+    "scenario": "Unauthenticated GET /api/voice/features",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "id": "ref-02-unknown-context",
+    "scenario": "POST /api/conversations/:id/voice with unknown contextId",
+    "httpStatus": 400,
+    "body": {
+      "error": "Voice context is not registered.",
+      "guidance": "Omit contextId for general voice chat or use a server-registered context."
+    }
+  },
+  {
+    "id": "ref-02-override-reporoot",
+    "scenario": "Caller repoRoot override on POST /api/conversations/:id/voice",
+    "httpStatus": 400,
+    "body": {
+      "error": "Caller filesystem and tool overrides are not allowed"
+    }
+  },
+  {
+    "id": "ref-02-blank-transcript",
+    "scenario": "Blank spoken transcript on POST /api/voice/:id/turns",
+    "httpStatus": 400,
+    "body": {
+      "error": "Speak or enter a nonempty transcript before sending."
+    }
+  },
+  {
+    "id": "ref-02-stopped-voice-turn",
+    "scenario": "POST /api/voice/:id/turns after session stopped",
+    "httpStatus": 409,
+    "body": {
+      "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  {
+    "id": "ref-02-bogus-filter",
+    "scenario": "POST /api/voice/transcribe with unsupported filter bogus",
+    "httpStatus": 400,
+    "body": {
+      "error": "Input filter bogus is not supported; choose voxlock or rnnoise.",
+      "provider": "parakeet"
+    }
+  },
+  {
+    "id": "ref-02-pi-unavailable",
+    "scenario": "POST /api/conversations/:id/turns when Pi runtime unavailable",
+    "httpStatus": 503,
+    "body": {
+      "error": "Pi agent runtime is unavailable.",
+      "runtime": "pi",
+      "guidance": "Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+    }
+  },
+  {
+    "id": "ref-04-bridge-message-pi-503",
+    "scenario": "POST /api/bridge/mattermost/message when Pi runtime unavailable",
+    "httpStatus": 503,
+    "body": {
+      "error": "Pi agent runtime is unavailable.",
+      "runtime": "pi",
+      "guidance": "Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+    }
+  },
+  {
+    "id": "ref-03-blank-note",
+    "scenario": "Blank title on POST /api/knowledge",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a nonempty title and summary to capture a knowledge note."
+    }
+  },
+  {
+    "id": "ref-03-cross-owner-approve",
+    "scenario": "Cross-owner POST /api/knowledge/:id/approve",
+    "httpStatus": 404,
+    "body": {
+      "error": "Knowledge note was not found for this owner."
+    }
+  },
+  {
+    "id": "ref-04-workspace-js-retired",
+    "scenario": "GET /assets/workspace.js (retired Workspace UI)",
+    "httpStatus": 404,
+    "body": {
+      "error": "Not found"
+    }
+  },
+  {
+    "id": "ref-04-bridge-status-unauth",
+    "scenario": "Unauthenticated GET /api/bridge/mattermost/status",
+    "httpStatus": 401,
+    "body": {
+      "error": "Sign in as the workspace owner to view Mattermost bridge status."
+    }
+  },
+  {
+    "id": "ref-04-bridge-action-unauth",
+    "scenario": "Unauthenticated POST /api/bridge/mattermost/action",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthorized Mattermost bridge request."
+    }
+  },
+  {
+    "id": "ref-04-bridge-action-invalid",
+    "scenario": "Invalid action on POST /api/bridge/mattermost/action",
+    "httpStatus": 400,
+    "body": {
+      "error": "Invalid bridge action.",
+      "guidance": "Send action \"approve\" or \"reject\" with a valid noteId."
+    }
+  },
+  {
+    "id": "ref-04-bridge-message-unauth",
+    "scenario": "Unauthenticated POST /api/bridge/mattermost/message",
+    "httpStatus": 401,
+    "body": {
+      "error": "Unauthorized Mattermost bridge request."
+    }
+  },
+  {
+    "id": "ref-05-unsupported-modality",
+    "scenario": "Unsupported modality on POST /api/canvas",
+    "httpStatus": 400,
+    "body": {
+      "error": "Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform."
+    }
+  },
+  {
+    "id": "ref-05-blank-canvas",
+    "scenario": "Blank title/content on POST /api/canvas",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a nonempty title and content to create a canvas."
+    }
+  },
+  {
+    "id": "ref-05-cross-owner-canvas",
+    "scenario": "Cross-owner GET /api/canvas/:id",
+    "httpStatus": 404,
+    "body": {
+      "error": "Canvas e3bde55c-9fb9-4970-997e-06d2fbe474d8 was not found for this owner."
+    }
+  },
+  {
+    "id": "ref-05-mcp-apps-unauth",
+    "scenario": "Unauthenticated GET /api/mcp-apps",
+    "httpStatus": 401,
+    "body": {
+      "error": "Sign in as the workspace owner to access MCP Apps."
+    }
+  },
+  {
+    "id": "ref-05-mcp-resource-bad-scheme",
+    "scenario": "Non-ui:// URI on GET /api/mcp-apps/resource",
+    "httpStatus": 400,
+    "body": {
+      "error": "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."
+    }
+  },
+  {
+    "id": "ref-05-mcp-resource-unknown",
+    "scenario": "Unknown ui:// URI on GET /api/mcp-apps/resource",
+    "httpStatus": 404,
+    "body": {
+      "error": "MCP App resource ui://unknown/main was not found. Inspect GET /api/mcp-apps for available URIs."
+    }
+  },
+  {
+    "id": "ref-05-mcp-undeclared-tool",
+    "scenario": "Undeclared JSON-RPC 2.0 tools/call (execShell) from MCP App iframe",
+    "httpStatus": null,
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 9902,
+      "error": {
+        "code": -32601,
+        "message": "Tool not declared or permitted: execShell"
+      }
+    }
+  },
+  {
+    "id": "ref-02-unready-voxlock",
+    "scenario": "POST /api/voice/transcribe with unready voxlock filter",
+    "httpStatus": 503,
+    "body": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.",
+      "provider": "parakeet",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  },
+  {
+    "id": "ref-02-voice-start-unready",
+    "scenario": "POST /api/conversations/:id/voice with unready voxlock filter",
+    "httpStatus": 503,
+    "body": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features.",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  },
+  {
+    "id": "ref-02-parakeet-down",
+    "scenario": "POST /api/voice/transcribe when Parakeet sidecar unavailable",
+    "httpStatus": 503,
+    "body": {
+      "error": "Parakeet transcription broker is unavailable; no fallback is configured.",
+      "provider": "parakeet"
+    }
+  }
+]
