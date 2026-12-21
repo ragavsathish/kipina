@@ -36,6 +36,9 @@ def inspect_page(page, w, h):
         const sel = document.getElementById("inputFilterSelect");
         const lastBtn = document.getElementById("restoreLastVisualBtn");
         const resetBtn = document.getElementById("resetVisualBtn");
+        const micBtn = document.getElementById("mic");
+        const muteBtn = document.getElementById("muteVoiceBtn");
+        const stopBtn = document.getElementById("stopVoiceBtn");
         const isVis = (el) => Boolean(el && !el.hidden && getComputedStyle(el).display !== "none");
         const gapTop = (head && iframe) ? (iframe.getBoundingClientRect().top - head.getBoundingClientRect().bottom) : 999;
         return {
@@ -51,6 +54,10 @@ def inspect_page(page, w, h):
             hasBadge: document.body.innerText.includes("MCP APP"),
             lastVis: isVis(lastBtn),
             resetVis: isVis(resetBtn),
+            micVis: isVis(micBtn),
+            muteVis: isVis(muteBtn),
+            stopVis: isVis(stopBtn),
+            hasSendTurn: document.body.innerText.includes("Send turn now"),
             gapTop
         };
     }""")
@@ -95,6 +102,8 @@ def check_viewport(browser, w, h, has_saved):
     assert m["hasIframe"] and m["sandbox"] == "allow-scripts", f"{w}x{h} missing sandbox iframe"
     assert m["hasBadge"], f"{w}x{h} missing MCP APP label"
     assert not m["actVisible"], f"{w}x{h} idle #voiceActivity must stay hidden"
+    assert m["micVis"] and not m["muteVis"] and not m["stopVis"], f"{w}x{h} idle dock must show only Start voice (hide Mute & Stop)"
+    assert not m["hasSendTurn"], f"{w}x{h} must never show Send turn now"
     assert m["selInDetails"] and not m["selInDock"], f"{w}x{h} filter select must live in collapsible details"
     assert f["origin"] == "null", f"{w}x{h} iframe origin must be null"
     assert f["hasSvg"] and "Waiting for response" in f["svgText"], f"{w}x{h} '/' must open on clean idle AWP flow"
@@ -219,10 +228,50 @@ def check_canvas_library(browser, w, h):
 
     ctx.close()
 
+def check_active_dock(browser):
+    with urllib.request.urlopen(f"{BASE}/assets/voice.js", timeout=10) as r:
+        vjs = r.read().decode("utf-8")
+    assert "Send turn now" not in vjs, "voice.js must remove Send turn now in favor of AWP Mute/Unmute"
+    try:
+        feats = api("GET", "/api/voice/features")
+        if not feats.get("audioFilter", {}).get("ready"):
+            return
+    except Exception:
+        return
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800}, extra_http_headers={"Tailscale-User-Login": "alice"})
+    ctx.add_init_script('localStorage.setItem("kipina_theme","light");document.documentElement.setAttribute("data-theme","light");')
+    page = ctx.new_page()
+    page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
+    page.route("https://fonts.gstatic.com/**", lambda r: r.abort())
+    page.goto(f"{BASE}/", wait_until="domcontentloaded")
+    page.wait_for_timeout(850)
+    page.click("#mic")
+    page.wait_for_timeout(900)
+    live = inspect_page(page, 1280, 800)
+    assert not live["micVis"] and live["muteVis"] and live["stopVis"], f"active dock must show Mute + Stop voice and hide Start: {live}"
+    assert not live["hasSendTurn"], "active dock must never show Send turn now"
+    assert "Mute" in page.locator("#muteVoiceBtn").inner_text(), "active mute button must say Mute"
+    assert "LISTENING" in page.locator("#phaseLabel").inner_text(), "active phase must be LISTENING"
+    page.click("#muteVoiceBtn")
+    page.wait_for_timeout(250)
+    assert "Unmute" in page.locator("#muteVoiceBtn").inner_text(), "muted button must flip to Unmute"
+    assert "MUTED" in page.locator("#phaseLabel").inner_text(), "muted phase must be MUTED"
+    assert "Microphone muted" in page.locator("#dockHeadline").inner_text(), "muted headline must match AWP copy"
+    page.click("#muteVoiceBtn")
+    page.wait_for_timeout(250)
+    assert "Mute" in page.locator("#muteVoiceBtn").inner_text(), "unmuted button must flip back to Mute"
+    assert "LISTENING" in page.locator("#phaseLabel").inner_text(), "unmuted phase must return to LISTENING"
+    page.click("#stopVoiceBtn")
+    page.wait_for_timeout(600)
+    done = inspect_page(page, 1280, 800)
+    assert done["micVis"] and not done["muteVis"] and not done["stopVis"] and not done["actVisible"], f"Stop voice must return cleanly to idle dock: {done}"
+    ctx.close()
+
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
     check_viewport(browser, 1280, 800, has_saved=False)
     check_viewport(browser, 390, 844, has_saved=False)
+    check_active_dock(browser)
     conv = api("POST", "/api/conversations", {"title": "Golden Check"})
     api("POST", "/api/canvas", {
         "title": "Voice -> Pi Architecture",

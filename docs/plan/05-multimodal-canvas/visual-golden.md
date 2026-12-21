@@ -35,9 +35,22 @@ This document defines the **normative pixel-faithful visual golden contract** ma
   - Strip `flowchart TD|LR` directives, unwrap `id[Label]` brackets, render edge labels cleanly, and wrap multi-line prose cleanly with **zero mid-sentence `…` truncation** and **zero horizontal clipping** at `390px` and `1280px`.
   - `ui://slides/main` renders formatted 16:9 HTML slides (`<h1>`, `<ul><li>`, `<strong>`, `<code>`, embedded Mermaid `<svg>`) with `Prev`/`Next`, progress dots, and `ArrowLeft`/`ArrowRight`.
 
-## 4. Calm Single-Tier Bottom Voice Dock
-- Elevated single-tier card (`border-radius: 16px`, subtle shadow lift), 16-ray sunburst orb (`K`), `Start when you are ready` / `Audio stays on this machine`, vertical divider, primary emerald `Start voice`, and subtle outlined `Stop voice`.
-- `#voiceActivity` starts `hidden` while idle and appears automatically only while actively listening/streaming (`LISTENING` / `THINKING` / `SPEAKING`).
+## 4. Calm Single-Tier Bottom Voice Dock (Exact AWP `_ConversationDock` Parity)
+- Mirrors Original AWP v2 `voice_view.dart` lines 721–877 (`_ConversationDock` + `_PiActivity`):
+  - **Idle (`READY`, not connected):** Elevated single-tier card (`border-radius: 16px`, subtle shadow lift), 16-ray sunburst orb (`K`), **`Start when you are ready`** / `Audio stays on this machine`, vertical divider, and **ONLY** the single primary emerald **`Start voice`** button (`#mic`). Both `#muteVoiceBtn` and `#stopVoiceBtn` are **`hidden`** while idle (matching `awp-v2-client-desktop.png` and `awp-v2-client-mobile.png`).
+  - **Starting (`STARTING…`):** `#mic` disabled with `Starting…`, header phase `STARTING…`, orb active/animating.
+  - **Connected / Active (`LISTENING`, `MUTED`, `THINKING`, `SPEAKING`):** `#mic` hides (`hidden = true`) and **two** controls appear side-by-side in its place:
+    1. Outlined **`#muteVoiceBtn`** (`Mute` with mic-off icon when live → `Unmute` with mic icon when muted, `aria-pressed="false|true"`).
+    2. Soft danger-tinted **`#stopVoiceBtn`** (`Stop voice` with stop-square icon; compact label on narrow mobile).
+  - **Zero `Send turn now` button anywhere:** Pipecat Silero VAD (`stop_secs=0.2`) + `LocalSmartTurnAnalyzerV3` detects end-of-turn automatically over the continuous WebSocket stream.
+  - **AWP Mute semantics:** Clicking `Mute` pauses mic PCM chunk transmission (`muted = true`, mic meter drops to `0%`) while keeping the Pipecat WebSocket session connected so Kipinä can finish responding or remain ready. Clicking `Unmute` resumes PCM transmission immediately (`LISTENING`).
+  - **Exact AWP phase copy:**
+    - `READY`: `Start when you are ready` / `Audio stays on this machine`
+    - `LISTENING`: `Conversation active` / `Mute the microphone when privacy is needed`
+    - `MUTED`: `Microphone muted` / `Kipinä remains connected and can still respond`
+    - `THINKING`: `Kipinä is thinking` / `Working on your request`
+    - `SPEAKING`: `Kipinä is responding` / `Response audio is playing`
+- `#voiceActivity` starts `hidden` while idle and appears automatically only while actively listening/streaming (`LISTENING` / `MUTED` / `THINKING` / `SPEAKING`).
 
 ## 5. Clean `/canvas` Visuals Library (`@item-05-009`)
 - **Purpose:** `/canvas` is a calm gallery and archive of every diagram, slide deck, editable canvas, and audio transform Pi (or the owner) created — mirroring `/knowledge`'s clean library rhythm and AWP's quiet aesthetic.
