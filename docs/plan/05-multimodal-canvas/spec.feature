@@ -57,3 +57,13 @@ Feature: Multi-Modality Understanding & Collaborative Canvas
     Then the slide stage renders formatted 16:9 HTML headings, bullet lists, inline code/bold, and embedded mermaid blocks (never printing raw "#" or "-" Markdown syntax verbatim) with Prev/Next controls and keyboard ArrowLeft/ArrowRight navigation
     When the owner speaks a voice turn that asks Pi to visualize, diagram, or present slides and the Pi agent bridge returns a structured "presentation" alongside the spoken reply
     Then Kipinä persists the presentation as a durable owner canvas artifact linked to the conversation, returns both the concise spoken "reply" and the created "canvas"/"presentation" on "POST /api/voice/:voiceSessionId/turns", and "/voice" mounts that MCP App directly onto the main screen while Kokoro speaks
+
+  @item-05-008
+  Scenario: Main voice screen with MCP App adheres to the AWP visual golden contract across desktop and mobile
+    Given an authenticated owner opens "/" at desktop (1280x800) and mobile (390x844) viewports with no prior saved visuals
+    When the idle voice screen renders against "docs/plan/05-multimodal-canvas/visual-golden.md" and "raw/ux-goldens/awp-v2-client-*.png"
+    Then the single-row header, main Interactive canvas, and single-tier Voice dock all fit cleanly above the fold within the initial viewport with 0px horizontal overflow and 0 clipped navigation controls
+    And the idle "ui://diagram/main" MCP App floats borderlessly inside the Interactive canvas without an inner utility bar, inner card border, or visible Source disclosure, while the idle stream meter is hidden until listening starts and the audio input filter selector ("#inputFilterSelect") and readiness badge ("#filterReadinessBadge") live inside a collapsible drawer below the fold
+    When a saved diagram or slide visual is mounted on "/"
+    Then the compact utility controls ("vN", "Promote insight") and collapsed "Source" disclosure appear without duplicating the host title or causing horizontal clipping across desktop and 390px mobile
+
