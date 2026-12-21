@@ -4,6 +4,7 @@
   const EMPTY_TRANSCRIPT_HINT = "No speech recognized — still listening";
   let streamWs = null;
   let streaming = false;
+  let muted = false;
   let currentPhase = "READY";
   let sessionId = null;
   let conversationId = null;
@@ -20,8 +21,12 @@
   const pulseOrb = el("pulseOrb");
   const micBtn = el("mic");
   const micLabel = el("micLabel");
+  const muteBtn = el("muteVoiceBtn");
+  const muteIcon = el("muteIcon");
+  const muteLabel = el("muteLabel");
   const stopBtn = el("stopVoiceBtn");
   const dockHeadline = el("dockHeadline");
+  const dockSub = el("dockSub");
   const voiceAlert = el("voiceAlert");
   const heardText = el("heardText");
   const replyText = el("replyText");
@@ -66,13 +71,50 @@
 
   const allPresent = (...els) => els.every(Boolean);
 
+  const MIC_ON_PATHS = '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/>';
+  const MIC_OFF_PATHS = '<line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/>';
+  const PHASE_COPY = {
+    READY: ["Start when you are ready", "Audio stays on this machine"],
+    "STARTING…": ["Starting voice session", "Opening local audio stream"],
+    LISTENING: ["Conversation active", "Mute the microphone when privacy is needed"],
+    MUTED: ["Microphone muted", "Kipinä remains connected and can still respond"],
+    THINKING: ["Kipinä is thinking", "Working on your request"],
+    SPEAKING: ["Kipinä is responding", "Response audio is playing"],
+  };
+  const ACTIVE_PHASES = new Set(["LISTENING", "MUTED", "THINKING", "SPEAKING"]);
+  const ANIM_PHASES = new Set(["STARTING…", "THINKING", "SPEAKING"]);
+  const PHASE_DOT_CLASS = {
+    LISTENING: " danger",
+    "STARTING…": " warn",
+    THINKING: " warn",
+    MUTED: " idle",
+  };
+
   function setMicLabel(text) {
     if (micLabel) micLabel.textContent = text;
     else micBtn.textContent = text;
   }
 
+  function syncMuteButton() {
+    if (!muteBtn) return;
+    muteBtn.setAttribute("aria-pressed", String(muted));
+    muteBtn.classList.toggle("muted", muted);
+    if (muteLabel) muteLabel.textContent = muted ? "Unmute" : "Mute";
+    if (muteIcon) muteIcon.innerHTML = muted ? MIC_ON_PATHS : MIC_OFF_PATHS;
+  }
+
+  function syncDockControls(mode) {
+    const connected = mode === "connected";
+    const starting = mode === "starting";
+    micBtn.hidden = connected;
+    micBtn.disabled = starting;
+    setMicLabel(starting ? "Starting…" : "Start voice");
+    if (muteBtn) muteBtn.hidden = !connected;
+    if (stopBtn) stopBtn.hidden = !connected;
+  }
+
   function isActivePhase(phase) {
-    return phase === "LISTENING" || phase === "THINKING" || phase === "SPEAKING";
+    return ACTIVE_PHASES.has(phase);
   }
 
   function syncVoiceActivity(phase) {
@@ -124,9 +166,12 @@
 
   const pcmStreamer = createPcmStreamer({
     onChunk(buf) {
+      if (muted) return;
       if (streamWs && streamWs.readyState === WebSocket.OPEN) streamWs.send(buf);
     },
-    onLevel: setMicLevel,
+    onLevel(level) {
+      setMicLevel(muted ? 0 : level);
+    },
   });
 
   async function postJson(url, body) {
@@ -140,16 +185,25 @@
   }
 
   function dotKindForPhase(phase) {
-    if (phase === "LISTENING") return " danger";
-    if (phase === "THINKING") return " warn";
-    return "";
+    return PHASE_DOT_CLASS[phase] || "";
   }
 
-  function setPhase(phase, headline) {
+  function syncOrbState(phase) {
+    if (!pulseOrb) return;
+    pulseOrb.classList.toggle("listening", phase === "LISTENING");
+    pulseOrb.classList.toggle("thinking", phase === "THINKING");
+    pulseOrb.classList.toggle("speaking", phase === "SPEAKING");
+    pulseOrb.classList.toggle("muted", phase === "MUTED");
+    pulseOrb.classList.toggle("active", ANIM_PHASES.has(phase));
+  }
+
+  function setPhase(phase, headline, sub) {
     currentPhase = phase;
     phaseLabel.textContent = phase;
-    dockHeadline.textContent = headline;
-    pulseOrb.classList.toggle("listening", phase === "LISTENING");
+    const [defHeadline, defSub] = PHASE_COPY[phase] || PHASE_COPY.READY;
+    dockHeadline.textContent = headline || defHeadline;
+    if (dockSub) dockSub.textContent = sub || defSub;
+    syncOrbState(phase);
     phaseDot.className = "status-dot" + dotKindForPhase(phase);
     syncVoiceActivity(phase);
   }
@@ -317,7 +371,7 @@
     if (!res.ok) {
       const msg = formatTurnError(json);
       setAlert(msg, "error");
-      if (currentPhase === "THINKING") returnToIdleOrListening("Start when you are ready");
+      if (currentPhase === "THINKING") returnToIdleOrListening();
       throw new Error(msg);
     }
     renderExchange(json, transcript);
@@ -334,12 +388,12 @@
     };
   }
 
-  function returnToIdleOrListening(fallbackText) {
-    if (streaming) {
-      setPhase("LISTENING", "Hands-free listening — speak naturally (Silero VAD + Smart Turn v3)");
-    } else {
-      setPhase("READY", fallbackText);
-    }
+  function restPhase() {
+    return muted ? "MUTED" : "LISTENING";
+  }
+
+  function returnToIdleOrListening() {
+    setPhase(streaming ? restPhase() : "READY");
   }
 
   function clearReplyEnded() {
@@ -353,7 +407,7 @@
     detachReplyEnded = null;
     playbackStartedAt = 0;
     setVadIndicator("quiet");
-    if (currentPhase === "SPEAKING") returnToIdleOrListening("Start when you are ready");
+    if (currentPhase === "SPEAKING") returnToIdleOrListening();
   }
 
   function attachReplyEnded(audio) {
@@ -370,16 +424,16 @@
       ? "Browser blocked audio playback — click Start voice to re-enable replies."
       : (err?.message || "Kokoro speech playback failed.");
     setAlert(`Reply ready, but audio playback failed: ${detail}`, "error");
-    returnToIdleOrListening("Reply ready (Kokoro speech unavailable)");
+    returnToIdleOrListening();
   }
 
   async function speakReply(reply) {
     if (!reply) {
-      returnToIdleOrListening("Start when you are ready");
+      returnToIdleOrListening();
       return;
     }
     playbackStartedAt = 0;
-    setPhase("SPEAKING", "Speaking reply with Kokoro...");
+    setPhase("SPEAKING");
     try {
       const audio = await playSpeech(reply, { onStart: attachReplyEnded });
       if (!audio) {
@@ -401,14 +455,16 @@
 
   function stopLocalStream() {
     streaming = false;
+    muted = false;
     const ws = streamWs;
     streamWs = null;
     try { pcmStreamer.stop(); } catch (_e) {}
     if (ws && ws.readyState < WebSocket.CLOSING) ws.close();
+    syncMuteButton();
+    syncDockControls("idle");
     setStreamStatus("Stream idle", "idle");
     setVadIndicator("quiet");
     setMicLevel(0);
-    setMicLabel("Start voice");
   }
 
   function shouldIgnoreEchoVad() {
@@ -417,6 +473,7 @@
   }
 
   async function handleVadSpeaking() {
+    if (muted) return;
     if (shouldIgnoreEchoVad()) {
       setVadIndicator("echo-guard");
       return;
@@ -426,18 +483,18 @@
       clearReplyEnded();
       playbackStartedAt = 0;
       stopSpeech();
-      setPhase("LISTENING", "Listening...");
+      setPhase("LISTENING");
       try { await postJson(`/api/voice/${encodeURIComponent(sessionId)}/barge-in`, {}); } catch (_e) {}
       return;
     }
-    setPhase("LISTENING", "Listening...");
+    setPhase("LISTENING");
   }
 
   function handleEmptyTranscript(msg) {
     captureFilterMetrics(msg.filterMetrics);
     setVadIndicator("quiet");
     setAlert(EMPTY_TRANSCRIPT_HINT, "");
-    returnToIdleOrListening(EMPTY_TRANSCRIPT_HINT);
+    returnToIdleOrListening();
   }
 
   async function handleStreamTranscript(msg) {
@@ -455,7 +512,7 @@
       await speakReply(reply);
     } catch (err) {
       setAlert(err.message || "Voice turn failed.", "error");
-      returnToIdleOrListening("Start when you are ready");
+      returnToIdleOrListening();
     }
   }
 
@@ -467,13 +524,13 @@
   function handleStreamError(msg) {
     setStreamStatus("Stream error", "danger");
     setAlert(msg.error || "Voice stream error.", "error");
-    returnToIdleOrListening("Start when you are ready");
+    returnToIdleOrListening();
   }
 
   const STREAM_EVENT_HANDLERS = {
     ready: () => setStreamStatus("Stream ready", "ready"),
     vad: handleVadEvent,
-    turn_complete: () => setPhase("THINKING", "End of turn detected — transcribing with Parakeet..."),
+    turn_complete: () => setPhase("THINKING"),
     transcript_empty: handleEmptyTranscript,
     transcript: handleStreamTranscript,
     error: handleStreamError,
@@ -501,39 +558,56 @@
       ws.onclose = () => {
         if (streamWs !== ws) return;
         stopLocalStream();
-        if (currentPhase !== "READY") setPhase("READY", "Stream closed — ready when you are");
+        if (currentPhase !== "READY") setPhase("READY");
       };
     });
   }
 
-  async function beginHandsFreeStream() {
+  function resetAudioBeforeConnect() {
     clearReplyEnded();
     playbackStartedAt = 0;
     stopSpeech();
     unlockAudio();
     setAlert("");
+  }
+
+  async function beginHandsFreeStream() {
+    resetAudioBeforeConnect();
+    muted = false;
+    syncMuteButton();
+    syncDockControls("starting");
+    setPhase("STARTING…");
     setStreamStatus("Stream connecting", "warn");
     try {
       const sid = await ensureVoiceSession();
       await openVoiceSocket(sid);
       await pcmStreamer.start();
       streaming = true;
-      setMicLabel("Send turn now");
+      syncDockControls("connected");
       setStreamStatus("Stream ready", "ready");
       setVadIndicator("quiet");
-      setPhase("LISTENING", "Listening — speak naturally");
+      setPhase("LISTENING");
     } catch (err) {
       stopLocalStream();
       setAlert(err.message || "Microphone or stream unavailable.", "error");
-      setPhase("READY", "Start when you are ready");
+      setPhase("READY");
     }
   }
 
-  function flushCurrentTurn() {
-    if (streamWs && streamWs.readyState === WebSocket.OPEN) {
-      streamWs.send(JSON.stringify({ type: "flush" }));
-      setPhase("THINKING", "Transcribing...");
+  function applyMuteState() {
+    syncMuteButton();
+    if (muted) {
+      setMicLevel(0);
+      setVadIndicator("quiet");
     }
+    const busy = currentPhase === "THINKING" || currentPhase === "SPEAKING";
+    if (!busy) setPhase(muted ? "MUTED" : "LISTENING");
+  }
+
+  function toggleMute() {
+    if (!streaming) return;
+    muted = !muted;
+    applyMuteState();
   }
 
   async function stopSessionAndRefresh(sid, reason) {
@@ -549,7 +623,8 @@
     return null;
   }
 
-  micBtn.onclick = () => (streaming ? flushCurrentTurn() : beginHandsFreeStream());
+  micBtn.onclick = () => { if (!streaming) beginHandsFreeStream(); };
+  if (muteBtn) muteBtn.onclick = toggleMute;
 
   if (openDiagBtn && diagDrawer) {
     openDiagBtn.onclick = async () => {
@@ -568,7 +643,7 @@
       const err = await stopSessionAndRefresh(sessionId, "user-stop");
       if (err) setAlert(err, "error");
     }
-    setPhase("READY", "Stopped — ready when you are");
+    setPhase("READY");
   };
 
   if (filterSelect) {
@@ -630,7 +705,7 @@
     if (sid === sessionId) lastFilterMetrics = null;
     sessionId = null;
     syncForms();
-    setPhase("READY", "Session stopped");
+    setPhase("READY");
     await hydrateOnAuth();
     return `Stopped voice session ${sid}.`;
   });

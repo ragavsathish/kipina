@@ -1,29 +1,72 @@
 (() => {
   const { initTheme, initAuthBanner, apiFetch, esc } = window.Kipina;
+  const MODALITY_LABELS = {
+    diagram: "Diagram",
+    slides: "Slides",
+    canvas: "Canvas",
+    audio_transform: "Audio",
+  };
+  const PREVIEW_LIMIT = 92;
+
   let canvases = [];
+  let conversations = [];
+  let detailCache = new Map();
   let activeId = null;
+  let activeDetail = null;
   let activeMount = null;
+  let modalityFilter = "all";
+  let searchQuery = "";
 
   const el = (id) => document.getElementById(id);
   const canvasListEl = el("canvasList");
   const canvasCountEl = el("canvasCount");
-  const eventCountEl = el("eventCount");
+  const libraryShowingEl = el("libraryShowing");
   const stageEl = el("canvasMcpStage");
   const stageTitleEl = el("stageTitle");
   const stageModalityEl = el("stageModality");
   const stageMetaEl = el("stageMeta");
   const versionHistoryEl = el("versionHistory");
-  const eventHistoryEl = el("eventHistory");
+  const versionHistoryCountEl = el("versionHistoryCount");
+  const searchInput = el("visualSearchInput");
+  const readForm = el("readCanvas");
+  const editBtn = el("openEditVisualBtn");
+  const promoteBtn = el("openPromoteVisualBtn");
+  const createModal = el("createVisualModal");
+  const editModal = el("editVisualModal");
+  const promoteModal = el("promoteVisualModal");
+  const convSelect = el("transformConvId");
 
   function pad2(n) {
     return String(Number(n) || 0).padStart(2, "0");
   }
 
   function setAlert(form, msg, isErr) {
-    const box = form.querySelector("[role=alert]");
+    const box = form && form.querySelector("[role=alert]");
     if (!box) return;
     box.textContent = msg || "";
     box.className = "alert-msg" + (msg ? (isErr ? " error" : " ok") : "");
+  }
+
+  function setLibraryNotice(msg, isErr) {
+    setAlert(readForm, msg, isErr);
+  }
+
+  function cleanPreviewText(raw) {
+    return String(raw || "")
+      .replace(/^(?:flowchart|graph)\s+(?:TD|TB|LR|RL|BT)\b/gim, "")
+      .replace(/^#+\s*/gm, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function buildSnippet(raw, maxLen = PREVIEW_LIMIT) {
+    const text = cleanPreviewText(raw);
+    if (!text) return "Click to inspect visual";
+    return text.length > maxLen ? text.slice(0, maxLen).trimEnd() : text;
+  }
+
+  function modalityLabel(mod) {
+    return MODALITY_LABELS[mod] || mod || "Visual";
   }
 
   function syncCanvasIds(id) {
@@ -33,50 +76,66 @@
     }
   }
 
-  function highlightActiveItem() {
-    canvasListEl.querySelectorAll("[data-canvas-id]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.canvasId === activeId);
-    });
+  function syncActionButtons() {
+    const ready = Boolean(activeId && activeDetail);
+    if (editBtn) editBtn.disabled = !ready;
+    if (promoteBtn) promoteBtn.disabled = !ready;
+  }
+
+  function renderVersionRow(v) {
+    return `<div class="history-row">
+      <div class="history-row-head">
+        <span class="badge">v${esc(v.version)}</span>
+        <span class="rail-item-meta">${esc(v.summary || "Saved edit")}</span>
+      </div>
+      <div class="history-content">${esc(v.content)}</div>
+    </div>`;
   }
 
   function renderVersions(versions) {
-    if (!versions || !versions.length) {
-      versionHistoryEl.innerHTML = `<div class="rail-empty">No versions loaded.</div>`;
+    const list = versions || [];
+    if (versionHistoryCountEl) {
+      versionHistoryCountEl.textContent = list.length ? `v${list.length}` : "0";
+    }
+    if (!list.length) {
+      versionHistoryEl.innerHTML = `<div class="rail-empty">Select a visual to inspect chronological snapshots.</div>`;
       return;
     }
-    versionHistoryEl.innerHTML = versions.map((v) => `
-      <div class="history-row">
-        <div class="history-row-head">
-          <span class="badge">v${esc(v.version)}</span>
-          <span class="rail-item-meta">${esc(v.summary || "Saved edit")}</span>
-        </div>
-        <div class="history-content">${esc(v.content)}</div>
-      </div>`).join("");
-  }
-
-  function renderEvents(events) {
-    if (!events || !events.length) {
-      eventHistoryEl.innerHTML = `<div class="rail-empty">No events loaded.</div>`;
-      return;
-    }
-    eventHistoryEl.innerHTML = events.map((ev) => `
-      <div class="history-row">
-        <div class="history-row-head">
-          <span class="badge">${esc(ev.eventType)}</span>
-          <span class="rail-item-meta">#${esc(ev.id)}</span>
-        </div>
-        <div class="rail-item-meta">${esc(ev.createdAt || "")}</div>
-      </div>`).join("");
+    versionHistoryEl.innerHTML = list.map(renderVersionRow).join("");
   }
 
   function updateStageMeta(detail) {
-    stageModalityEl.textContent = `${detail.modality} · ${detail.resourceUri}`;
-    stageTitleEl.textContent = detail.title || "Untitled canvas";
-    stageMetaEl.textContent = `v${detail.version || 1} · sandbox=allow-scripts`;
-    const editArea = el("editContent");
-    if (editArea && detail.content != null) editArea.value = detail.content;
+    activeDetail = detail;
+    const mod = modalityLabel(detail.modality).toUpperCase();
+    stageModalityEl.textContent = `${mod} · ${detail.resourceUri || "ui://canvas/main"}`;
+    stageTitleEl.textContent = detail.title || "Untitled visual";
+    stageMetaEl.textContent = `v${detail.version || 1}`;
     renderVersions(detail.versions);
-    renderEvents(detail.events);
+    syncActionButtons();
+  }
+
+  function resetEmptyStage() {
+    if (activeMount) {
+      activeMount.destroy();
+      activeMount = null;
+    }
+    activeId = null;
+    activeDetail = null;
+    syncCanvasIds("");
+    stageModalityEl.textContent = "MCP APP VIEWER";
+    stageTitleEl.textContent = "Select or create a visual";
+    stageMetaEl.textContent = "v1";
+    stageEl.innerHTML = `<div class="rail-empty">Choose a visual from the gallery or click <strong>+ New visual</strong> to mount a sandboxed MCP App.</div>`;
+    renderVersions([]);
+    syncActionButtons();
+  }
+
+  function handleMountedCommand(canvasId, toolName, ok) {
+    if (!ok) return;
+    refreshSummaryCounts().catch(() => {});
+    refreshDetailOnly(canvasId).catch(() => {});
+    if (toolName === "saveCanvasEdit") setLibraryNotice("Saved new revision.", false);
+    if (toolName === "promoteCanvasInsight") setLibraryNotice("Promoted insight to Knowledge.", false);
   }
 
   function mountArtifact(detail) {
@@ -84,42 +143,117 @@
       activeMount.destroy();
       activeMount = null;
     }
+    const id = detail.canvasId || detail.id;
     activeMount = window.KipinaMcpHost.mount(stageEl, {
       resourceUri: detail.resourceUri,
       artifact: detail,
-      toolInput: {
-        canvasId: detail.canvasId || detail.id,
-        modality: detail.modality,
-        title: detail.title,
-      },
-      onCommand: (toolName, _data, ok) => {
-        if (!ok) return;
-        refreshSummaryCounts();
-        refreshDetailOnly(detail.canvasId || detail.id);
-        if (toolName === "saveCanvasEdit") {
-          setAlert(el("saveCanvasEdit"), `Updated via MCP App.`, false);
-        }
-      },
+      toolInput: { canvasId: id, modality: detail.modality, title: detail.title },
+      onCommand: (toolName, _data, ok) => handleMountedCommand(id, toolName, ok),
     });
   }
 
-  async function refreshSummaryCounts() {
-    const res = await apiFetch("/api/canvas");
+  function cachedContent(id) {
+    const cached = detailCache.get(id);
+    return cached && cached.content ? cached.content : "";
+  }
+
+  function matchesModality(item) {
+    return modalityFilter === "all" || item.modality === modalityFilter;
+  }
+
+  function matchesSearch(item) {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const haystack = [item.title, modalityLabel(item.modality), cachedContent(item.id)]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(q);
+  }
+
+  function filteredCanvases() {
+    return canvases.filter((c) => matchesModality(c) && matchesSearch(c));
+  }
+
+  function renderVisualCard(item) {
+    const preview = buildSnippet(cachedContent(item.id));
+    const version = item.version || item.currentVersion || 1;
+    const isActive = item.id === activeId;
+    return `<button type="button" class="visual-card ${isActive ? "active" : ""}" data-canvas-id="${esc(item.id)}" aria-pressed="${isActive}">
+      <div class="visual-card-head">
+        <span class="visual-card-title">${esc(item.title)}</span>
+        <span class="badge">v${esc(version)}</span>
+      </div>
+      <div class="visual-card-meta">
+        <span class="badge modality-badge">${esc(modalityLabel(item.modality))}</span>
+      </div>
+      <div class="visual-card-preview">${esc(preview)}</div>
+    </button>`;
+  }
+
+  function emptyListMessage() {
+    if (!canvases.length) {
+      return `No visuals saved yet. Click <strong>+ New visual</strong> to create one.`;
+    }
+    return "No visuals match the active filter or search query.";
+  }
+
+  function bindCardClicks() {
+    canvasListEl.querySelectorAll("[data-canvas-id]").forEach((btn) => {
+      btn.onclick = () => {
+        selectCanvas(btn.dataset.canvasId).catch((err) => {
+          setLibraryNotice(err.message || "Unable to open visual.", true);
+        });
+      };
+    });
+  }
+
+  function renderCanvasList() {
+    const shown = filteredCanvases();
+    if (libraryShowingEl) libraryShowingEl.textContent = `${shown.length} shown`;
+    if (!shown.length) {
+      canvasListEl.innerHTML = `<div class="rail-empty">${emptyListMessage()}</div>`;
+      return;
+    }
+    canvasListEl.innerHTML = shown.map(renderVisualCard).join("");
+    bindCardClicks();
+  }
+
+  async function fetchJson(url) {
+    const res = await apiFetch(url);
     if (!res.ok) return null;
-    const data = await res.json();
+    return res.json().catch(() => null);
+  }
+
+  async function hydrateMissingPreviews() {
+    const missing = canvases.filter((c) => !detailCache.has(c.id)).slice(0, 24);
+    if (!missing.length) return;
+    await Promise.all(missing.map(async (c) => {
+      const detail = await fetchJson(`/api/canvas/${encodeURIComponent(c.id)}`);
+      if (detail) detailCache.set(c.id, detail);
+    }));
+    renderCanvasList();
+  }
+
+  async function refreshSummaryCounts() {
+    const data = await fetchJson("/api/canvas");
+    if (!data) return null;
     canvases = data.canvases || [];
     canvasCountEl.textContent = pad2(canvases.length);
-    eventCountEl.textContent = pad2(data.eventCount);
     renderCanvasList();
+    hydrateMissingPreviews().catch(() => {});
     return data;
   }
 
   async function refreshDetailOnly(id) {
     if (!id) return null;
-    const res = await apiFetch(`/api/canvas/${encodeURIComponent(id)}`);
-    if (!res.ok) return null;
-    const detail = await res.json();
-    if (activeId === id) updateStageMeta(detail);
+    const detail = await fetchJson(`/api/canvas/${encodeURIComponent(id)}`);
+    if (!detail) return null;
+    detailCache.set(id, detail);
+    if (activeId === id) {
+      updateStageMeta(detail);
+      mountArtifact(detail);
+    }
+    renderCanvasList();
     return detail;
   }
 
@@ -128,49 +262,37 @@
     const res = await apiFetch(`/api/canvas/${encodeURIComponent(id)}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `Canvas ${id} was not found for this owner.`);
+      throw new Error(err.error || `Visual ${id} was not found for this owner.`);
     }
     const detail = await res.json();
-    activeId = detail.canvasId || detail.id;
-    syncCanvasIds(activeId);
-    highlightActiveItem();
+    const resolvedId = detail.canvasId || detail.id;
+    activeId = resolvedId;
+    detailCache.set(resolvedId, detail);
+    syncCanvasIds(resolvedId);
+    renderCanvasList();
     updateStageMeta(detail);
     mountArtifact(detail);
     return detail;
   }
 
-  function renderCanvasList() {
-    if (!canvases.length) {
-      canvasListEl.innerHTML = `<div class="rail-empty">No canvases saved yet. Transform a reply to mount a sandboxed MCP App.</div>`;
-      return;
-    }
-    canvasListEl.innerHTML = canvases.map((c) => `
-      <button type="button" class="rail-item ${c.id === activeId ? "active" : ""}" data-canvas-id="${esc(c.id)}">
-        <div>
-          <div class="rail-item-title">${esc(c.title)}</div>
-          <div class="rail-item-meta">${esc(c.modality)} · v${esc(c.version || c.currentVersion || 1)}</div>
-        </div>
-      </button>`).join("");
-    canvasListEl.querySelectorAll("[data-canvas-id]").forEach((btn) => {
-      btn.onclick = () => {
-        selectCanvas(btn.dataset.canvasId).catch((err) => {
-          setAlert(el("readCanvas"), err.message, true);
-        });
-      };
+  function renderConversationOptions() {
+    if (!convSelect) return;
+    const prev = convSelect.value;
+    const autoOpt = `<option value="">Automatic (latest or new Visuals library conversation)</option>`;
+    const opts = conversations.map((c) => {
+      const label = (c.title || "Untitled conversation").trim();
+      return `<option value="${esc(c.id)}">${esc(label)}</option>`;
     });
+    convSelect.innerHTML = autoOpt + opts.join("");
+    if (prev && conversations.some((c) => c.id === prev)) convSelect.value = prev;
   }
 
-  async function loadAll(preferredId) {
-    const data = await refreshSummaryCounts();
-    if (!data) return null;
-    const target = preferredId || activeId;
-    if (target && canvases.some((c) => c.id === target)) {
-      return selectCanvas(target);
-    }
-    if (!activeId && canvases.length) {
-      return selectCanvas(canvases[0].id);
-    }
-    return data;
+  async function loadConversations() {
+    const data = await fetchJson("/api/workspace");
+    if (!data) return conversations;
+    conversations = data.conversations || [];
+    renderConversationOptions();
+    return conversations;
   }
 
   async function postJson(url, payload) {
@@ -183,8 +305,88 @@
     return { res, data };
   }
 
+  async function resolveConversationId(selectedId) {
+    const chosen = (selectedId || "").trim();
+    if (chosen) return chosen;
+    const list = conversations.length ? conversations : await loadConversations();
+    if (list.length) return list[0].id;
+    const { res, data } = await postJson("/api/conversations", { title: "Visuals library" });
+    if (!res.ok) throw new Error(data.error || "Sign in as the workspace owner to create visuals.");
+    conversations.push(data);
+    renderConversationOptions();
+    return data.id;
+  }
+
+  function setActiveFilterPill(nextModality) {
+    modalityFilter = nextModality || "all";
+    document.querySelectorAll("[data-modality-filter]").forEach((btn) => {
+      const active = btn.dataset.modalityFilter === modalityFilter;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    renderCanvasList();
+  }
+
+  function bindFilters() {
+    document.querySelectorAll("[data-modality-filter]").forEach((btn) => {
+      btn.onclick = () => setActiveFilterPill(btn.dataset.modalityFilter);
+    });
+    if (searchInput) {
+      searchInput.oninput = () => {
+        searchQuery = searchInput.value;
+        renderCanvasList();
+      };
+    }
+  }
+
+  function openModal(modal, form) {
+    if (!modal) return;
+    if (form) setAlert(form, "", false);
+    if (!modal.open) modal.showModal();
+  }
+
+  function closeModal(modal) {
+    if (modal && modal.open) modal.close();
+  }
+
+  function bindModalCloseButtons() {
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.onclick = () => closeModal(el(btn.dataset.closeModal));
+    });
+  }
+
+  function openCreateDialog() {
+    loadConversations().catch(() => {});
+    openModal(createModal, el("transformReply"));
+  }
+
+  function openEditDialog() {
+    if (!activeId || !activeDetail) return;
+    el("editCanvasId").value = activeId;
+    el("editContent").value = activeDetail.content || "";
+    el("editSummary").value = "";
+    openModal(editModal, el("saveCanvasEdit"));
+  }
+
+  function openPromoteDialog() {
+    if (!activeId || !activeDetail) return;
+    el("promoteCanvasId").value = activeId;
+    el("promoteTitle").value = activeDetail.title || "";
+    el("promoteSummary").value = buildSnippet(activeDetail.content, 240) || activeDetail.title || "";
+    openModal(promoteModal, el("promoteCanvasInsight"));
+  }
+
+  function bindDialogTriggers() {
+    const createBtn = el("openCreateVisualBtn");
+    if (createBtn) createBtn.onclick = openCreateDialog;
+    if (editBtn) editBtn.onclick = openEditDialog;
+    if (promoteBtn) promoteBtn.onclick = openPromoteDialog;
+    bindModalCloseButtons();
+  }
+
   function bindForm(id, handler) {
     const form = el(id);
+    if (!form) return;
     form.onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -196,22 +398,35 @@
     };
   }
 
+  function applyCreatedCanvas(data, form) {
+    const newId = data.canvasId || data.id;
+    activeId = newId;
+    detailCache.set(newId, data);
+    syncCanvasIds(newId);
+    if (modalityFilter !== "all" && modalityFilter !== data.modality) {
+      setActiveFilterPill("all");
+    }
+    updateStageMeta(data);
+    mountArtifact(data);
+    form.reset();
+    closeModal(createModal);
+    setLibraryNotice(data.message || `Created ${modalityLabel(data.modality)} visual.`, false);
+    return newId;
+  }
+
   bindForm("transformReply", async (form) => {
+    const convId = await resolveConversationId(form.conversationId.value);
     const payload = {
-      conversationId: form.conversationId.value.trim(),
+      conversationId: convId,
       modality: form.modality.value.trim(),
       title: form.title.value.trim(),
       content: form.content.value.trim(),
     };
     const { res, data } = await postJson("/api/canvas", payload);
-    if (!res.ok) throw new Error(data.error || "Unable to transform reply.");
-    const newId = data.canvasId || data.id;
-    activeId = newId;
-    syncCanvasIds(newId);
+    if (!res.ok) throw new Error(data.error || "Unable to create visual.");
+    applyCreatedCanvas(data, form);
     await refreshSummaryCounts();
-    updateStageMeta(data);
-    mountArtifact(data);
-    return data.message || `Created ${data.modality} canvas ${newId} at version 1.`;
+    return data.message || `Created ${data.modality} canvas at version 1.`;
   });
 
   bindForm("saveCanvasEdit", async (form) => {
@@ -220,22 +435,26 @@
       content: form.content.value.trim(),
       summary: form.summary.value.trim(),
     });
-    if (!res.ok) throw new Error(data.error || "Unable to save canvas edit.");
+    if (!res.ok) throw new Error(data.error || "Unable to save edit.");
     activeId = cid;
     await refreshSummaryCounts();
     const detail = await selectCanvas(cid);
-    return data.message || `Saved canvas ${cid} version ${detail ? detail.version : data.version}.`;
+    closeModal(editModal);
+    const msg = data.message || `Saved version ${detail ? detail.version : data.version}.`;
+    setLibraryNotice(msg, false);
+    return msg;
   });
 
   bindForm("readCanvas", async (form) => {
     const cid = form.canvasId.value.trim();
+    searchQuery = searchInput ? searchInput.value : "";
+    await refreshSummaryCounts();
     if (cid) {
-      await refreshSummaryCounts();
       await selectCanvas(cid);
       return "Loaded canvas history.";
     }
-    await refreshSummaryCounts();
-    return "Loaded canvas history.";
+    const shown = filteredCanvases().length;
+    return `Showing ${shown} visual${shown === 1 ? "" : "s"}.`;
   });
 
   bindForm("promoteCanvasInsight", async (form) => {
@@ -246,10 +465,27 @@
     });
     if (!res.ok) throw new Error(data.error || "Unable to capture insight.");
     await refreshSummaryCounts();
-    await refreshDetailOnly(cid);
-    return data.message || `Captured proposed note ${data.noteId || data.id} from canvas ${cid}.`;
+    closeModal(promoteModal);
+    const msg = data.message || "Promoted insight to Knowledge.";
+    setLibraryNotice(msg, false);
+    return msg;
   });
 
+  async function loadAll(preferredId) {
+    loadConversations().catch(() => {});
+    const data = await refreshSummaryCounts();
+    if (!data) return null;
+    if (!canvases.length) {
+      resetEmptyStage();
+      return data;
+    }
+    const target = preferredId || activeId;
+    if (target && canvases.some((c) => c.id === target)) return selectCanvas(target);
+    return selectCanvas(canvases[0].id);
+  }
+
+  bindFilters();
+  bindDialogTriggers();
   initTheme();
   initAuthBanner(() => loadAll());
   loadAll().catch(() => {});

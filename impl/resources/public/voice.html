@@ -117,7 +117,7 @@
             </div>
             <div>
               <div class="dock-headline" id="dockHeadline">Start when you are ready</div>
-              <div class="dock-sub">Audio stays on this machine</div>
+              <div class="dock-sub" id="dockSub">Audio stays on this machine</div>
             </div>
           </div>
           <div class="voice-dock-right">
@@ -126,7 +126,14 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
               <span id="micLabel">Start voice</span>
             </button>
-            <button type="button" class="btn danger" id="stopVoiceBtn">Stop voice</button>
+            <button type="button" class="btn mute-btn" id="muteVoiceBtn" aria-pressed="false" hidden>
+              <svg id="muteIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              <span id="muteLabel">Mute</span>
+            </button>
+            <button type="button" class="btn danger danger-soft" id="stopVoiceBtn" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+              <span id="stopLabel">Stop voice</span>
+            </button>
           </div>
         </div>
       </section>

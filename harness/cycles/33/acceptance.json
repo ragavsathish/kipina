@@ -1,0 +1,12 @@
+{
+  "cycle": 33,
+  "decision": "ACCEPT_AND_PROMOTE",
+  "acceptedBy": "operator",
+  "acceptedAt": "2026-12-21T21:23:36Z",
+  "candidateSha256": "1c10ec59472db2204cccd37c3a6251915da0b53c9ec730ea3c13fc8233ae5799",
+  "sourceCommit": "3a5bf25133cc1f456097339c89c87d73ece5f6f1",
+  "controllerCommit": "609846c5778cd6fc3034872b9c28a6f076a20c1b",
+  "score": "39/39 PASS",
+  "blindReview": "41/41 USABLE (0 leaks)",
+  "evidenceAudit": "CLEAN"
+}

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Kipinä multimodal canvas for sandboxed diagrams, slides, editable canvases, and audio transforms.">
-  <title>Multimodal canvas — Kipinä</title>
+  <meta name="description" content="Kipinä visuals library for sandboxed diagrams, slide decks, editable canvases, and audio transforms.">
+  <title>Visuals library — Kipinä</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600;700&display=swap">
   <style>:root{VAR}</style>
@@ -47,139 +47,170 @@
     </form>
   </section>
 
-  <main class="knowledge-shell">
+  <main class="knowledge-shell library-shell">
     <div class="knowledge-hero">
       <div>
-        <div class="eyebrow">Slice 05 · MCP Apps Host</div>
-        <h1>Multimodal canvas</h1>
-        <p>Transform replies into sandboxed diagrams, slides, editable canvases, or audio transforms with append-only version history and durable domain events.</p>
+        <div class="eyebrow">MCP APPS · LIBRARY</div>
+        <h1>Visuals library</h1>
+        <p>Browse diagrams, slide decks, and canvases created with Kipinä. Click any visual to inspect, edit, or promote insights to Knowledge.</p>
       </div>
-      <div class="canvas-metrics">
+      <div class="knowledge-hero-actions">
+        <button type="button" class="btn primary" id="openCreateVisualBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New visual</span>
+        </button>
         <div class="count-card">
           <div class="count-num" id="canvasCount">00</div>
-          <div class="count-label">Canvases</div>
-        </div>
-        <div class="count-card">
-          <div class="count-num" id="eventCount">00</div>
-          <div class="count-label">Events</div>
+          <div class="count-label">Visuals</div>
         </div>
       </div>
     </div>
 
-    <div class="canvas-grid">
-      <aside class="panel canvas-sidebar">
-        <div class="rail-heading canvas-rail-head">
-          <span>Saved canvases</span>
-          <form toolname="readCanvas" id="readCanvas" class="read-canvas-form">
-            <input name="canvasId" id="readCanvasId" class="compact-id-input" placeholder="Canvas ID" aria-label="Canvas ID">
-            <button type="submit" class="btn compact-btn">Load canvas</button>
-            <div role="alert" class="alert-msg"></div>
-          </form>
+    <form toolname="readCanvas" id="readCanvas" class="library-filter-bar" aria-label="Filter visuals">
+      <div class="modality-pills" role="group" aria-label="Filter by modality">
+        <button type="button" class="pill-btn active" data-modality-filter="all" aria-pressed="true">All</button>
+        <button type="button" class="pill-btn" data-modality-filter="diagram" aria-pressed="false">Diagrams</button>
+        <button type="button" class="pill-btn" data-modality-filter="slides" aria-pressed="false">Slides</button>
+        <button type="button" class="pill-btn" data-modality-filter="canvas" aria-pressed="false">Canvas</button>
+        <button type="button" class="pill-btn" data-modality-filter="audio_transform" aria-pressed="false">Audio</button>
+      </div>
+      <div class="library-search-group">
+        <input type="hidden" id="readCanvasId" name="canvasId">
+        <input type="search" id="visualSearchInput" name="q" aria-label="Search visuals" placeholder="Search visuals by title or content...">
+        <button type="submit" class="btn compact-btn">Search visuals</button>
+      </div>
+      <div role="alert" class="alert-msg library-filter-alert"></div>
+    </form>
+
+    <div class="library-grid">
+      <aside class="panel library-sidebar" aria-label="Saved visuals">
+        <div class="rail-heading library-rail-head">
+          <span>Saved visuals</span>
+          <span class="library-showing" id="libraryShowing">0 shown</span>
         </div>
-        <div class="rail-list" id="canvasList">
-          <div class="rail-empty">No canvases saved yet. Transform a reply to mount a sandboxed MCP App.</div>
+        <div class="library-list" id="canvasList">
+          <div class="rail-empty">No visuals saved yet. Click <strong>+ New visual</strong> to create one.</div>
         </div>
       </aside>
 
-      <section class="panel canvas-stage-panel" aria-label="Sandboxed canvas view">
-        <div class="canvas-stage-head">
-          <div>
-            <div class="eyebrow" id="stageModality">Isolated iframe host</div>
-            <h2 class="canvas-title" id="stageTitle">Select or create a canvas</h2>
-          </div>
-          <span class="badge" id="stageMeta">sandbox=allow-scripts</span>
-        </div>
-        <div id="canvasMcpStage" class="canvas-mcp-stage">
-          <div class="rail-empty">MCP App host ready. Choose a saved canvas or transform a reply below.</div>
-        </div>
-        <div class="canvas-history-grid">
-          <div>
-            <div class="rail-heading history-heading"><span>Version history</span></div>
-            <div id="versionHistory" class="rail-list">
-              <div class="rail-empty">No versions loaded.</div>
+      <div class="library-main">
+        <section class="live-canvas library-stage-card" aria-label="Sandboxed visual viewer">
+          <div class="library-stage-head">
+            <div class="library-stage-copy">
+              <div class="eyebrow" id="stageModality">MCP APP VIEWER</div>
+              <h2 class="library-stage-title" id="stageTitle">Select or create a visual</h2>
+            </div>
+            <div class="library-stage-actions">
+              <span class="badge" id="stageMeta">v1</span>
+              <button type="button" class="btn compact-btn" id="openEditVisualBtn" disabled>Edit</button>
+              <button type="button" class="btn primary compact-btn" id="openPromoteVisualBtn" disabled>Promote to Knowledge</button>
             </div>
           </div>
-          <div>
-            <div class="rail-heading history-heading"><span>Domain events</span></div>
-            <div id="eventHistory" class="rail-list">
-              <div class="rail-empty">No events loaded.</div>
-            </div>
+          <div id="canvasMcpStage" class="library-mcp-stage">
+            <div class="rail-empty">Choose a visual from the gallery or click <strong>+ New visual</strong> to mount a sandboxed MCP App.</div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        <details class="drawer-card" id="versionHistoryDrawer">
+          <summary>
+            <span><strong>Version history</strong> <span class="badge" id="versionHistoryCount">0</span></span>
+            <span class="drawer-toggle-label">Toggle</span>
+          </summary>
+          <div id="versionHistory" class="history-list">
+            <div class="rail-empty">Select a visual to inspect chronological snapshots.</div>
+          </div>
+        </details>
+      </div>
     </div>
 
-    <section class="canvas-actions-grid" aria-label="Canvas actions">
-      <form toolname="transformReply" id="transformReply" class="panel">
-        <div class="eyebrow card-eyebrow">TransformReply</div>
-        <div class="field">
-          <label for="transformConvId">Source conversation</label>
-          <input id="transformConvId" name="conversationId" aria-label="Source conversation" placeholder="Conversation ID">
-        </div>
-        <div class="field">
-          <label for="transformModality">Modality</label>
-          <input id="transformModality" name="modality" list="modalityOptions" value="diagram" aria-label="Modality" placeholder="diagram, slides, canvas, audio_transform">
-          <datalist id="modalityOptions">
-            <option value="diagram"></option>
-            <option value="slides"></option>
-            <option value="canvas"></option>
-            <option value="audio_transform"></option>
-          </datalist>
-        </div>
-        <div class="field">
-          <label for="transformTitle">Canvas title</label>
-          <input id="transformTitle" name="title" aria-label="Canvas title" placeholder="Discovery to C4 flow">
-        </div>
-        <div class="field">
-          <label for="transformContent">Initial content</label>
-          <textarea id="transformContent" name="content" rows="3" aria-label="Initial content" placeholder="Event Storming -> Event Modeling -> C4"></textarea>
-        </div>
-        <button type="submit" class="btn primary">Transform reply</button>
-        <div role="alert" class="alert-msg"></div>
-      </form>
-
-      <form toolname="saveCanvasEdit" id="saveCanvasEdit" class="panel">
-        <div class="eyebrow card-eyebrow">SaveCanvasEdit</div>
-        <div class="field">
-          <label for="editCanvasId">Canvas ID</label>
-          <input id="editCanvasId" name="canvasId" aria-label="Canvas ID" placeholder="Canvas ID">
-        </div>
-        <div class="field">
-          <label for="editContent">Updated content</label>
-          <textarea id="editContent" name="content" rows="4" aria-label="Updated content" placeholder="Updated canvas payload"></textarea>
-        </div>
-        <div class="field">
-          <label for="editSummary">Edit note</label>
-          <input id="editSummary" name="summary" aria-label="Edit note" placeholder="Clarified bounded context boundary">
-        </div>
-        <button type="submit" class="btn primary">Save canvas edit</button>
-        <div role="alert" class="alert-msg"></div>
-      </form>
-
-      <form toolname="promoteCanvasInsight" id="promoteCanvasInsight" class="panel">
-        <div class="eyebrow card-eyebrow">PromoteCanvasInsight</div>
-        <div class="field">
-          <label for="promoteCanvasId">Canvas ID</label>
-          <input id="promoteCanvasId" name="canvasId" aria-label="Canvas ID" placeholder="Canvas ID">
-        </div>
-        <div class="field">
-          <label for="promoteTitle">Insight title</label>
-          <input id="promoteTitle" name="title" aria-label="Insight title" placeholder="MCP App boundary decision">
-        </div>
-        <div class="field">
-          <label for="promoteSummary">Insight summary</label>
-          <textarea id="promoteSummary" name="summary" rows="4" aria-label="Insight summary" placeholder="Canvas views render inside opaque-origin iframes."></textarea>
-        </div>
-        <button type="submit" class="btn primary">Capture insight</button>
-        <div role="alert" class="alert-msg"></div>
-      </form>
-    </section>
-
     <footer class="page-footer">
-      <span>KIPINÄ / MULTIMODAL CANVAS</span>
+      <span>KIPINÄ / VISUALS LIBRARY</span>
       <span>Opaque-origin MCP Apps sandbox</span>
     </footer>
   </main>
+
+  <dialog class="modal" id="createVisualModal" aria-labelledby="createVisualHeading">
+    <div class="modal-head">
+      <h3 id="createVisualHeading">New visual</h3>
+      <button type="button" class="btn ghost icon-only" data-close-modal="createVisualModal" aria-label="Close">×</button>
+    </div>
+    <form toolname="transformReply" id="transformReply">
+      <div class="field">
+        <label for="transformModality">Modality</label>
+        <select id="transformModality" name="modality" aria-label="Modality">
+          <option value="diagram">Diagram</option>
+          <option value="slides">Slides</option>
+          <option value="canvas">Canvas</option>
+          <option value="audio_transform">Audio transform</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="transformTitle">Canvas title</label>
+        <input id="transformTitle" name="title" aria-label="Canvas title" placeholder="Discovery to C4 flow" required>
+      </div>
+      <div class="field">
+        <label for="transformContent">Initial content</label>
+        <textarea id="transformContent" name="content" aria-label="Initial content" rows="5" placeholder="flowchart TD&#10;  Idea[Idea] --> Ship[Ship]" required></textarea>
+      </div>
+      <div class="field">
+        <label for="transformConvId">Source conversation</label>
+        <select id="transformConvId" name="conversationId" aria-label="Source conversation">
+          <option value="">Automatic (latest or new Visuals library conversation)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close-modal="createVisualModal">Cancel</button>
+        <button type="submit" class="btn primary">Create visual</button>
+      </div>
+      <div role="alert" class="alert-msg"></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="editVisualModal" aria-labelledby="editVisualHeading">
+    <div class="modal-head">
+      <h3 id="editVisualHeading">Edit visual</h3>
+      <button type="button" class="btn ghost icon-only" data-close-modal="editVisualModal" aria-label="Close">×</button>
+    </div>
+    <form toolname="saveCanvasEdit" id="saveCanvasEdit">
+      <input type="hidden" id="editCanvasId" name="canvasId">
+      <div class="field">
+        <label for="editContent">Updated content</label>
+        <textarea id="editContent" name="content" aria-label="Updated content" rows="6" required></textarea>
+      </div>
+      <div class="field">
+        <label for="editSummary">Edit note</label>
+        <input id="editSummary" name="summary" aria-label="Edit note" placeholder="Clarified bounded context boundary">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close-modal="editVisualModal">Cancel</button>
+        <button type="submit" class="btn primary">Save edit</button>
+      </div>
+      <div role="alert" class="alert-msg"></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="promoteVisualModal" aria-labelledby="promoteVisualHeading">
+    <div class="modal-head">
+      <h3 id="promoteVisualHeading">Promote to Knowledge</h3>
+      <button type="button" class="btn ghost icon-only" data-close-modal="promoteVisualModal" aria-label="Close">×</button>
+    </div>
+    <form toolname="promoteCanvasInsight" id="promoteCanvasInsight">
+      <input type="hidden" id="promoteCanvasId" name="canvasId">
+      <div class="field">
+        <label for="promoteTitle">Insight title</label>
+        <input id="promoteTitle" name="title" aria-label="Insight title" required>
+      </div>
+      <div class="field">
+        <label for="promoteSummary">Insight summary</label>
+        <textarea id="promoteSummary" name="summary" aria-label="Insight summary" rows="4" required></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close-modal="promoteVisualModal">Cancel</button>
+        <button type="submit" class="btn primary">Promote to Knowledge</button>
+      </div>
+      <div role="alert" class="alert-msg"></div>
+    </form>
+  </dialog>
 
   <script src="/assets/wav-recorder.js"></script>
   <script src="/assets/mcp-app-host.js"></script>
