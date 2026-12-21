@@ -79,7 +79,7 @@ async function checkUiAndMcpAssets() {
   assert.equal(page.status, 200, '05: GET /canvas must return 200 HTML');
   assert.ok(page.text.trim().endsWith('</html>'), '05: /canvas must end cleanly with </html>');
   assertCssVarsDefined(page.text, '05 /canvas');
-  for (const token of ['Multimodal canvas', 'transformReply', 'saveCanvasEdit', 'readCanvas', 'promoteCanvasInsight', 'mcp-app-host.js']) {
+  for (const token of ['Visuals library', 'transformReply', 'saveCanvasEdit', 'readCanvas', 'promoteCanvasInsight', 'mcp-app-host.js']) {
     assert.ok(page.text.includes(token), `05: /canvas missing "${token}"`);
   }
 

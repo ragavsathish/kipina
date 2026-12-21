@@ -85,11 +85,11 @@ screens:
     path: /canvas
     offers: [TransformReply, SaveCanvasEdit, ReadCanvas, PromoteCanvasInsight]
     links:
-      Workspace: Workspace
+      Voice: Workspace
     must:
-      heading: Multimodal canvas
-      buttons: [Transform reply, Save canvas edit, Load canvas, Capture insight]
-    seen: isolated canvas surface supporting diagram, slides, editable canvas, version history, and insight capture
+      heading: Visuals library
+      buttons: [Create visual, Save edit, Search visuals, Promote to Knowledge]
+    seen: clean Visuals Library gallery with modality filters, live search, borderless sandboxed MCP App viewer, collapsible version history, and modal dialogs for New visual, Edit, and Promote to Knowledge (zero visible raw ID inputs or domain-event clutter)
 
 ui:
   action: card
@@ -106,6 +106,8 @@ conformance:
   - every "must" text appears where the contract puts it
   - no toolname the contract does not declare
   - a form's submit and its tool's execute make the action's call, and nothing else
-  - an outcome and a refusal are shown as an alert (role alert) inside the action's card
+  - an outcome and a refusal are shown as an alert (role alert) inside the action's card or modal
   - colours come only from tokens.json
   - canvas views run inside an isolated sandbox and only mutate state via authenticated owner commands
+  - raw Canvas ID and Conversation ID inputs are hidden or replaced by human-friendly pickers; creation, editing, and promotion live inside clean dialogs rather than inline CRUD cards
+

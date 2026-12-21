@@ -66,3 +66,15 @@ Feature: Multi-Modality Understanding & Collaborative Canvas
     And "/" starts cleanly on the borderless idle "ui://diagram/main" MCP App ("Voice -> Kipinä -> Waiting for response" in AWP neutral surface/border styling, hidden utility bar and Source disclosure, hidden idle stream meter, and "#inputFilterSelect"/"#filterReadinessBadge" inside a collapsible drawer below the fold) while offering a quiet "Last visual" control when saved visuals exist
     When the owner opens "Last visual" or mounts a saved diagram or slide visual on "/"
     Then the visual renders borderlessly without a nested inner card box or giant vertical dead gap, shows compact bottom-edge utility controls ("vN", "Promote insight", collapsed "Source"), offers a "Reset" control to return to the clean idle canvas, and causes zero horizontal clipping across desktop and 390px mobile
+
+  @item-05-009
+  Scenario: Canvas screen serves as a calm Visuals Library gallery without raw ID inputs or domain-event clutter
+    Given an authenticated owner has saved diagrams, slides, or canvases created from Pi voice turns or manual creation
+    When the owner opens "/canvas" at desktop (1280x800) and mobile (390x844) viewports
+    Then "/canvas" renders a clean "Visuals library" header with a single "Visuals" count card and a "+ New visual" button (zero "Events" counter or "Domain events" log panel cluttering the screen)
+    And provides modality filter pills ("All", "Diagrams", "Slides", "Canvas", "Audio") and a live search filter over saved visuals with zero visible raw "Canvas ID" or "Conversation ID" text inputs and zero inline CRUD form cards sitting permanently below the stage
+    And displays a clickable visual gallery alongside a borderless AWP-styled sandboxed MCP App viewer ("sandbox=allow-scripts", opaque origin "null", zero nested inner ".box" border)
+    When the owner clicks a visual card in the gallery, opens "Edit" or "Promote to Knowledge", or clicks "+ New visual"
+    Then "Edit" and "Promote to Knowledge" open clean "<dialog>" modals pre-bound to the active visual (without exposing a raw Canvas ID field), "+ New visual" opens a clean "<dialog>" modal with modality selection and optional human-friendly conversation picker, and a collapsible "Version history" drawer ("<details>") displays chronological "v1..vN" snapshots
+    And every declared WebMCP action ("readCanvas", "transformReply", "saveCanvasEdit", "promoteCanvasInsight") and Slice 05 REST API remains intact with 0px horizontal overflow across desktop and 390px mobile
+

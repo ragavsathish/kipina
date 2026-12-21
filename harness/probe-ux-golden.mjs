@@ -121,6 +121,104 @@ def check_viewport(browser, w, h, has_saved):
 
     ctx.close()
 
+def check_canvas_library(browser, w, h):
+    ctx = browser.new_context(viewport={"width": w, "height": h}, extra_http_headers={"Tailscale-User-Login": "alice"})
+    ctx.add_init_script('localStorage.setItem("kipina_theme","light");document.documentElement.setAttribute("data-theme","light");')
+    page = ctx.new_page()
+    page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
+    page.route("https://fonts.gstatic.com/**", lambda r: r.abort())
+    page.goto(f"{BASE}/canvas", wait_until="domcontentloaded")
+    page.wait_for_timeout(900)
+
+    m = page.evaluate("""() => {
+        const isVis = (el) => {
+            if (!el || el.hidden) return false;
+            const d = el.closest("dialog");
+            if (d && !d.open) return false;
+            const s = getComputedStyle(el);
+            return s.display !== "none" && s.visibility !== "hidden" && el.getBoundingClientRect().width > 0;
+        };
+        const navLinks = [...document.querySelectorAll(".header-actions a, .header-actions button[aria-label]")].filter(e => !e.hasAttribute("data-theme-toggle"));
+        const clipped = navLinks.filter(e => e.getBoundingClientRect().right > window.innerWidth + 1).length;
+        const rawInputs = [...document.querySelectorAll("input, textarea")].filter(el => {
+            if (!isVis(el) || el.type === "hidden") return false;
+            const label = ((el.getAttribute("aria-label") || "") + " " + (el.getAttribute("placeholder") || "")).toLowerCase();
+            return label.includes("canvas id") || label.includes("conversation id");
+        }).length;
+        const visibleCrudForms = ["transformReply", "saveCanvasEdit", "promoteCanvasInsight"].filter(id => isVis(document.getElementById(id))).length;
+        const iframe = document.querySelector("#canvasMcpStage iframe");
+        const pills = [...document.querySelectorAll("[data-modality-filter]")].map(b => b.getAttribute("data-modality-filter"));
+        return {
+            overflow: document.documentElement.scrollWidth - window.innerWidth,
+            clipped,
+            hasHeading: document.body.innerText.includes("Visuals library"),
+            hasDomainEvents: document.body.innerText.includes("Domain events") || Boolean(document.getElementById("eventHistory")) || Boolean(document.getElementById("eventCount")),
+            rawInputs,
+            visibleCrudForms,
+            pills,
+            cards: document.querySelectorAll("#canvasList [data-canvas-id]").length,
+            hasIframe: Boolean(iframe),
+            sandbox: iframe ? iframe.getAttribute("sandbox") : null,
+            hasNewBtn: isVis(document.getElementById("openCreateVisualBtn")),
+            hasEditBtn: isVis(document.getElementById("openEditVisualBtn")),
+            hasPromoteBtn: isVis(document.getElementById("openPromoteVisualBtn")),
+            hasHistoryDetails: Boolean(document.querySelector("details#versionHistoryDrawer")),
+        };
+    }""")
+
+    assert m["overflow"] <= 0, f"/canvas {w}x{h} overflow: {m['overflow']}"
+    assert m["clipped"] == 0, f"/canvas {w}x{h} clipped nav: {m['clipped']}"
+    assert m["hasHeading"], f"/canvas {w}x{h} missing 'Visuals library' heading"
+    assert not m["hasDomainEvents"], f"/canvas {w}x{h} must not display Domain events clutter"
+    assert m["rawInputs"] == 0, f"/canvas {w}x{h} exposed visible raw Canvas/Conversation ID input"
+    assert m["visibleCrudForms"] == 0, f"/canvas {w}x{h} CRUD forms must live inside closed dialogs, not inline below stage"
+    assert m["hasNewBtn"] and m["hasEditBtn"] and m["hasPromoteBtn"], f"/canvas {w}x{h} missing library action buttons"
+    assert m["hasHistoryDetails"], f"/canvas {w}x{h} missing collapsible details#versionHistoryDrawer"
+    assert m["cards"] >= 2, f"/canvas {w}x{h} expected >=2 gallery cards, got {m['cards']}"
+    assert m["hasIframe"] and m["sandbox"] == "allow-scripts", f"/canvas {w}x{h} missing sandbox iframe"
+    for p_mod in ["all", "diagram", "slides", "canvas", "audio_transform"]:
+        assert p_mod in m["pills"], f"/canvas {w}x{h} missing modality filter pill {p_mod}"
+
+    frame = page.frame_locator("#canvasMcpStage iframe")
+    f = frame.locator("body").evaluate("""() => {
+        const box = document.querySelector(".box");
+        return { origin: window.origin, boxBorder: box ? getComputedStyle(box).borderTopStyle : "none" };
+    }""")
+    assert f["origin"] == "null", f"/canvas {w}x{h} iframe origin must be null"
+    assert f["boxBorder"] == "none", f"/canvas {w}x{h} MCP App must render borderlessly without inner .box border"
+
+    if w >= 1200:
+        page.click('[data-modality-filter="slides"]')
+        page.wait_for_timeout(200)
+        assert page.locator("#canvasList [data-canvas-id]").count() == 1, "/canvas slides filter must show 1 slide deck"
+        page.click('[data-modality-filter="all"]')
+        page.wait_for_timeout(200)
+
+        page.click("#openEditVisualBtn")
+        page.wait_for_timeout(200)
+        assert page.locator("#editVisualModal[open]").count() == 1, "Edit button must open #editVisualModal"
+        page.fill("#editSummary", "Library polish pass")
+        page.click("#saveCanvasEdit button[type=submit]")
+        page.wait_for_timeout(600)
+        assert "v2" in page.locator("#stageMeta").inner_text(), "Saving edit must bump version badge to v2"
+
+        page.click("#openPromoteVisualBtn")
+        page.wait_for_timeout(200)
+        assert page.locator("#promoteVisualModal[open]").count() == 1, "Promote button must open #promoteVisualModal"
+        page.click("#promoteCanvasInsight button[type=submit]")
+        page.wait_for_timeout(600)
+
+        page.click("#openCreateVisualBtn")
+        page.wait_for_timeout(200)
+        assert page.locator("#createVisualModal[open]").count() == 1, "+ New visual must open #createVisualModal"
+        page.fill("#transformTitle", "Library Test Diagram")
+        page.fill("#transformContent", "flowchart LR\\n  Idea[Idea] --> Ship[Ship]")
+        page.click("#transformReply button[type=submit]")
+        page.wait_for_timeout(700)
+        assert page.locator("#canvasList [data-canvas-id]").count() >= 3, "Creating visual must add card to gallery"
+
+    ctx.close()
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     check_viewport(browser, 1280, 800, has_saved=False)
@@ -134,8 +232,16 @@ with sync_playwright() as p:
     })
     check_viewport(browser, 1280, 800, has_saved=True)
     check_viewport(browser, 390, 844, has_saved=True)
+    api("POST", "/api/canvas", {
+        "title": "Kipina Architecture Deck",
+        "modality": "slides",
+        "conversationId": conv["id"],
+        "content": "# Kipina Overview\\n- Local voice\\n- Sandboxed MCP Apps\\n---\\n# Next\\n- Visuals Library"
+    })
+    check_canvas_library(browser, 1280, 800)
+    check_canvas_library(browser, 390, 844)
     browser.close()
-print("probe-ux-golden OK (@item-05-008)")
+print("probe-ux-golden OK (@item-05-008 + @item-05-009)")
 `;
 
 execFileSync("python3", ["-c", PY_SCRIPT], {

@@ -38,3 +38,18 @@ This document defines the **normative pixel-faithful visual golden contract** ma
 ## 4. Calm Single-Tier Bottom Voice Dock
 - Elevated single-tier card (`border-radius: 16px`, subtle shadow lift), 16-ray sunburst orb (`K`), `Start when you are ready` / `Audio stays on this machine`, vertical divider, primary emerald `Start voice`, and subtle outlined `Stop voice`.
 - `#voiceActivity` starts `hidden` while idle and appears automatically only while actively listening/streaming (`LISTENING` / `THINKING` / `SPEAKING`).
+
+## 5. Clean `/canvas` Visuals Library (`@item-05-009`)
+- **Purpose:** `/canvas` is a calm gallery and archive of every diagram, slide deck, editable canvas, and audio transform Pi (or the owner) created — mirroring `/knowledge`'s clean library rhythm and AWP's quiet aesthetic.
+- **Hero header:** Eyebrow `MCP APPS · LIBRARY`, heading `Visuals library`, one calm sentence, primary `+ New visual` button (`#openCreateVisualBtn`), and a single quiet `Visuals` count card (`#canvasCount`). **Zero** `Events` metric card or `Domain events` log table.
+- **Filter bar:** Modality filter pills (`All`, `Diagrams`, `Slides`, `Canvas`, `Audio`) plus a live title/content search input (`form[toolname="readCanvas"]`, `#visualSearchInput`) with zero raw `Canvas ID` box.
+- **Gallery + Stage layout:**
+  - Left/top gallery (`#canvasList`): Clean clickable cards showing visual title, modality badge, version (`vN`), and concise preview snippet (2-column gallery on desktop, clean stacked layout on mobile with `0px` overflow).
+  - Right/main stage: AWP-styled `18px`-radius gradient viewer card (`#canvasMcpStage`) mounting the borderless sandboxed MCP App iframe (`sandbox="allow-scripts"`, `window.origin === "null"`, zero nested inner `.box` border).
+  - Stage header shows visual title, modality pill, version badge (`vN`), and crisp action buttons: **`Edit`** (`#openEditVisualBtn`) and **`Promote to Knowledge`** (`#openPromoteVisualBtn`).
+  - Below the stage: a collapsed `<details id="versionHistoryDrawer">` (`Version history (vN)`) revealing chronological append-only snapshots on demand.
+- **Clean `<dialog>` Modals (zero permanent inline CRUD cards below the stage):**
+  - `#createVisualModal` (`form[toolname="transformReply"]`): modality select (`diagram`, `slides`, `canvas`, `audio_transform`), title, content textarea, and an optional human-friendly `<select name="conversationId">` populated with recent conversation titles (auto-defaults cleanly if blank or creates a default conversation if needed; zero raw ID typing required).
+  - `#editVisualModal` (`form[toolname="saveCanvasEdit"]`): hidden `canvasId` auto-bound to active visual, prefilled `content` textarea, and optional `Edit note`.
+  - `#promoteVisualModal` (`form[toolname="promoteCanvasInsight"]`): hidden `canvasId` auto-bound to active visual, prefilled `Insight title` & `Insight summary`.
+
