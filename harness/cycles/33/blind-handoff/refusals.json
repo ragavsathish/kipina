@@ -1,0 +1,445 @@
+[
+  {
+    "slice": "05",
+    "item": "05-006",
+    "userGoal": "Invoke undeclared MCP App tool 'execShell' via JSON-RPC 2.0 postMessage",
+    "request": "postMessage tools/call execShell",
+    "observedStatus": -32601,
+    "observedResponse": {
+      "code": -32601,
+      "message": "Tool not declared or permitted: execShell"
+    }
+  },
+  {
+    "slice": "01",
+    "item": "01-001",
+    "userGoal": "Access workspace without authentication",
+    "request": "GET /api/workspace",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "slice": "01",
+    "item": "01-009",
+    "userGoal": "Authenticate using untrusted spoofed X-Owner header",
+    "request": "GET /api/workspace",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "slice": "01",
+    "item": "01-002",
+    "userGoal": "Read another owner's task record",
+    "request": "GET /api/tasks/f807f393-323d-4fb2-ba84-f7886827763c",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "Not found"
+    }
+  },
+  {
+    "slice": "01",
+    "item": "01-008",
+    "userGoal": "Reuse an existing requestId with conflicting instruction",
+    "request": "POST /api/tasks",
+    "observedStatus": 409,
+    "observedResponse": {
+      "error": "Request ID c33-req-1 was already used with different input. Submit a fresh request ID for new work.",
+      "offers": [
+        "AdmitTask"
+      ]
+    }
+  },
+  {
+    "slice": "01",
+    "item": "01-012",
+    "userGoal": "Cancel an already completed durable task",
+    "request": "POST /api/tasks/f807f393-323d-4fb2-ba84-f7886827763c/cancel",
+    "observedStatus": 409,
+    "observedResponse": {
+      "error": "Task already completed"
+    }
+  },
+  {
+    "slice": "01",
+    "item": "01-002",
+    "userGoal": "Traverse task artifact path to host filesystem",
+    "request": "GET /api/tasks/f807f393-323d-4fb2-ba84-f7886827763c/artifacts/../../etc/passwd",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "Not found"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-010",
+    "userGoal": "Query voice capabilities without authentication",
+    "request": "GET /api/voice/features",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-009",
+    "userGoal": "Transcribe audio without authentication",
+    "request": "POST /api/voice/transcribe",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-010",
+    "userGoal": "Transcribe audio using unsupported input filter 'bogus'",
+    "request": "POST /api/voice/transcribe",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Input filter bogus is not supported; choose voxlock or rnnoise.",
+      "provider": "parakeet"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-009",
+    "userGoal": "Synthesize speech from blank input text",
+    "request": "POST /api/voice/speech",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Speech input is required."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-006",
+    "userGoal": "Start voice session with unregistered contextId",
+    "request": "POST /api/conversations/aee77199-07f5-45c6-80dd-77741b5e3faa/voice",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Voice context is not registered.",
+      "guidance": "Omit contextId for general voice chat or use a server-registered context."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-006",
+    "userGoal": "Override server-registered repoRoot/tools on voice start",
+    "request": "POST /api/conversations/aee77199-07f5-45c6-80dd-77741b5e3faa/voice",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Caller filesystem and tool overrides are not allowed"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-011",
+    "userGoal": "Read voice diagnostics without authentication",
+    "request": "GET /api/voice/diagnostics",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Sign in as the workspace owner to view audio diagnostics."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-012",
+    "userGoal": "Open live voice WebSocket stream without authentication",
+    "request": "WS /api/voice/stream",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-012",
+    "userGoal": "Open live voice WebSocket stream on another owner's session",
+    "request": "WS /api/voice/stream?voiceSessionId=dd076934-78a0-4ddd-98a2-f7a5cc531a73",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "Voice session not found"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-012",
+    "userGoal": "Open live voice WebSocket stream with unsupported inputFilter",
+    "request": "WS /api/voice/stream?voiceSessionId=dd076934-78a0-4ddd-98a2-f7a5cc531a73&inputFilter=bogus",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Input filter bogus is not supported; choose voxlock or rnnoise."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-007",
+    "userGoal": "Replay single-use X-Voice-Token on WebRTC offer endpoint",
+    "request": "POST /api/voice/offer",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthenticated"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-005",
+    "userGoal": "Submit blank spoken transcript to active voice session",
+    "request": "POST /api/voice/dd076934-78a0-4ddd-98a2-f7a5cc531a73/turns",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Speak or enter a nonempty transcript before sending."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-004",
+    "userGoal": "Submit spoken turn to an already stopped voice session",
+    "request": "POST /api/voice/dd076934-78a0-4ddd-98a2-f7a5cc531a73/turns",
+    "observedStatus": 409,
+    "observedResponse": {
+      "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-012",
+    "userGoal": "Open live voice WebSocket stream on a stopped voice session",
+    "request": "WS /api/voice/stream?voiceSessionId=dd076934-78a0-4ddd-98a2-f7a5cc531a73",
+    "observedStatus": 409,
+    "observedResponse": {
+      "error": "Voice session is stopped (barge-in). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  {
+    "slice": "03",
+    "item": "03-003",
+    "userGoal": "Capture knowledge note with blank title",
+    "request": "POST /api/knowledge",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Provide a nonempty title and summary to capture a knowledge note."
+    }
+  },
+  {
+    "slice": "04",
+    "item": "04-008",
+    "userGoal": "Invoke Mattermost interactive action webhook without bot token",
+    "request": "POST /api/bridge/mattermost/action",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthorized Mattermost bridge request."
+    }
+  },
+  {
+    "slice": "04",
+    "item": "04-008",
+    "userGoal": "Invoke Mattermost interactive action webhook with unsupported action",
+    "request": "POST /api/bridge/mattermost/action",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Invalid bridge action.",
+      "guidance": "Send action \"approve\" or \"reject\" with a valid noteId."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-006",
+    "userGoal": "List MCP Apps catalog without authentication",
+    "request": "GET /api/mcp-apps",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Sign in as the workspace owner to access MCP Apps."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-006",
+    "userGoal": "Fetch MCP App resource using non-ui:// https scheme",
+    "request": "GET /api/mcp-apps/resource?uri=https://evil.example/x",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-006",
+    "userGoal": "Fetch unknown MCP App resource URI",
+    "request": "GET /api/mcp-apps/resource?uri=ui://unknown/main",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "MCP App resource ui://unknown/main was not found. Inspect GET /api/mcp-apps for available URIs."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-005",
+    "userGoal": "Create canvas artifact with unsupported modality 'hologram'",
+    "request": "POST /api/canvas",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-005",
+    "userGoal": "Create canvas artifact with blank title and content",
+    "request": "POST /api/canvas",
+    "observedStatus": 400,
+    "observedResponse": {
+      "error": "Provide a nonempty title and content to create a canvas."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-010",
+    "userGoal": "Transcribe audio with unready voxlock input filter",
+    "request": "POST /api/voice/transcribe",
+    "observedStatus": 503,
+    "observedResponse": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.",
+      "provider": "parakeet",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-010",
+    "userGoal": "Start voice session with unready voxlock input filter",
+    "request": "POST /api/conversations/ae48b330-7e3d-4465-ae01-3cd137470766/voice",
+    "observedStatus": 503,
+    "observedResponse": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features.",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-009",
+    "userGoal": "Transcribe audio when Parakeet voice sidecar is unavailable",
+    "request": "POST /api/voice/transcribe",
+    "observedStatus": 503,
+    "observedResponse": {
+      "error": "Parakeet transcription broker is unavailable; no fallback is configured.",
+      "provider": "parakeet"
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-013",
+    "userGoal": "Submit typed turn when configured Pi agent bridge is unavailable",
+    "request": "POST /api/conversations/ae48b330-7e3d-4465-ae01-3cd137470766/turns",
+    "observedStatus": 503,
+    "observedResponse": {
+      "error": "Pi agent runtime is unavailable.",
+      "runtime": "pi",
+      "guidance": "Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-002",
+    "userGoal": "Start voice session without authentication",
+    "request": "POST /api/conversations/5f4090a8-7f7f-4936-8acf-c6cd8cd73bd7/voice",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Sign in as the workspace owner to start a voice session."
+    }
+  },
+  {
+    "slice": "02",
+    "item": "02-002",
+    "userGoal": "Speak into another owner's active voice session",
+    "request": "POST /api/voice/ed211ad2-0d64-4e12-9f22-7ded0542f857/turns",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "Voice session not found"
+    }
+  },
+  {
+    "slice": "03",
+    "item": "03-002",
+    "userGoal": "Approve knowledge note without authentication",
+    "request": "POST /api/knowledge/42e858d3-a29e-45c0-b764-0936ae794e83/approve",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Sign in as the workspace owner to capture knowledge notes."
+    }
+  },
+  {
+    "slice": "03",
+    "item": "03-002",
+    "userGoal": "Approve another owner's knowledge note",
+    "request": "POST /api/knowledge/42e858d3-a29e-45c0-b764-0936ae794e83/approve",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "Knowledge note was not found for this owner."
+    }
+  },
+  {
+    "slice": "04",
+    "item": "04-008",
+    "userGoal": "Deliver Mattermost inbound message without bridge token",
+    "request": "POST /api/bridge/mattermost/message",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Unauthorized Mattermost bridge request."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-003",
+    "userGoal": "Create canvas artifact without authentication",
+    "request": "POST /api/canvas",
+    "observedStatus": 401,
+    "observedResponse": {
+      "error": "Sign in as the workspace owner to transform replies."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-003",
+    "userGoal": "Read another owner's canvas artifact",
+    "request": "GET /api/canvas/eeab60fb-1c91-4a16-886b-0831811ae593",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "Canvas eeab60fb-1c91-4a16-886b-0831811ae593 was not found for this owner."
+    }
+  },
+  {
+    "slice": "05",
+    "item": "05-003",
+    "userGoal": "Edit another owner's canvas artifact",
+    "request": "POST /api/canvas/eeab60fb-1c91-4a16-886b-0831811ae593/edits",
+    "observedStatus": 404,
+    "observedResponse": {
+      "error": "Canvas eeab60fb-1c91-4a16-886b-0831811ae593 was not found for this owner."
+    }
+  }
+]
