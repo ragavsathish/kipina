@@ -1,0 +1,197 @@
+[
+  {
+    "item": "01-001",
+    "verdict": "PASS",
+    "evidence": "Observed HTTP 401 {\"error\":\"Unauthenticated\"} on unauthenticated GET /api/workspace, GET /api/tasks, GET /api/conversations, and POST /api/tasks; ./impl/test.sh (27 tests, 441 assertions, 0 failures) and probe-slice01.mjs passed."
+  },
+  {
+    "item": "01-002",
+    "verdict": "PASS",
+    "evidence": "Authenticated bob received HTTP 404 {\"error\":\"Not found\"} on alice's GET /api/conversations/:id, GET /api/tasks/:id, and POST /api/tasks/:id/cancel; probe-slice01.mjs and run-probes.py property-based multi-owner isolation passed."
+  },
+  {
+    "item": "01-009",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified loopback Tailscale-User-Login: alice returns HTTP 200 on GET /api/workspace while spoofed-only X-Owner, X-Forwarded-User, and X-Tailscale-User headers return HTTP 401."
+  },
+  {
+    "item": "01-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs and comprehensive_grade.py verified POST /api/conversations, ordered turn submission, GET /api/conversations/:id and GET /api/workspace readback, and 400 refusal on blank turn message."
+  },
+  {
+    "item": "01-004",
+    "verdict": "PASS",
+    "evidence": "Killed live server with SIGKILL after creating conversation, turns, and durable tasks; on restart GET /api/conversations/:id returned saved turns intact and run-probes.py chaos SIGKILL x3 passed with PRAGMA integrity_check=ok."
+  },
+  {
+    "item": "01-005",
+    "verdict": "PASS",
+    "evidence": "POST /api/tasks with requestId 'req-1' returned HTTP 201 with stable task ID, matching instruction and workspace on readback, and 400 refusal on blank requestId or instruction."
+  },
+  {
+    "item": "01-006",
+    "verdict": "PASS",
+    "evidence": "Retrying POST /api/tasks with requestId 'req-1' and whitespace-padded instruction '  Check release notes  ' returned HTTP 200 reusing the exact same task ID without creating a duplicate."
+  },
+  {
+    "item": "01-007",
+    "verdict": "PASS",
+    "evidence": "Concurrent admission across 4 parallel threads (comprehensive_grade.py) and 32-thread barrier contention (run-probes.py property-based probe: 1x201, 31x200, 1 unique ID) created exactly one task."
+  },
+  {
+    "item": "01-008",
+    "verdict": "PASS",
+    "evidence": "Reusing requestId 'req-1' with conflicting instruction 'Deploy to staging' returned HTTP 409 naming AdmitTask in offers and instructing the caller to submit a fresh request ID."
+  },
+  {
+    "item": "01-010",
+    "verdict": "PASS",
+    "evidence": "Killed server with SIGKILL 350ms into a slow ACP task run; on restart the incomplete task automatically resumed to status 'completed' with 7 ordered audit entries on GET /api/tasks/:id/audit."
+  },
+  {
+    "item": "01-011",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified both live KIPINA_ACP_CMD stdio JSON-RPC 2.0 delegation (initialize, session/new, session/prompt, streamed session/update traces in audit) and clean offline completion when KIPINA_ACP_CMD is blank."
+  },
+  {
+    "item": "01-012",
+    "verdict": "PASS",
+    "evidence": "probe-slice01.mjs verified in-flight slow ACP task cancellation persists 'cancelled' + audit entry, returns 409 on repeat cancel or completed-task cancel, and leaks 0 orphan acp-sim processes across concurrent pre-spawn cancel races."
+  },
+  {
+    "item": "02-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs and probe-ux-golden.mjs verified opening / and /voice starts in READY without microphone capture or voice session creation until explicit owner action."
+  },
+  {
+    "item": "02-002",
+    "verdict": "PASS",
+    "evidence": "Unauthenticated voice endpoints returned HTTP 401; cross-owner bob received HTTP 404 on POST /api/conversations/:id/voice, POST /api/voice/:id/turns, and POST /api/voice/:id/stop; probe-slice02.mjs passed."
+  },
+  {
+    "item": "02-003",
+    "verdict": "PASS",
+    "evidence": "Spoken turns persisted in order in the active conversation alongside typed turns and survived server restart; verified via probe-slice02.mjs and probe-pi-agent.mjs."
+  },
+  {
+    "item": "02-004",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs verified POST /api/voice/:id/stop with reason 'barge-in' transitions the session to stopped and subsequent spoken turns return HTTP 409 guiding owner to start a new voice session."
+  },
+  {
+    "item": "02-005",
+    "verdict": "PASS",
+    "evidence": "Blank spoken transcripts returned HTTP 400 ('Speak or enter a nonempty transcript before sending.') on API and in UI alert without polluting conversation history."
+  },
+  {
+    "item": "02-006",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs and probe-pi-agent.mjs verified context-bound voice sessions cite relative filesUsed, expose fixed read-only allowedTools [find, grep, ls, read] without offerToken leakage, and refuse unknown contextId and repoRoot/tools overrides with 400."
+  },
+  {
+    "item": "02-007",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs verified POST /api/voice/offer requires auth (401 unauth, 401 on replayed single-use X-Voice-Token), proxies SDP offer to pipecat-sim returning SDP answer, and barge-in succeeds in <300ms."
+  },
+  {
+    "item": "02-008",
+    "verdict": "PASS",
+    "evidence": "probe-slice02.mjs verified GET /voice and GET /voice/deck-widget.js expose READY/LISTENING/THINKING/SPEAKING phases, 'Audio stays on this machine', Start voice / Stop voice controls, and zero auto-capture."
+  },
+  {
+    "item": "02-009",
+    "verdict": "PASS",
+    "evidence": "Sidecar unit tests (19/19 OK) plus live Core + pipecat-sim tests verified POST /api/voice/transcribe returns provider 'parakeet', /api/voice/speech returns RIFF WAV, unauthenticated calls return 401, and stopped sidecar fails closed with 503 and no Whisper fallback."
+  },
+  {
+    "item": "02-010",
+    "verdict": "PASS",
+    "evidence": "Live Core + pipecat-sim verified GET /api/voice/features readiness, 400 refusal on unsupported filter 'magicfilter', and 503 refusal with readyAlternatives:['rnnoise'] when voxlock is unready (PIPECAT_SIM_VOXLOCK_READY=0) without silent bypass."
+  },
+  {
+    "item": "02-011",
+    "verdict": "PASS",
+    "evidence": "After completing 6 stopped voice sessions for alice, GET /api/voice/diagnostics returned exactly 5 newest-first summaries for alice, 0 for bob, and 401 unauthenticated; sidecar and Clojure tests passed."
+  },
+  {
+    "item": "02-012",
+    "verdict": "PASS",
+    "evidence": "ws_probe.mjs against live Core + pipecat-sim verified /api/voice/stream emits ready, vad, turn_complete (LocalSmartTurnAnalyzerV3), and parakeet transcript events over PCM16 stream, and refuses 401/404/400/409 before upgrade; sidecar stream tests (6/6) passed."
+  },
+  {
+    "item": "02-013",
+    "verdict": "PASS",
+    "evidence": "probe-pi-agent.mjs passed against live Core + pi-agent-sim: verified /api/agent/status (401 unauth, configured/ready/model without leaks), multi-turn text + voice context with provider 'pi' and relative filesUsed, 400 override refusal, and fail-closed 503 without fabricated turns."
+  },
+  {
+    "item": "03-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs verified capturing a knowledge note linked to a conversation creates a durable note with status 'proposed' and preserved conversation link."
+  },
+  {
+    "item": "03-002",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs and comprehensive_grade.py verified unauthenticated requests to /api/knowledge and /approve return 401, bob sees 0 of alice's notes, and bob receives 404 on read/approve/reject."
+  },
+  {
+    "item": "03-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs verified explicit approve transitions proposed->confirmed, reject transitions proposed->rejected, and blank note title is refused with 400."
+  },
+  {
+    "item": "03-004",
+    "verdict": "PASS",
+    "evidence": "probe-slice03.mjs verified /knowledge UI controls and filtering by status=confirmed, topic, person, and q keyword search across abrupt SIGKILL restart."
+  },
+  {
+    "item": "04-008",
+    "verdict": "PASS",
+    "evidence": "probe-mattermost.mjs passed against live Core + mattermost-sim: verified retired Workspace chat UI across /, /voice, /canvas, /knowledge, Chat link to Mattermost URL, proposal posting, interactive approve/reject with in-place edit_at update, voice turn mirroring, and inbound Mattermost chat."
+  },
+  {
+    "item": "05-001",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified POST /api/canvas creates version 1 artifact linked to conversation and records durable CanvasCreated event on GET /api/canvas/:id and GET /api/canvas eventCount."
+  },
+  {
+    "item": "05-002",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified POST /api/canvas/:id/edits creates version 2 without overwriting version 1 and both versions + CanvasVersionSaved event survive SIGKILL restart."
+  },
+  {
+    "item": "05-003",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs and comprehensive_grade.py verified unauthenticated /api/canvas calls return 401 and cross-owner bob receives 404 on GET, edits, and promote."
+  },
+  {
+    "item": "05-004",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified POST /api/canvas/:id/promote creates a proposed knowledge note preserving both sourceCanvasId and sourceConversationId on creation and GET /api/knowledge readback."
+  },
+  {
+    "item": "05-005",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs and comprehensive_grade.py verified unsupported modality 'hologram' (400 naming all 4 supported modalities), blank title/content (400), and blank edit (400) leave canvas count and eventCount unchanged."
+  },
+  {
+    "item": "05-006",
+    "verdict": "PASS",
+    "evidence": "probe-slice05.mjs verified GET /api/mcp-apps (401 unauth, 4 ui:// URIs), strict default-src 'none' CSP on resources, 400 non-ui/404 unknown URI refusals; Playwright verified sandbox='allow-scripts' opaque origin 'null' iframe lifecycle and Dark->Light theme sync."
+  },
+  {
+    "item": "05-007",
+    "verdict": "PASS",
+    "evidence": "probe-visual-mcp.mjs and Playwright checks verified / loads idle ui://diagram/main MCP App, Mermaid TD/LR rendering without directives or truncation, formatted HTML slides with Next/ArrowRight navigation, and Pi voice turns auto-persisting and mounting diagram/slides onto /."
+  },
+  {
+    "item": "05-008",
+    "verdict": "PASS",
+    "evidence": "probe-ux-golden.mjs passed across 1280x800 and 390x844 (0px overflow, 0 clipped nav, borderless idle & saved MCP App, zero #liveExchange, Last visual/Reset toggle, live Start voice -> Mute -> Unmute -> Stop voice); verified visually in c34_voice_after_turn_desktop.png (dockBottom=786 <= 800)."
+  },
+  {
+    "item": "05-009",
+    "verdict": "PASS",
+    "evidence": "probe-ux-golden.mjs passed across 1440x900, 1280x800, and 390x844 (/canvas full-screen Visuals library, zero Domain events or raw ID inputs, scrollable sidebar, stretching iframe, Expand -> Exit fullscreen + Escape restore, dialogs for Create/Edit/Promote); verified visually in 4 /canvas screenshots."
+  }
+]
