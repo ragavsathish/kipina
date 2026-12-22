@@ -66,23 +66,6 @@
 
         <div id="voiceMcpHost" class="voice-mcp-host" aria-label="Live sandboxed MCP App"></div>
 
-        <div id="liveExchange" style="display:none;flex-direction:column;gap:12px">
-          <div class="voice-transcript-box">
-            <div class="eyebrow" style="margin-bottom:4px">Heard</div>
-            <div id="heardText"></div>
-          </div>
-          <div class="voice-transcript-box">
-            <div class="eyebrow" style="margin-bottom:4px">Reply</div>
-            <div id="replyText"></div>
-          </div>
-          <div class="voice-transform-bar" aria-label="Transform reply into interactive canvas">
-            <button type="button" class="btn compact-btn" data-voice-transform="diagram">Diagram</button>
-            <button type="button" class="btn compact-btn" data-voice-transform="slides">Slides</button>
-            <button type="button" class="btn compact-btn" data-voice-transform="canvas">Canvas</button>
-            <button type="button" class="btn ghost compact-btn" id="closeVoiceMcpBtn" style="display:none">Close canvas</button>
-          </div>
-        </div>
-
         <div class="canvas-footer">
           <div class="activity-strip" id="voiceActivity" aria-label="Live stream and microphone activity" hidden>
             <span class="activity-pill" id="streamStatusPill">

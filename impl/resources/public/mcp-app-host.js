@@ -143,9 +143,18 @@ window.KipinaMcpHost = (() => {
     });
   }
 
+  function applyFrameHeight(state, height) {
+    if (state.fillHeight) {
+      state.iframe.style.flexBasis = `${height}px`;
+      state.iframe.style.height = "auto";
+      return;
+    }
+    state.iframe.style.height = `${height}px`;
+  }
+
   function handleSizeChanged(msg, state) {
     const height = clampHeight(msg.params && msg.params.height);
-    state.iframe.style.height = `${height}px`;
+    applyFrameHeight(state, height);
     if (state.onSize) state.onSize(height);
   }
 
@@ -219,6 +228,7 @@ window.KipinaMcpHost = (() => {
       onCommand: options.onCommand || null,
       onReady: options.onReady || null,
       onSize: options.onSize || null,
+      fillHeight: Boolean(options.fillHeight),
       handshakeStarted: false,
       delivered: false,
       destroyed: false,

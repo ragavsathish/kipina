@@ -28,11 +28,8 @@
   const dockHeadline = el("dockHeadline");
   const dockSub = el("dockSub");
   const voiceAlert = el("voiceAlert");
-  const heardText = el("heardText");
-  const replyText = el("replyText");
   const filesUsed = el("filesUsed");
   const canvasHeadline = el("canvasHeadline");
-  const liveExchange = el("liveExchange");
   const filterSelect = el("inputFilterSelect");
   const filterBadge = el("filterReadinessBadge");
   const diagList = el("diagnosticsList");
@@ -47,7 +44,6 @@
   const micLevelFill = el("micLevelFill");
   const micLevelPct = el("micLevelPct");
   const voiceMcpHost = el("voiceMcpHost");
-  const closeVoiceMcpBtn = el("closeVoiceMcpBtn");
   const restoreLastVisualBtn = el("restoreLastVisualBtn");
   const resetVisualBtn = el("resetVisualBtn");
   let activeVoiceMcp = null;
@@ -349,14 +345,12 @@
     return sessionId;
   }
 
-  function renderExchange(data, fallbackTranscript) {
-    liveExchange.style.display = "flex";
-    heardText.textContent = data.transcript || fallbackTranscript;
-    replyText.textContent = data.reply || "";
-    const files = data.filesUsed || [];
+  function renderExchange(data) {
+    if (!filesUsed) return;
+    const files = (data && data.filesUsed) || [];
     filesUsed.innerHTML = files.length
       ? "Cited files: " + files.map((f) => `<span class="badge">${esc(f)}</span>`).join(" ")
-      : "Cited files: none";
+      : "";
   }
 
   function formatTurnError(json) {
@@ -374,7 +368,7 @@
       if (currentPhase === "THINKING") returnToIdleOrListening();
       throw new Error(msg);
     }
-    renderExchange(json, transcript);
+    renderExchange(json);
     maybeAutoMountCanvas(json);
     return json.reply || "";
   }
@@ -788,7 +782,6 @@
     latestSavedMeta = null;
     setCanvasHeadline("Interactive canvas");
     syncCanvasHeaderButtons();
-    if (closeVoiceMcpBtn) closeVoiceMcpBtn.style.display = "none";
     const wrap = document.createElement("div");
     wrap.className = "unauth-canvas-fallback";
     const note = document.createElement("p");
@@ -815,9 +808,6 @@
     const payload = Object.assign({}, artifact, { resourceUri });
     setCanvasHeadline(payload.title || "Interactive canvas");
     syncCanvasHeaderButtons();
-    if (closeVoiceMcpBtn) {
-      closeVoiceMcpBtn.style.display = source === "turn" ? "inline-flex" : "none";
-    }
     activeVoiceMcp = window.KipinaMcpHost.mount(voiceMcpHost, {
       resourceUri,
       artifact: payload,
@@ -885,42 +875,8 @@
     mountVoiceArtifact(DEFAULT_FLOW_ARTIFACT, "default");
   }
 
-  function currentReplyText() {
-    return (replyText.textContent || heardText.textContent || "").trim();
-  }
-
-  async function openVoiceTransform(modality) {
-    if (!voiceMcpHost || !window.KipinaMcpHost) return;
-    const content = currentReplyText();
-    if (!content) {
-      setAlert("Record or submit a spoken turn before transforming it.", "error");
-      return;
-    }
-    const convId = await resolveConversationId().catch(() => "");
-    const { res, json } = await postJson("/api/canvas", {
-      conversationId: convId || undefined,
-      modality,
-      title: `Voice ${modality}`,
-      content,
-    });
-    if (!res.ok) {
-      setAlert(json.error || "Unable to transform voice reply.", "error");
-      return;
-    }
-    rememberSavedCanvas(json);
-    mountVoiceArtifact(json, "turn");
-  }
-
   if (restoreLastVisualBtn) restoreLastVisualBtn.onclick = restoreLastVisual;
   if (resetVisualBtn) resetVisualBtn.onclick = resetVoiceCanvas;
-  if (closeVoiceMcpBtn) closeVoiceMcpBtn.onclick = resetVoiceCanvas;
-  document.querySelectorAll("[data-voice-transform]").forEach((btn) => {
-    btn.onclick = () => {
-      openVoiceTransform(btn.dataset.voiceTransform).catch((err) => {
-        setAlert(err.message || "Unable to open interactive canvas.", "error");
-      });
-    };
-  });
 
   initTheme();
   initAuthBanner(() => {

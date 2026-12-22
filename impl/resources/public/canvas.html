@@ -12,7 +12,7 @@
 </head>
 <body>
   <header class="app-header centered">
-    <div class="header-inner wide">
+    <div class="header-inner library-header-inner">
       <div class="brand-group">
         <div class="brand-mark" aria-hidden="true">K</div>
         <div class="brand-copy">
@@ -102,6 +102,10 @@
             </div>
             <div class="library-stage-actions">
               <span class="badge" id="stageMeta">v1</span>
+              <button type="button" class="btn compact-btn" id="toggleExpandVisualBtn" aria-pressed="false">
+                <svg id="expandVisualIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                <span id="expandVisualLabel">Expand</span>
+              </button>
               <button type="button" class="btn compact-btn" id="openEditVisualBtn" disabled>Edit</button>
               <button type="button" class="btn primary compact-btn" id="openPromoteVisualBtn" disabled>Promote to Knowledge</button>
             </div>

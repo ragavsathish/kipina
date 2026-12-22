@@ -16,6 +16,10 @@
   let activeMount = null;
   let modalityFilter = "all";
   let searchQuery = "";
+  let expanded = false;
+
+  const EXPAND_ICON_PATHS = '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+  const COMPRESS_ICON_PATHS = '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>';
 
   const el = (id) => document.getElementById(id);
   const canvasListEl = el("canvasList");
@@ -29,6 +33,10 @@
   const versionHistoryCountEl = el("versionHistoryCount");
   const searchInput = el("visualSearchInput");
   const readForm = el("readCanvas");
+  const expandBtn = el("toggleExpandVisualBtn");
+  const expandLabel = el("expandVisualLabel");
+  const expandIcon = el("expandVisualIcon");
+  const libraryShell = document.querySelector(".library-shell");
   const editBtn = el("openEditVisualBtn");
   const promoteBtn = el("openPromoteVisualBtn");
   const createModal = el("createVisualModal");
@@ -148,6 +156,7 @@
       resourceUri: detail.resourceUri,
       artifact: detail,
       toolInput: { canvasId: id, modality: detail.modality, title: detail.title },
+      fillHeight: true,
       onCommand: (toolName, _data, ok) => handleMountedCommand(id, toolName, ok),
     });
   }
@@ -376,11 +385,39 @@
     openModal(promoteModal, el("promoteCanvasInsight"));
   }
 
+  function hasOpenModal() {
+    return Boolean(document.querySelector("dialog[open]"));
+  }
+
+  function setExpanded(next) {
+    expanded = Boolean(next);
+    if (libraryShell) {
+      if (expanded) libraryShell.setAttribute("data-expanded", "true");
+      else libraryShell.removeAttribute("data-expanded");
+    }
+    if (expandBtn) expandBtn.setAttribute("aria-pressed", String(expanded));
+    if (expandLabel) expandLabel.textContent = expanded ? "Exit fullscreen" : "Expand";
+    if (expandIcon) expandIcon.innerHTML = expanded ? COMPRESS_ICON_PATHS : EXPAND_ICON_PATHS;
+  }
+
+  function shouldExitFullscreenOnKey(e) {
+    if (e.key !== "Escape") return false;
+    return expanded && !hasOpenModal();
+  }
+
+  function bindExpandToggle() {
+    if (expandBtn) expandBtn.onclick = () => setExpanded(!expanded);
+    document.addEventListener("keydown", (e) => {
+      if (shouldExitFullscreenOnKey(e)) setExpanded(false);
+    });
+  }
+
   function bindDialogTriggers() {
     const createBtn = el("openCreateVisualBtn");
     if (createBtn) createBtn.onclick = openCreateDialog;
     if (editBtn) editBtn.onclick = openEditDialog;
     if (promoteBtn) promoteBtn.onclick = openPromoteDialog;
+    bindExpandToggle();
     bindModalCloseButtons();
   }
 
