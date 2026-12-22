@@ -68,5 +68,6 @@ Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch
     And unauthenticated (401) or invalid (400) bridge actions are refused without mutating stored notes
     When "alice" completes a spoken voice turn in an active voice session
     Then Kipinä mirrors the spoken turn to Mattermost
-    When Mattermost delivers an authenticated chat message to "POST /api/bridge/mattermost/message"
-    Then Kipinä records the turn in an owner conversation, generates the reply through the configured Pi agent runtime (or offline fallback when Pi is unconfigured), and returns the reply for Mattermost without maintaining custom chat UI code
+    When Mattermost delivers an authenticated chat message (JSON or application/x-www-form-urlencoded webhook/slash-command payload) to "POST /api/bridge/mattermost/message"
+    Then Kipinä records the turn in an owner conversation, generates the reply through the configured Pi agent runtime (or offline fallback when Pi is unconfigured), persists any Pi-generated visual presentation (diagram, slides, or canvas) as a durable owner canvas artifact, and returns the reply (plus created "canvas" and "presentation" when present) for Mattermost without maintaining custom chat UI code
+

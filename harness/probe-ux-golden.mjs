@@ -302,6 +302,30 @@ def check_active_dock(browser):
     assert done["micVis"] and not done["muteVis"] and not done["stopVis"] and not done["actVisible"], f"Stop voice must return cleanly to idle dock: {done}"
     ctx.close()
 
+def check_live_canvas_sync(browser, conv_id):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800}, extra_http_headers={"Tailscale-User-Login": "alice"})
+    ctx.add_init_script('localStorage.setItem("kipina_theme","light");document.documentElement.setAttribute("data-theme","light");')
+    page = ctx.new_page()
+    page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
+    page.route("https://fonts.gstatic.com/**", lambda r: r.abort())
+    page.goto(f"{BASE}/", wait_until="domcontentloaded")
+    page.wait_for_timeout(900)
+    f0 = inspect_frame(page)
+    assert "Waiting for response" in f0["svgText"], "live sync check must begin on clean idle AWP flow"
+    api("POST", "/api/canvas", {
+        "title": "Chat Synced Mermaid Flow",
+        "modality": "diagram",
+        "conversationId": conv_id,
+        "content": "flowchart TD\\n  Chat[Mattermost Chat] --> Pi[Pi Agent]\\n  Pi --> Live[Live MCP App]"
+    })
+    page.wait_for_timeout(3200)
+    f1 = inspect_frame(page)
+    m1 = inspect_page(page, 1280, 800)
+    assert "Mattermost Chat" in f1["svgText"] and "Live MCP App" in f1["svgText"], f"/ did not auto-sync new chat diagram: {f1}"
+    assert f1["boxBorder"] == "none", "auto-synced MCP App must render borderlessly"
+    assert m1["resetVis"], "auto-synced MCP App must show Reset button"
+    ctx.close()
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
     check_viewport(browser, 1280, 800, has_saved=False)
@@ -316,6 +340,7 @@ with sync_playwright() as p:
     })
     check_viewport(browser, 1280, 800, has_saved=True)
     check_viewport(browser, 390, 844, has_saved=True)
+    check_live_canvas_sync(browser, conv["id"])
     api("POST", "/api/canvas", {
         "title": "Kipina Architecture Deck",
         "modality": "slides",
@@ -326,7 +351,7 @@ with sync_playwright() as p:
     check_canvas_library(browser, 1280, 800)
     check_canvas_library(browser, 390, 844)
     browser.close()
-print("probe-ux-golden OK (@item-05-008 + @item-05-009)")
+print("probe-ux-golden OK (@item-05-007 live sync + @item-05-008 + @item-05-009)")
 `;
 
 execFileSync("python3", ["-c", PY_SCRIPT], {

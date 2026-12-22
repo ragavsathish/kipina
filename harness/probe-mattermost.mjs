@@ -111,10 +111,37 @@ async function checkVoiceMirrorAndInboundChat() {
   assert.ok(typeof inbound.json?.conversationId === "string", "inbound conversationId required");
 }
 
+async function checkFormEncodedChatVisual() {
+  const token = process.env.BRIDGE_TOKEN || "mm-bot-secret";
+  const form = new URLSearchParams({
+    token,
+    user_name: "alice",
+    channel_id: "chan-default",
+    text: "Draw a diagram of the Mattermost chat to MCP App flow"
+  });
+  const res = await fetch(`${BASE}/api/bridge/mattermost/message`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString()
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* non-json */ }
+  assert.equal(res.status, 200, `form-encoded chat visual failed: ${res.status} ${text}`);
+  assert.ok(typeof json?.text === "string" && json.text.length > 0, "chat visual reply text required");
+  if (json?.provider === "pi") {
+    assert.equal(json?.canvas?.modality, "diagram", "chat diagram request must persist diagram canvas");
+    const persisted = await req("GET", `/api/canvas/${json.canvas.id}`, ALICE);
+    assert.equal(persisted.status, 200, "chat-created canvas must be readable by owner");
+    assert.equal(persisted.json?.modality, "diagram", "persisted chat canvas must be diagram");
+  }
+}
+
 async function main() {
   await checkLandingAndStatus();
   await checkProposalAndAction();
   await checkVoiceMirrorAndInboundChat();
+  await checkFormEncodedChatVisual();
   console.log("probe-mattermost OK (@item-04-008 + ADR-011)");
 }
 

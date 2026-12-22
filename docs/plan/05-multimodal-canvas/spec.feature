@@ -57,6 +57,8 @@ Feature: Multi-Modality Understanding & Collaborative Canvas
     Then the slide stage renders formatted 16:9 HTML headings, bullet lists, inline code/bold, and embedded mermaid blocks (never printing raw "#" or "-" Markdown syntax verbatim) with Prev/Next controls and keyboard ArrowLeft/ArrowRight navigation
     When the owner speaks a voice turn that asks Pi to visualize, diagram, or present slides and the Pi agent bridge returns a structured "presentation" alongside the spoken reply
     Then Kipinä persists the presentation as a durable owner canvas artifact linked to the conversation, returns both the concise spoken "reply" and the created "canvas"/"presentation" on "POST /api/voice/:voiceSessionId/turns", and "/voice" mounts that MCP App directly onto the main screen while Kokoro speaks
+    When a new visual canvas is created or updated after "/" has loaded (for example from Mattermost chat)
+    Then the open "/" screen automatically detects the newer owner canvas and mounts it live inside "#voiceMcpHost" without losing clean idle startup on fresh page loads
 
   @item-05-008
   Scenario: Main voice screen with MCP App adheres closely to the AWP visual golden contract across desktop and mobile

@@ -15,18 +15,23 @@ const TIMEOUT_MS = Number(process.env.KIPINA_PI_TIMEOUT_MS || 45000);
 const READ_ONLY_TOOLS = "read,grep,find,ls";
 const MAX_BODY = 262144;
 
+const VISUAL_PROMPT_GUIDANCE = [
+  "When the user asks to draw, diagram, flowchart, visualize, or make slides, append one fenced",
+  "```kipina-visual JSON block {\"modality\":\"diagram\"|\"slides\"|\"canvas\",\"title\":\"...\",\"content\":\"...\"}```",
+  "after your reply (use Mermaid flowchart TD for diagram or --- separated Markdown for slides)."
+].join(" ");
+
 const VOICE_SYSTEM_PROMPT = [
   "You are Kipina, a warm, sharp, concise personal voice assistant.",
   "Reply in 1 to 3 natural spoken sentences suitable for text-to-speech.",
-  "Avoid markdown bullets, code fences, or repeating the user's words back.",
-  "When the user asks to draw, diagram, visualize, or make slides, append one fenced",
-  "```kipina-visual JSON block {\"modality\":\"diagram\"|\"slides\"|\"canvas\",\"title\":\"...\",\"content\":\"...\"}```",
-  "after your spoken reply (use Mermaid flowchart TD for diagram or --- separated Markdown for slides)."
+  "Avoid markdown bullets or repeating the user's words back in the spoken reply.",
+  VISUAL_PROMPT_GUIDANCE
 ].join(" ");
 
 const TEXT_SYSTEM_PROMPT = [
   "You are Kipina, a concise, helpful personal workspace assistant.",
-  "Answer clearly and directly without repeating the user's prompt."
+  "Answer clearly and directly without repeating the user's prompt.",
+  VISUAL_PROMPT_GUIDANCE
 ].join(" ");
 
 function parseContextEntry(entry) {
@@ -268,6 +273,7 @@ function invokePi(prompt, modality, repoRoot) {
 
 const VALID_VISUAL_MODALITIES = new Set(["diagram", "slides", "canvas"]);
 const VISUAL_BLOCK_RE = /```kipina-visual\s*([\s\S]*?)```/i;
+const MERMAID_BLOCK_RE = /```mermaid\s*([\s\S]*?)```/i;
 
 function parsePresentationJson(raw) {
   try {
@@ -283,9 +289,19 @@ function parsePresentationJson(raw) {
   }
 }
 
+function buildMermaidFallback(rawReply) {
+  const match = String(rawReply || "").match(MERMAID_BLOCK_RE);
+  if (!match) return null;
+  const content = String(match[1] || "").trim();
+  if (!content) return null;
+  const cleaned = String(rawReply).replace(MERMAID_BLOCK_RE, "").trim();
+  const presentation = { modality: "diagram", title: "Live Mermaid Diagram", content };
+  return { reply: cleaned || "Here is your Mermaid diagram on the canvas.", presentation };
+}
+
 function splitVisualFromReply(rawReply) {
   const match = String(rawReply || "").match(VISUAL_BLOCK_RE);
-  if (!match) return { reply: rawReply, presentation: null };
+  if (!match) return buildMermaidFallback(rawReply) || { reply: rawReply, presentation: null };
   const presentation = parsePresentationJson(match[1]);
   const cleaned = String(rawReply).replace(VISUAL_BLOCK_RE, "").trim();
   const fallback = presentation ? `Here is ${presentation.title} on your canvas.` : rawReply;
