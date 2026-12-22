@@ -58,6 +58,7 @@ def inspect_page(page, w, h):
             muteVis: isVis(muteBtn),
             stopVis: isVis(stopBtn),
             hasSendTurn: document.body.innerText.includes("Send turn now"),
+            hasLiveExchange: Boolean(document.querySelector(".live-canvas #liveExchange")),
             gapTop
         };
     }""")
@@ -104,6 +105,7 @@ def check_viewport(browser, w, h, has_saved):
     assert not m["actVisible"], f"{w}x{h} idle #voiceActivity must stay hidden"
     assert m["micVis"] and not m["muteVis"] and not m["stopVis"], f"{w}x{h} idle dock must show only Start voice (hide Mute & Stop)"
     assert not m["hasSendTurn"], f"{w}x{h} must never show Send turn now"
+    assert not m["hasLiveExchange"], f"{w}x{h} .live-canvas must not contain inline #liveExchange HEARD/REPLY chat boxes"
     assert m["selInDetails"] and not m["selInDock"], f"{w}x{h} filter select must live in collapsible details"
     assert f["origin"] == "null", f"{w}x{h} iframe origin must be null"
     assert f["hasSvg"] and "Waiting for response" in f["svgText"], f"{w}x{h} '/' must open on clean idle AWP flow"
@@ -157,6 +159,9 @@ def check_canvas_library(browser, w, h):
         const visibleCrudForms = ["transformReply", "saveCanvasEdit", "promoteCanvasInsight"].filter(id => isVis(document.getElementById(id))).length;
         const iframe = document.querySelector("#canvasMcpStage iframe");
         const pills = [...document.querySelectorAll("[data-modality-filter]")].map(b => b.getAttribute("data-modality-filter"));
+        const shell = document.querySelector(".library-shell");
+        const stageCard = document.querySelector(".library-stage-card");
+        const sidebar = document.querySelector(".library-sidebar");
         return {
             overflow: document.documentElement.scrollWidth - window.innerWidth,
             clipped,
@@ -168,9 +173,15 @@ def check_canvas_library(browser, w, h):
             cards: document.querySelectorAll("#canvasList [data-canvas-id]").length,
             hasIframe: Boolean(iframe),
             sandbox: iframe ? iframe.getAttribute("sandbox") : null,
+            iframeH: iframe ? Math.round(iframe.getBoundingClientRect().height) : 0,
+            shellW: shell ? Math.round(shell.getBoundingClientRect().width) : 0,
+            stageW: stageCard ? Math.round(stageCard.getBoundingClientRect().width) : 0,
+            stageH: stageCard ? Math.round(stageCard.getBoundingClientRect().height) : 0,
+            sidebarVis: isVis(sidebar),
             hasNewBtn: isVis(document.getElementById("openCreateVisualBtn")),
             hasEditBtn: isVis(document.getElementById("openEditVisualBtn")),
             hasPromoteBtn: isVis(document.getElementById("openPromoteVisualBtn")),
+            hasExpandBtn: isVis(document.getElementById("toggleExpandVisualBtn")),
             hasHistoryDetails: Boolean(document.querySelector("details#versionHistoryDrawer")),
         };
     }""")
@@ -181,12 +192,36 @@ def check_canvas_library(browser, w, h):
     assert not m["hasDomainEvents"], f"/canvas {w}x{h} must not display Domain events clutter"
     assert m["rawInputs"] == 0, f"/canvas {w}x{h} exposed visible raw Canvas/Conversation ID input"
     assert m["visibleCrudForms"] == 0, f"/canvas {w}x{h} CRUD forms must live inside closed dialogs, not inline below stage"
-    assert m["hasNewBtn"] and m["hasEditBtn"] and m["hasPromoteBtn"], f"/canvas {w}x{h} missing library action buttons"
+    assert m["hasNewBtn"] and m["hasEditBtn"] and m["hasPromoteBtn"] and m["hasExpandBtn"], f"/canvas {w}x{h} missing library action buttons"
     assert m["hasHistoryDetails"], f"/canvas {w}x{h} missing collapsible details#versionHistoryDrawer"
     assert m["cards"] >= 2, f"/canvas {w}x{h} expected >=2 gallery cards, got {m['cards']}"
     assert m["hasIframe"] and m["sandbox"] == "allow-scripts", f"/canvas {w}x{h} missing sandbox iframe"
     for p_mod in ["all", "diagram", "slides", "canvas", "audio_transform"]:
         assert p_mod in m["pills"], f"/canvas {w}x{h} missing modality filter pill {p_mod}"
+
+    if w >= 1400:
+        assert m["shellW"] >= w - 16, f"/canvas {w}x{h} shell width capped: {m['shellW']} < {w - 16}"
+        assert m["stageH"] >= int(h * 0.58), f"/canvas {w}x{h} viewer stage too short: {m['stageH']}px"
+        assert m["iframeH"] >= int(h * 0.45), f"/canvas {w}x{h} MCP iframe too short: {m['iframeH']}px"
+        page.click("#toggleExpandVisualBtn")
+        page.wait_for_timeout(200)
+        exp = page.evaluate("""() => {
+            const s = document.querySelector(".library-stage-card");
+            const sb = document.querySelector(".library-sidebar");
+            const isVis = (el) => Boolean(el && !el.hidden && getComputedStyle(el).display !== "none");
+            return {
+                stageW: s ? Math.round(s.getBoundingClientRect().width) : 0,
+                stageH: s ? Math.round(s.getBoundingClientRect().height) : 0,
+                sidebarVis: isVis(sb),
+                label: document.getElementById("toggleExpandVisualBtn")?.innerText || ""
+            };
+        }""")
+        assert not exp["sidebarVis"] and exp["stageW"] >= w - 72, f"/canvas expand failed: {exp}"
+        assert "Exit" in exp["label"], f"/canvas expand button must say Exit fullscreen: {exp}"
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        restored = page.evaluate('() => getComputedStyle(document.querySelector(".library-sidebar")).display !== "none"')
+        assert restored, "/canvas Escape key must exit fullscreen and restore sidebar"
 
     frame = page.frame_locator("#canvasMcpStage iframe")
     f = frame.locator("body").evaluate("""() => {
@@ -196,7 +231,7 @@ def check_canvas_library(browser, w, h):
     assert f["origin"] == "null", f"/canvas {w}x{h} iframe origin must be null"
     assert f["boxBorder"] == "none", f"/canvas {w}x{h} MCP App must render borderlessly without inner .box border"
 
-    if w >= 1200:
+    if w == 1280:
         page.click('[data-modality-filter="slides"]')
         page.wait_for_timeout(200)
         assert page.locator("#canvasList [data-canvas-id]").count() == 1, "/canvas slides filter must show 1 slide deck"
@@ -287,6 +322,7 @@ with sync_playwright() as p:
         "conversationId": conv["id"],
         "content": "# Kipina Overview\\n- Local voice\\n- Sandboxed MCP Apps\\n---\\n# Next\\n- Visuals Library"
     })
+    check_canvas_library(browser, 1440, 900)
     check_canvas_library(browser, 1280, 800)
     check_canvas_library(browser, 390, 844)
     browser.close()

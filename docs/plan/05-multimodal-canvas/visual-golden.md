@@ -25,7 +25,8 @@ This document defines the **normative pixel-faithful visual golden contract** ma
 - **Clean AWP Idle Load (never hijacked by stale saved canvases):**
   - Opening `/` ALWAYS renders the calm AWP default live MCP App (`ui://diagram/main`, `sandbox="allow-scripts"`, opaque origin `"null"`, `0` `getUserMedia` calls): centered vertical flow `Voice → Kipinä → Waiting for response`.
   - If the owner has prior saved canvases, `/` surfaces a quiet `Last visual` button in the canvas header corner so they can restore it on demand (and `Reset` returns cleanly to the idle flow). During a live voice session, any new Pi visual auto-mounts immediately onto `/`.
-- **Borderless Interior for BOTH Idle AND Saved Visuals:**
+- **Borderless Interior for BOTH Idle AND Saved Visuals (Zero Inline Chat Boxes):**
+  - `.live-canvas` is **100% dedicated to the live MCP App**: remove `#liveExchange` (`HEARD` / `REPLY` transcript boxes and manual `Diagram / Slides / Canvas` transform bar) from inside `.live-canvas` so speaking never squishes or clips the canvas. Replies play aloud via Kokoro, requested visuals auto-mount live into `#voiceMcpHost`, and written chat/transcripts live in Mattermost (`Chat`).
   - `#voiceMcpHost` fills the full canvas body cleanly with zero giant empty gap above the iframe (`iframe` stretches to fill the stage cleanly).
   - Inside `ui://diagram/main` and `ui://slides/main`: **ZERO nested inner `.box` card border** inside the outer `.live-canvas` card!
   - On idle (`data-idle="true"`): hide `.util-bar` and `.source-toggle` completely so the diagram floats in pure open whitespace.
@@ -52,17 +53,17 @@ This document defines the **normative pixel-faithful visual golden contract** ma
     - `SPEAKING`: `Kipinä is responding` / `Response audio is playing`
 - `#voiceActivity` starts `hidden` while idle and appears automatically only while actively listening/streaming (`LISTENING` / `MUTED` / `THINKING` / `SPEAKING`).
 
-## 5. Clean `/canvas` Visuals Library (`@item-05-009`)
-- **Purpose:** `/canvas` is a calm gallery and archive of every diagram, slide deck, editable canvas, and audio transform Pi (or the owner) created — mirroring `/knowledge`'s clean library rhythm and AWP's quiet aesthetic.
-- **Hero header:** Eyebrow `MCP APPS · LIBRARY`, heading `Visuals library`, one calm sentence, primary `+ New visual` button (`#openCreateVisualBtn`), and a single quiet `Visuals` count card (`#canvasCount`). **Zero** `Events` metric card or `Domain events` log table.
-- **Filter bar:** Modality filter pills (`All`, `Diagrams`, `Slides`, `Canvas`, `Audio`) plus a live title/content search input (`form[toolname="readCanvas"]`, `#visualSearchInput`) with zero raw `Canvas ID` box.
-- **Gallery + Stage layout:**
-  - Left/top gallery (`#canvasList`): Clean clickable cards showing visual title, modality badge, version (`vN`), and concise preview snippet (2-column gallery on desktop, clean stacked layout on mobile with `0px` overflow).
-  - Right/main stage: AWP-styled `18px`-radius gradient viewer card (`#canvasMcpStage`) mounting the borderless sandboxed MCP App iframe (`sandbox="allow-scripts"`, `window.origin === "null"`, zero nested inner `.box` border).
-  - Stage header shows visual title, modality pill, version badge (`vN`), and crisp action buttons: **`Edit`** (`#openEditVisualBtn`) and **`Promote to Knowledge`** (`#openPromoteVisualBtn`).
-  - Below the stage: a collapsed `<details id="versionHistoryDrawer">` (`Version history (vN)`) revealing chronological append-only snapshots on demand.
+## 5. Full-Screen `/canvas` Visuals Library (`@item-05-009`)
+- **Purpose:** `/canvas` is a full-viewport visual archive & viewer for every diagram, slide deck, editable canvas, and audio transform Pi (or the owner) created.
+- **Full-width & full-height layout (no cramped `1360px` width cap or `360px` tiny viewer):**
+  - `.library-shell`: `max-width: none; width: 100%;` so wide desktop monitors (`1440px+`) use the full screen cleanly.
+  - `.library-grid`: `grid-template-columns: 320px minmax(0, 1fr); align-items: stretch;` on desktop (`>= 981px`), clean stacked layout on mobile with `0px` overflow.
+  - **Bounded scrollable sidebar (`#canvasList` / `.library-sidebar`):** `max-height: calc(100vh - 210px); overflow-y: auto;` on desktop so 21+ saved visuals scroll neatly in place without pushing the viewer down or creating empty vertical voids.
+  - **Full-height sticky viewer (`.library-stage-card` + `#canvasMcpStage`):** fills the remaining viewport height (`min-height: calc(100vh - 240px)` on desktop), with `.library-mcp-stage` and `iframe.mcp-app-frame` stretching (`flex: 1 1 auto; min-height: 100%`) so visuals never collapse to a tiny 260px strip.
+- **Hero & filter bar:** Eyebrow `MCP APPS · LIBRARY`, heading `Visuals library`, `+ New visual` button (`#openCreateVisualBtn`), single `Visuals` count card (`#canvasCount`), **zero** `Events` metric card or `Domain events` log table; modality pills (`All`, `Diagrams`, `Slides`, `Canvas`, `Audio`) + live search (`form[toolname="readCanvas"]`, `#visualSearchInput`) with zero raw `Canvas ID` box.
+- **Stage header & Expand / Fullscreen mode:**
+  - Stage header shows visual title, modality eyebrow, version badge (`vN`), **`Expand`** (`#toggleExpandVisualBtn`, toggles `data-expanded="true"` on `.library-shell`, hiding the hero, filter bar, and sidebar so the viewer fills `100%` width and `calc(100vh - var(--header-h) - 32px)` height; flips to **`Exit fullscreen`**; `Escape` key also exits cleanly), **`Edit`** (`#openEditVisualBtn`), and **`Promote to Knowledge`** (`#openPromoteVisualBtn`).
+  - Below the stage: collapsed `<details id="versionHistoryDrawer">` (`Version history`).
 - **Clean `<dialog>` Modals (zero permanent inline CRUD cards below the stage):**
-  - `#createVisualModal` (`form[toolname="transformReply"]`): modality select (`diagram`, `slides`, `canvas`, `audio_transform`), title, content textarea, and an optional human-friendly `<select name="conversationId">` populated with recent conversation titles (auto-defaults cleanly if blank or creates a default conversation if needed; zero raw ID typing required).
-  - `#editVisualModal` (`form[toolname="saveCanvasEdit"]`): hidden `canvasId` auto-bound to active visual, prefilled `content` textarea, and optional `Edit note`.
-  - `#promoteVisualModal` (`form[toolname="promoteCanvasInsight"]`): hidden `canvasId` auto-bound to active visual, prefilled `Insight title` & `Insight summary`.
+  - `#createVisualModal` (`form[toolname="transformReply"]`), `#editVisualModal` (`form[toolname="saveCanvasEdit"]`), and `#promoteVisualModal` (`form[toolname="promoteCanvasInsight"]`).
 
