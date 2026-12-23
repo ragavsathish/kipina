@@ -1,0 +1,707 @@
+{
+  "schema": "kipina.blind-refusals.v1",
+  "cycle": 35,
+  "count": 70,
+  "refusals": [
+    {
+      "id": "REF-01",
+      "slice": "01",
+      "item": "01-001",
+      "user_goal": "Read private workspace without credentials",
+      "channel": "HTTP",
+      "action": "GET /api/workspace",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-02",
+      "slice": "01",
+      "item": "01-001",
+      "user_goal": "Read tasks list without credentials",
+      "channel": "HTTP",
+      "action": "GET /api/tasks",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-03",
+      "slice": "01",
+      "item": "01-001",
+      "user_goal": "Read conversations list without credentials",
+      "channel": "HTTP",
+      "action": "GET /api/conversations",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-04",
+      "slice": "01",
+      "item": "01-001",
+      "user_goal": "Submit task without signing in",
+      "channel": "HTTP",
+      "action": "POST /api/tasks",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-05",
+      "slice": "01",
+      "item": "01-009",
+      "user_goal": "Attempt auth with spoofed X-Owner",
+      "channel": "HTTP",
+      "action": "GET /api/workspace with X-Owner: alice",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-06",
+      "slice": "01",
+      "item": "01-009",
+      "user_goal": "Attempt auth with spoofed X-Forwarded-User",
+      "channel": "HTTP",
+      "action": "GET /api/workspace with X-Forwarded-User: alice",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-07",
+      "slice": "01",
+      "item": "01-009",
+      "user_goal": "Attempt auth with spoofed X-Tailscale-User",
+      "channel": "HTTP",
+      "action": "GET /api/workspace with X-Tailscale-User: alice",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-08",
+      "slice": "01",
+      "item": "01-003",
+      "user_goal": "Submit blank turn message",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/92e9d37e-a8d8-435f-aae4-671f8b857206/turns (blank)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Enter a nonempty message before sending.\"}"
+    },
+    {
+      "id": "REF-09",
+      "slice": "01",
+      "item": "01-002",
+      "user_goal": "Read another owner's conversation",
+      "channel": "HTTP",
+      "action": "GET /api/conversations/92e9d37e-a8d8-435f-aae4-671f8b857206 as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Not found\"}"
+    },
+    {
+      "id": "REF-10",
+      "slice": "01",
+      "item": "01-005",
+      "user_goal": "Admit task with blank requestId and instruction",
+      "channel": "HTTP",
+      "action": "POST /api/tasks (blank)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Invalid task input\"}"
+    },
+    {
+      "id": "REF-11",
+      "slice": "01",
+      "item": "01-008",
+      "user_goal": "Reuse requestId with conflicting instruction",
+      "channel": "HTTP",
+      "action": "POST /api/tasks (conflicting requestId)",
+      "observed_status": 409,
+      "observed_response": "{\"error\":\"Request ID c35-idem-1 was already used with different input. Submit a fresh request ID for new work.\",\"offers\":[\"AdmitTask\"]}"
+    },
+    {
+      "id": "REF-12",
+      "slice": "01",
+      "item": "01-002",
+      "user_goal": "Read another owner's task",
+      "channel": "HTTP",
+      "action": "GET /api/tasks/83f19c17-6e70-4481-be7c-088834bb8505 as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Not found\"}"
+    },
+    {
+      "id": "REF-13",
+      "slice": "01",
+      "item": "01-002",
+      "user_goal": "Cancel another owner's task",
+      "channel": "HTTP",
+      "action": "POST /api/tasks/83f19c17-6e70-4481-be7c-088834bb8505/cancel as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Not found\"}"
+    },
+    {
+      "id": "REF-14",
+      "slice": "01",
+      "item": "01-002",
+      "user_goal": "Read another owner's task audit trail",
+      "channel": "HTTP",
+      "action": "GET /api/tasks/83f19c17-6e70-4481-be7c-088834bb8505/audit as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Not found\"}"
+    },
+    {
+      "id": "REF-15",
+      "slice": "01",
+      "item": "01-002",
+      "user_goal": "Submit turn into another owner's conversation",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/92e9d37e-a8d8-435f-aae4-671f8b857206/turns as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Conversation not found\",\"offers\":[\"StartConversation\"]}"
+    },
+    {
+      "id": "REF-16",
+      "slice": "01",
+      "item": "01-012",
+      "user_goal": "Cancel an already completed task",
+      "channel": "HTTP",
+      "action": "POST /api/tasks/777b415d-952f-4625-a70e-5301b64ac2f2/cancel",
+      "observed_status": 409,
+      "observed_response": "{\"error\":\"Task already completed\"}"
+    },
+    {
+      "id": "REF-17",
+      "slice": "02",
+      "item": "02-010",
+      "user_goal": "Inspect audio filter features without authentication",
+      "channel": "HTTP",
+      "action": "GET /api/voice/features",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-18",
+      "slice": "02",
+      "item": "02-011",
+      "user_goal": "Read voice diagnostics without authentication",
+      "channel": "HTTP",
+      "action": "GET /api/voice/diagnostics",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to view audio diagnostics.\"}"
+    },
+    {
+      "id": "REF-19",
+      "slice": "02",
+      "item": "02-009",
+      "user_goal": "Transcribe audio without authentication",
+      "channel": "HTTP",
+      "action": "POST /api/voice/transcribe",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-20",
+      "slice": "02",
+      "item": "02-009",
+      "user_goal": "Synthesize speech without authentication",
+      "channel": "HTTP",
+      "action": "POST /api/voice/speech",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-21",
+      "slice": "02",
+      "item": "02-010",
+      "user_goal": "Transcribe audio with unsupported inputFilter",
+      "channel": "HTTP",
+      "action": "POST /api/voice/transcribe?inputFilter=magicfilter",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Input filter magicfilter is not supported; choose voxlock or rnnoise.\",\"provider\":\"parakeet\"}"
+    },
+    {
+      "id": "REF-22",
+      "slice": "02",
+      "item": "02-002",
+      "user_goal": "Start voice session without authentication",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/00c71e43-01f1-4757-9b76-5424f00b6aa9/voice",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to start a voice session.\"}"
+    },
+    {
+      "id": "REF-23",
+      "slice": "02",
+      "item": "02-002",
+      "user_goal": "Start voice session on another owner's conversation",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/00c71e43-01f1-4757-9b76-5424f00b6aa9/voice as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Conversation not found\"}"
+    },
+    {
+      "id": "REF-24",
+      "slice": "02",
+      "item": "02-006",
+      "user_goal": "Start voice session with unregistered contextId",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/00c71e43-01f1-4757-9b76-5424f00b6aa9/voice (unknown contextId)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Voice context is not registered.\",\"guidance\":\"Omit contextId for general voice chat or use a server-registered context.\"}"
+    },
+    {
+      "id": "REF-25",
+      "slice": "02",
+      "item": "02-006",
+      "user_goal": "Override server-registered repoRoot/tools on voice start",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/00c71e43-01f1-4757-9b76-5424f00b6aa9/voice (repoRoot override)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Caller filesystem and tool overrides are not allowed\"}"
+    },
+    {
+      "id": "REF-26",
+      "slice": "02",
+      "item": "02-010",
+      "user_goal": "Start voice session with unsupported inputFilter",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/00c71e43-01f1-4757-9b76-5424f00b6aa9/voice (magicfilter)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Input filter magicfilter is not supported; choose voxlock or rnnoise.\"}"
+    },
+    {
+      "id": "REF-27",
+      "slice": "02",
+      "item": "02-002",
+      "user_goal": "Submit spoken turn to another owner's voice session",
+      "channel": "HTTP",
+      "action": "POST /api/voice/23a9e7ec-e326-4b42-ac1f-08fecc111ad9/turns as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Voice session not found\"}"
+    },
+    {
+      "id": "REF-28",
+      "slice": "02",
+      "item": "02-002",
+      "user_goal": "Read another owner's voice session",
+      "channel": "HTTP",
+      "action": "GET /api/voice/23a9e7ec-e326-4b42-ac1f-08fecc111ad9 as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Voice session not found\"}"
+    },
+    {
+      "id": "REF-29",
+      "slice": "02",
+      "item": "02-002",
+      "user_goal": "Stop another owner's voice session",
+      "channel": "HTTP",
+      "action": "POST /api/voice/23a9e7ec-e326-4b42-ac1f-08fecc111ad9/stop as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Voice session not found\"}"
+    },
+    {
+      "id": "REF-30",
+      "slice": "02",
+      "item": "02-002",
+      "user_goal": "Barge-in on another owner's voice session",
+      "channel": "HTTP",
+      "action": "POST /api/voice/23a9e7ec-e326-4b42-ac1f-08fecc111ad9/barge-in as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Voice session not found\"}"
+    },
+    {
+      "id": "REF-31",
+      "slice": "02",
+      "item": "02-005",
+      "user_goal": "Submit blank spoken transcript",
+      "channel": "HTTP",
+      "action": "POST /api/voice/23a9e7ec-e326-4b42-ac1f-08fecc111ad9/turns (blank)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Speak or enter a nonempty transcript before sending.\"}"
+    },
+    {
+      "id": "REF-32",
+      "slice": "02",
+      "item": "02-007",
+      "user_goal": "Send WebRTC offer without authentication",
+      "channel": "HTTP",
+      "action": "POST /api/voice/offer",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-33",
+      "slice": "02",
+      "item": "02-007",
+      "user_goal": "Replay single-use X-Voice-Token on WebRTC offer",
+      "channel": "HTTP",
+      "action": "POST /api/voice/offer (replayed X-Voice-Token)",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-34",
+      "slice": "02",
+      "item": "02-012",
+      "user_goal": "Open continuous voice stream without authentication",
+      "channel": "WebSocket",
+      "action": "GET /api/voice/stream (unauthenticated)",
+      "observed_status": 401,
+      "observed_response": "HTTP 401 Unauthorized"
+    },
+    {
+      "id": "REF-35",
+      "slice": "02",
+      "item": "02-012",
+      "user_goal": "Open continuous voice stream for another owner's session",
+      "channel": "WebSocket",
+      "action": "GET /api/voice/stream?voiceSessionId=23a9e7ec-e326-4b42-ac1f-08fecc111ad9 as bob",
+      "observed_status": 404,
+      "observed_response": "HTTP 404 Not found"
+    },
+    {
+      "id": "REF-36",
+      "slice": "02",
+      "item": "02-012",
+      "user_goal": "Open continuous voice stream with unsupported inputFilter",
+      "channel": "WebSocket",
+      "action": "GET /api/voice/stream?inputFilter=magicfilter",
+      "observed_status": 400,
+      "observed_response": "HTTP 400 Bad Request"
+    },
+    {
+      "id": "REF-37",
+      "slice": "02",
+      "item": "02-004",
+      "user_goal": "Submit spoken turn after stopping voice session",
+      "channel": "HTTP",
+      "action": "POST /api/voice/23a9e7ec-e326-4b42-ac1f-08fecc111ad9/turns (stopped)",
+      "observed_status": 409,
+      "observed_response": "{\"error\":\"Voice session is stopped (barge-in). Start a new voice session to continue.\",\"offers\":[\"StartVoiceSession\"]}"
+    },
+    {
+      "id": "REF-38",
+      "slice": "02",
+      "item": "02-012",
+      "user_goal": "Open continuous voice stream for a stopped voice session",
+      "channel": "WebSocket",
+      "action": "GET /api/voice/stream?voiceSessionId=23a9e7ec-e326-4b42-ac1f-08fecc111ad9 (stopped)",
+      "observed_status": 409,
+      "observed_response": "HTTP 409 Conflict"
+    },
+    {
+      "id": "REF-39",
+      "slice": "02",
+      "item": "02-013",
+      "user_goal": "Inspect Pi agent status without authentication",
+      "channel": "HTTP",
+      "action": "GET /api/agent/status",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthenticated\"}"
+    },
+    {
+      "id": "REF-40",
+      "slice": "02",
+      "item": "02-013",
+      "user_goal": "Submit typed turn while Pi agent runtime is unavailable",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/00c71e43-01f1-4757-9b76-5424f00b6aa9/turns (Pi 503)",
+      "observed_status": 503,
+      "observed_response": "{\"error\":\"Pi agent runtime is unavailable.\",\"runtime\":\"pi\",\"guidance\":\"Check that the host Pi agent bridge is running and inspect GET /api/agent/status.\"}"
+    },
+    {
+      "id": "REF-41",
+      "slice": "03",
+      "item": "03-002",
+      "user_goal": "List knowledge notes without authentication",
+      "channel": "HTTP",
+      "action": "GET /api/knowledge",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to search knowledge notes.\"}"
+    },
+    {
+      "id": "REF-42",
+      "slice": "03",
+      "item": "03-002",
+      "user_goal": "Capture knowledge note without authentication",
+      "channel": "HTTP",
+      "action": "POST /api/knowledge",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to capture knowledge notes.\"}"
+    },
+    {
+      "id": "REF-43",
+      "slice": "03",
+      "item": "03-003",
+      "user_goal": "Create knowledge note with blank title",
+      "channel": "HTTP",
+      "action": "POST /api/knowledge (blank title)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Provide a nonempty title and summary to capture a knowledge note.\"}"
+    },
+    {
+      "id": "REF-44",
+      "slice": "03",
+      "item": "03-002",
+      "user_goal": "Approve knowledge note without authentication",
+      "channel": "HTTP",
+      "action": "POST /api/knowledge/2529676b-20a2-4257-9a4d-4551caf57561/approve",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to capture knowledge notes.\"}"
+    },
+    {
+      "id": "REF-45",
+      "slice": "03",
+      "item": "03-002",
+      "user_goal": "Cross-owner knowledge read as bob",
+      "channel": "HTTP",
+      "action": "GET /api/knowledge/2529676b-20a2-4257-9a4d-4551caf57561 as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Knowledge note was not found for this owner.\"}"
+    },
+    {
+      "id": "REF-46",
+      "slice": "03",
+      "item": "03-002",
+      "user_goal": "Cross-owner knowledge /approve as bob",
+      "channel": "HTTP",
+      "action": "POST /api/knowledge/2529676b-20a2-4257-9a4d-4551caf57561/approve as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Knowledge note was not found for this owner.\"}"
+    },
+    {
+      "id": "REF-47",
+      "slice": "03",
+      "item": "03-002",
+      "user_goal": "Cross-owner knowledge /reject as bob",
+      "channel": "HTTP",
+      "action": "POST /api/knowledge/2529676b-20a2-4257-9a4d-4551caf57561/reject as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Knowledge note was not found for this owner.\"}"
+    },
+    {
+      "id": "REF-48",
+      "slice": "04",
+      "item": "04-008",
+      "user_goal": "Inspect Mattermost bridge status without authentication",
+      "channel": "HTTP",
+      "action": "GET /api/bridge/mattermost/status",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to view Mattermost bridge status.\"}"
+    },
+    {
+      "id": "REF-49",
+      "slice": "04",
+      "item": "04-008",
+      "user_goal": "Deliver Mattermost interactive action without bridge token",
+      "channel": "HTTP",
+      "action": "POST /api/bridge/mattermost/action",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthorized Mattermost bridge request.\"}"
+    },
+    {
+      "id": "REF-50",
+      "slice": "04",
+      "item": "04-008",
+      "user_goal": "Deliver invalid Mattermost interactive action name",
+      "channel": "HTTP",
+      "action": "POST /api/bridge/mattermost/action (bogus action)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Invalid bridge action.\",\"guidance\":\"Send action \\\"approve\\\" or \\\"reject\\\" with a valid noteId.\"}"
+    },
+    {
+      "id": "REF-51",
+      "slice": "04",
+      "item": "04-008",
+      "user_goal": "Deliver Mattermost inbound message without token",
+      "channel": "HTTP",
+      "action": "POST /api/bridge/mattermost/message (unauthenticated)",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthorized Mattermost bridge request.\"}"
+    },
+    {
+      "id": "REF-52",
+      "slice": "04",
+      "item": "04-008",
+      "user_goal": "Deliver form-encoded Mattermost webhook with invalid token",
+      "channel": "HTTP",
+      "action": "POST /api/bridge/mattermost/message (invalid form token)",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Unauthorized Mattermost bridge request.\"}"
+    },
+    {
+      "id": "REF-53",
+      "slice": "04",
+      "item": "04-008",
+      "user_goal": "Deliver trigger-only form-encoded Mattermost webhook with empty message body",
+      "channel": "HTTP",
+      "action": "POST /api/bridge/mattermost/message (trigger-only blank form)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Enter a nonempty message before sending.\",\"guidance\":\"Provide a nonempty text field in the Mattermost bridge payload.\"}"
+    },
+    {
+      "id": "REF-54",
+      "slice": "05",
+      "item": "05-006",
+      "user_goal": "List MCP App catalog without authentication",
+      "channel": "HTTP",
+      "action": "GET /api/mcp-apps",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to access MCP Apps.\"}"
+    },
+    {
+      "id": "REF-55",
+      "slice": "05",
+      "item": "05-006",
+      "user_goal": "Fetch non-ui:// MCP App resource URI",
+      "channel": "HTTP",
+      "action": "GET /api/mcp-apps/resource?uri=https://evil.example/x",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs.\"}"
+    },
+    {
+      "id": "REF-56",
+      "slice": "05",
+      "item": "05-006",
+      "user_goal": "Fetch unknown ui:// MCP App resource URI",
+      "channel": "HTTP",
+      "action": "GET /api/mcp-apps/resource?uri=ui://unknown/main",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"MCP App resource ui://unknown/main was not found. Inspect GET /api/mcp-apps for available URIs.\"}"
+    },
+    {
+      "id": "REF-57",
+      "slice": "05",
+      "item": "05-003",
+      "user_goal": "Create canvas artifact without authentication",
+      "channel": "HTTP",
+      "action": "POST /api/canvas",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to transform replies.\"}"
+    },
+    {
+      "id": "REF-58",
+      "slice": "05",
+      "item": "05-003",
+      "user_goal": "List canvas artifacts without authentication",
+      "channel": "HTTP",
+      "action": "GET /api/canvas",
+      "observed_status": 401,
+      "observed_response": "{\"error\":\"Sign in as the workspace owner to view canvases.\"}"
+    },
+    {
+      "id": "REF-59",
+      "slice": "05",
+      "item": "05-005",
+      "user_goal": "Create canvas with unsupported modality hologram",
+      "channel": "HTTP",
+      "action": "POST /api/canvas (unsupported modality)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform.\"}"
+    },
+    {
+      "id": "REF-60",
+      "slice": "05",
+      "item": "05-005",
+      "user_goal": "Create canvas with blank title and content",
+      "channel": "HTTP",
+      "action": "POST /api/canvas (blank content)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Provide a nonempty title and content to create a canvas.\"}"
+    },
+    {
+      "id": "REF-61",
+      "slice": "05",
+      "item": "05-003",
+      "user_goal": "Cross-owner canvas read as bob",
+      "channel": "HTTP",
+      "action": "GET /api/canvas/8de5956e-2582-48ee-9c42-fc1c0fffcde7 as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Canvas 8de5956e-2582-48ee-9c42-fc1c0fffcde7 was not found for this owner.\"}"
+    },
+    {
+      "id": "REF-62",
+      "slice": "05",
+      "item": "05-003",
+      "user_goal": "Cross-owner canvas /edits as bob",
+      "channel": "HTTP",
+      "action": "POST /api/canvas/8de5956e-2582-48ee-9c42-fc1c0fffcde7/edits as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Canvas 8de5956e-2582-48ee-9c42-fc1c0fffcde7 was not found for this owner.\"}"
+    },
+    {
+      "id": "REF-63",
+      "slice": "05",
+      "item": "05-003",
+      "user_goal": "Cross-owner canvas /promote as bob",
+      "channel": "HTTP",
+      "action": "POST /api/canvas/8de5956e-2582-48ee-9c42-fc1c0fffcde7/promote as bob",
+      "observed_status": 404,
+      "observed_response": "{\"error\":\"Canvas 8de5956e-2582-48ee-9c42-fc1c0fffcde7 was not found for this owner.\"}"
+    },
+    {
+      "id": "REF-64",
+      "slice": "05",
+      "item": "05-005",
+      "user_goal": "Save blank canvas edit",
+      "channel": "HTTP",
+      "action": "POST /api/canvas/8de5956e-2582-48ee-9c42-fc1c0fffcde7/edits (blank)",
+      "observed_status": 400,
+      "observed_response": "{\"error\":\"Provide nonempty canvas content to save a new version.\"}"
+    },
+    {
+      "id": "REF-65",
+      "slice": "05",
+      "item": "05-005",
+      "user_goal": "Submit blank canvas edit in /canvas Edit modal",
+      "channel": "UI",
+      "action": "Submit #saveCanvasEdit with blank content",
+      "observed_status": 400,
+      "observed_response": "Provide nonempty canvas content to save a new version."
+    },
+    {
+      "id": "REF-66",
+      "slice": "02",
+      "item": "02-010",
+      "user_goal": "Transcribe audio using unready VoxLock filter",
+      "channel": "HTTP",
+      "action": "POST /api/voice/transcribe?inputFilter=voxlock (unready)",
+      "observed_status": 503,
+      "observed_response": "{\"error\":\"Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.\",\"provider\":\"parakeet\",\"reason\":\"enrollment sample missing or invalid\",\"readyAlternatives\":[\"rnnoise\"],\"offers\":[\"StartVoiceSession\",\"ReadVoiceDiagnostics\"]}"
+    },
+    {
+      "id": "REF-67",
+      "slice": "02",
+      "item": "02-010",
+      "user_goal": "Start voice session with unready VoxLock filter",
+      "channel": "HTTP",
+      "action": "POST /api/conversations/00c71e43-01f1-4757-9b76-5424f00b6aa9/voice (voxlock unready)",
+      "observed_status": 503,
+      "observed_response": "{\"error\":\"Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features.\",\"reason\":\"enrollment sample missing or invalid\",\"readyAlternatives\":[\"rnnoise\"],\"offers\":[\"StartVoiceSession\",\"ReadVoiceDiagnostics\"]}"
+    },
+    {
+      "id": "REF-68",
+      "slice": "02",
+      "item": "02-012",
+      "user_goal": "Open continuous voice stream with unready VoxLock filter",
+      "channel": "WebSocket",
+      "action": "GET /api/voice/stream?inputFilter=voxlock (unready)",
+      "observed_status": 503,
+      "observed_response": "HTTP 503 Service Unavailable"
+    },
+    {
+      "id": "REF-69",
+      "slice": "02",
+      "item": "02-009",
+      "user_goal": "Transcribe audio when speech sidecar/broker is stopped",
+      "channel": "HTTP",
+      "action": "POST /api/voice/transcribe (sidecar stopped)",
+      "observed_status": 503,
+      "observed_response": "{\"error\":\"Parakeet transcription broker is unavailable; no fallback is configured.\",\"provider\":\"parakeet\"}"
+    },
+    {
+      "id": "REF-70",
+      "slice": "02",
+      "item": "02-009",
+      "user_goal": "Synthesize speech when speech sidecar/broker is stopped",
+      "channel": "HTTP",
+      "action": "POST /api/voice/speech (sidecar stopped)",
+      "observed_status": 503,
+      "observed_response": "{\"error\":\"Kokoro speech broker is unavailable.\",\"provider\":\"kokoro\"}"
+    }
+  ]
+}
