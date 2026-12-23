@@ -142,7 +142,7 @@ function respondWithTurn(res, payload, message) {
     contextId: payload.contextId || null
   });
   const filesUsed = payload.contextId ? findContextFiles(payload.contextId, message) : [];
-  const presentation = payload.modality === "voice" ? buildSimulatedPresentation(message) : null;
+  const presentation = buildSimulatedPresentation(message);
   sendJson(res, 200, {
     reply: buildSimulatedReply(payload, filesUsed),
     provider: "pi",
