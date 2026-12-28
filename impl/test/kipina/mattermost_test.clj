@@ -3,12 +3,13 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [kipina.agent :as agent]
+            [kipina.canvas :as canvas]
             [kipina.db :as db]
             [kipina.mattermost :as mm]
             [kipina.server :as server])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.io ByteArrayInputStream File]
-           [java.net InetSocketAddress]
+           [java.net InetSocketAddress URLEncoder]
            [java.sql DriverManager]))
 
 (def ^:private mm-secret "mm-bridge-test-secret")
@@ -52,7 +53,10 @@
                "CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT,role TEXT,content TEXT,modality TEXT DEFAULT 'text')"
                "CREATE TABLE IF NOT EXISTS voice_sessions(id TEXT PRIMARY KEY,owner TEXT,conversation_id TEXT,context_id TEXT,input_filter TEXT DEFAULT 'voxlock',started_at_ms INTEGER DEFAULT 0,state TEXT,stop_reason TEXT,offer_token TEXT)"
                "CREATE TABLE IF NOT EXISTS audio_diagnostics(id TEXT PRIMARY KEY,owner TEXT NOT NULL,voice_session_id TEXT NOT NULL,input_filter TEXT NOT NULL,duration_ms INTEGER NOT NULL,dropped_chunks INTEGER NOT NULL,latency_ms REAL,suppression_db REAL,created_at INTEGER NOT NULL)"
-               "CREATE TABLE IF NOT EXISTS knowledge_notes(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL,summary TEXT NOT NULL,topics TEXT NOT NULL,person TEXT,source_conversation_id TEXT,source_canvas_id TEXT,status TEXT NOT NULL DEFAULT 'proposed',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"]]
+               "CREATE TABLE IF NOT EXISTS knowledge_notes(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL,summary TEXT NOT NULL,topics TEXT NOT NULL,person TEXT,source_conversation_id TEXT,source_canvas_id TEXT,status TEXT NOT NULL DEFAULT 'proposed',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
+               "CREATE TABLE IF NOT EXISTS canvases(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,conversation_id TEXT,modality TEXT NOT NULL,resource_uri TEXT NOT NULL,title TEXT NOT NULL,current_version INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
+               "CREATE TABLE IF NOT EXISTS canvas_versions(id INTEGER PRIMARY KEY AUTOINCREMENT,canvas_id TEXT NOT NULL,version INTEGER NOT NULL,content TEXT NOT NULL,summary TEXT,created_at TEXT NOT NULL,UNIQUE(canvas_id,version))"
+               "CREATE TABLE IF NOT EXISTS domain_events(id INTEGER PRIMARY KEY AUTOINCREMENT,owner_id TEXT NOT NULL,aggregate_id TEXT NOT NULL,event_type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL)"]]
     (with-open [st (.createStatement conn)]
       (.execute st sql))))
 
@@ -325,3 +329,95 @@
               (is (true? (:ok offline)))
               (is (nil? (:provider offline)))
               (is (str/includes? (:text offline) "Offline hello")))))))))
+
+(defn- form-bytes [params]
+  (let [encoded (->> params
+                     (map (fn [[k v]]
+                            (str (URLEncoder/encode (name k) "UTF-8")
+                                 "="
+                                 (URLEncoder/encode (str v) "UTF-8"))))
+                     (str/join "&"))]
+    (.getBytes encoded "UTF-8")))
+
+(defn- post-form [uri headers params]
+  (server/route (req :post uri
+                     (assoc headers "content-type" "application/x-www-form-urlencoded; charset=utf-8")
+                     (form-bytes params))))
+
+(defn- pi-visual-handler [captured]
+  (fn [^HttpExchange exchange]
+    (let [body (read-exchange-json exchange)]
+      (swap! captured conj body)
+      (send-exchange! exchange 200
+                      {:reply "Here is the requested flow."
+                       :model "mock-pi-visual"
+                       :presentation {:modality "diagram"
+                                      :title "Chat Flow Diagram"
+                                      :content "flowchart TD\n  Chat[Chat] --> Canvas[MCP App]"}}))))
+
+(deftest mattermost-webhook-token-and-form-encoded-auth
+  (with-temp-db
+    (fn []
+      (binding [mm/*mm-token* mm-secret
+                mm/*mm-webhook-token* "hook-one, hook-two"
+                mm/*mm-default-owner* nil
+                agent/*agent-url* ""
+                agent/*agent-token* nil]
+        (let [bad (post-form "/api/bridge/mattermost/message" {}
+                             {:token "wrong-hook" :user_name "alice" :text "Hello"})
+              ok-hook (post-form "/api/bridge/mattermost/message" {}
+                                 {:token "hook-two"
+                                  :user_name "alice"
+                                  :channel_id "chan-hook"
+                                  :trigger_word "kipina"
+                                  :text "kipina: hello from webhook"})
+              only-trigger (post-form "/api/bridge/mattermost/message" {}
+                                      {:token "hook-one"
+                                       :user_name "alice"
+                                       :trigger_word "kipina"
+                                       :text "kipina"})]
+          (is (= 401 (:status bad)))
+          (is (= 200 (:status ok-hook)))
+          (is (= 400 (:status only-trigger)))
+          (is (str/includes? (:text (parse-json ok-hook)) "hello from webhook"))
+          (is (not (str/includes? (:text (parse-json ok-hook)) "kipina:")))
+          (let [conv (first (db/query "SELECT owner FROM conversations WHERE id=?"
+                                      (:conversationId (parse-json ok-hook))))]
+            (is (= "alice" (:owner conv)))))))))
+
+(defn- assert-persisted-chat-visual [resp owner-login]
+  (let [body (parse-json resp)
+        canvas-id (get-in body [:canvas :id])
+        stored (canvas/get-canvas owner-login canvas-id)
+        conv (first (db/query "SELECT owner FROM conversations WHERE id=?" (:conversationId body)))]
+    (is (= 200 (:status resp)))
+    (is (true? (:ok body)))
+    (is (= "diagram" (get-in body [:canvas :modality])))
+    (is (= "Chat Flow Diagram" (get-in body [:presentation :title])))
+    (is (str/includes? (:text body) "_Visual updated on your Kipinä canvas: Chat Flow Diagram_"))
+    (is (= 200 (:status stored)))
+    (is (= owner-login (get-in stored [:body :owner])))
+    (is (= (:conversationId body) (get-in stored [:body :conversationId])))
+    (is (= owner-login (:owner conv)))))
+
+(deftest mattermost-default-owner-and-chat-visual-persistence
+  (with-temp-db
+    (fn []
+      (let [captured (atom [])]
+        (with-http-server (pi-visual-handler captured)
+          (fn [pi-url]
+            (binding [mm/*mm-token* mm-secret
+                      mm/*mm-webhook-token* "hook-visual"
+                      mm/*mm-default-owner* "owner@example.ts.net"
+                      agent/*agent-url* pi-url
+                      agent/*agent-token* pi-secret]
+              (is (= "owner@example.ts.net" (mm/default-owner)))
+              (let [resp (post-form "/api/bridge/mattermost/message" {}
+                                    {:token "hook-visual"
+                                     :user_name "ragav"
+                                     :channel_id "chan-vis"
+                                     :trigger_word "kipina"
+                                     :text "kipina Draw a diagram of chat flow"})]
+                (assert-persisted-chat-visual resp "owner@example.ts.net")
+                (is (= "text" (:modality (first @captured))))
+                (is (= "Draw a diagram of chat flow" (:message (first @captured))))))))))))

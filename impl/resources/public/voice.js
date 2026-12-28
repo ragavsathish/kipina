@@ -46,9 +46,13 @@
   const voiceMcpHost = el("voiceMcpHost");
   const restoreLastVisualBtn = el("restoreLastVisualBtn");
   const resetVisualBtn = el("resetVisualBtn");
+  const CANVAS_SYNC_MS = 1500;
   let activeVoiceMcp = null;
   let canvasSource = "none";
   let latestSavedMeta = null;
+  let lastSeenCanvasSig = null;
+  let canvasSyncTimer = null;
+  let canvasSyncInFlight = false;
 
   const DEFAULT_FLOW_ARTIFACT = {
     title: "Interactive canvas",
@@ -769,17 +773,33 @@
     }
   }
 
+  function canvasSignature(item) {
+    const id = item && (item.canvasId || item.id);
+    if (!id) return "";
+    const ver = item.currentVersion || item.version || 1;
+    return `${id}:${ver}`;
+  }
+
   function rememberSavedCanvas(artifact) {
     const id = artifact && (artifact.canvasId || artifact.id);
     if (!id) return;
     latestSavedMeta = { id, title: artifact.title || "Interactive canvas" };
+    lastSeenCanvasSig = canvasSignature(artifact);
+  }
+
+  function stopCanvasSync() {
+    if (!canvasSyncTimer) return;
+    clearInterval(canvasSyncTimer);
+    canvasSyncTimer = null;
   }
 
   function renderUnauthFallback() {
     if (!voiceMcpHost) return;
+    stopCanvasSync();
     destroyActiveMcp();
     canvasSource = "unauth";
     latestSavedMeta = null;
+    lastSeenCanvasSig = null;
     setCanvasHeadline("Interactive canvas");
     syncCanvasHeaderButtons();
     const wrap = document.createElement("div");
@@ -832,6 +852,74 @@
     return { unauth: false, data: await res.json().catch(() => null) };
   }
 
+  function firstCanvas(list) {
+    const items = list.data ? list.data.canvases : null;
+    if (!Array.isArray(items) || !items.length) return null;
+    return items[0];
+  }
+
+  function hasValidContent(detail) {
+    if (!detail.data) return false;
+    return Boolean(detail.data.content);
+  }
+
+  function canPollCanvasSync() {
+    if (document.hidden || canvasSyncInFlight) return false;
+    return canvasSource !== "unauth";
+  }
+
+  function isNewCanvas(latest, signature) {
+    if (!latest || !latest.id) return false;
+    return signature !== lastSeenCanvasSig;
+  }
+
+  function applyLatestMeta(latest) {
+    latestSavedMeta = latest && latest.id ? { id: latest.id, title: latest.title || "Interactive canvas" } : null;
+    lastSeenCanvasSig = canvasSignature(latest);
+    syncCanvasHeaderButtons();
+  }
+
+  async function mountSyncedCanvas(latest, signature) {
+    const detail = await fetchJsonOrUnauth(`/api/canvas/${encodeURIComponent(latest.id)}`);
+    if (detail.unauth) return renderUnauthFallback();
+    if (!hasValidContent(detail)) return;
+    if (lastSeenCanvasSig === signature) return;
+    latestSavedMeta = { id: latest.id, title: latest.title || "Interactive canvas" };
+    lastSeenCanvasSig = signature;
+    mountVoiceArtifact(detail.data, "saved");
+  }
+
+  async function checkLatestCanvas() {
+    const list = await fetchJsonOrUnauth("/api/canvas");
+    if (list.unauth) return renderUnauthFallback();
+    const latest = firstCanvas(list);
+    if (lastSeenCanvasSig === null) return applyLatestMeta(latest);
+    const sig = canvasSignature(latest);
+    if (isNewCanvas(latest, sig)) await mountSyncedCanvas(latest, sig);
+  }
+
+  async function pollCanvasSync() {
+    if (!canPollCanvasSync()) return;
+    canvasSyncInFlight = true;
+    try {
+      await checkLatestCanvas();
+    } catch (_err) {
+      // Quietly ignore transient background sync failures.
+    } finally {
+      canvasSyncInFlight = false;
+    }
+  }
+
+  function shouldStartCanvasSync() {
+    if (canvasSyncTimer || !voiceMcpHost) return false;
+    return canvasSource !== "unauth";
+  }
+
+  function startCanvasSync() {
+    if (!shouldStartCanvasSync()) return;
+    canvasSyncTimer = setInterval(pollCanvasSync, CANVAS_SYNC_MS);
+  }
+
   async function refreshLatestSavedMeta() {
     try {
       const list = await fetchJsonOrUnauth("/api/canvas");
@@ -839,18 +927,22 @@
         renderUnauthFallback();
         return;
       }
-      const latest = (list.data && list.data.canvases || [])[0];
-      latestSavedMeta = latest && latest.id ? { id: latest.id, title: latest.title || "Interactive canvas" } : null;
-      syncCanvasHeaderButtons();
+      applyLatestMeta(firstCanvas(list));
+      startCanvasSync();
     } catch (_err) {
       syncCanvasHeaderButtons();
+      startCanvasSync();
     }
   }
 
   function applySavedVisualResult(detail) {
     if (detail.unauth) return renderUnauthFallback();
-    if (detail.data && detail.data.content) mountVoiceArtifact(detail.data, "saved");
-    else setAlert("Saved visual could not be loaded.", "error");
+    if (detail.data && detail.data.content) {
+      rememberSavedCanvas(detail.data);
+      mountVoiceArtifact(detail.data, "saved");
+    } else {
+      setAlert("Saved visual could not be loaded.", "error");
+    }
   }
 
   async function restoreLastVisual() {

@@ -10,6 +10,8 @@
 (def ^:dynamic *mm-url* ::unset)
 (def ^:dynamic *mm-public-url* ::unset)
 (def ^:dynamic *mm-token* ::unset)
+(def ^:dynamic *mm-webhook-token* ::unset)
+(def ^:dynamic *mm-default-owner* ::unset)
 (def ^:dynamic *mm-channel-id* ::unset)
 
 (def ^:private default-channel-id "chan-default")
@@ -39,6 +41,22 @@
 
 (defn- mm-token []
   (config-val *mm-token* "KIPINA_MATTERMOST_BOT_TOKEN"))
+
+(defn- mm-webhook-tokens []
+  (if-let [raw (config-val *mm-webhook-token* "KIPINA_MATTERMOST_WEBHOOK_TOKEN")]
+    (->> (str/split raw #",")
+         (keep #(some-> % str/trim not-empty))
+         vec)
+    []))
+
+(defn- allowed-tokens []
+  (->> (cons (mm-token) (mm-webhook-tokens))
+       (remove str/blank?)
+       distinct
+       vec))
+
+(defn default-owner []
+  (config-val *mm-default-owner* "KIPINA_MATTERMOST_DEFAULT_OWNER"))
 
 (defn channel-id []
   (or (config-val *mm-channel-id* "KIPINA_MATTERMOST_CHANNEL_ID")
@@ -133,12 +151,21 @@
        (MessageDigest/isEqual (.getBytes ^String expected StandardCharsets/UTF_8)
                               (.getBytes ^String actual StandardCharsets/UTF_8))))
 
+(defn- matches-any-token? [expected-tokens actual]
+  (reduce (fn [matched expected]
+            (let [hit (constant-time-eq? expected actual)]
+              (or matched hit)))
+          false
+          expected-tokens))
+
 (defn authorized?
   ([req] (authorized? req nil))
   ([req payload]
-   (if-let [expected (mm-token)]
-     (constant-time-eq? expected (candidate-token req payload))
-     false)))
+   (let [expected-tokens (allowed-tokens)
+         actual (candidate-token req payload)]
+     (if (and (seq expected-tokens) actual)
+       (matches-any-token? expected-tokens actual)
+       false))))
 
 (defn- send-json-best-effort! [method path payload]
   (when (configured?)

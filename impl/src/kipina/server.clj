@@ -214,7 +214,7 @@
     (or (static-route uri)
         (when (and (= uri "/api/voice/offer") (= :post (:request-method r)))
           (voice-routes/offer r (body r)))
-        (mm-routes/bridge-post-route r #(body r))
+        (mm-routes/bridge-post-route r)
         (if-let [owner (auth/owner r)]
           (api-route r owner)
           (if (str/starts-with? uri "/api/")
