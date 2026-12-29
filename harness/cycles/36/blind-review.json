@@ -1,0 +1,680 @@
+{
+  "schema": "kipina.blind-review.v1",
+  "cycle": 36,
+  "total": 83,
+  "usable": 83,
+  "unusable": 0,
+  "leaks": 0,
+  "summary": {
+    "total": 83,
+    "usable": 83,
+    "unusable": 0,
+    "leaks": 0
+  },
+  "reviews": [
+    {
+      "id": "REF-01",
+      "slice": "01",
+      "item": "01-001",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 Unauthenticated JSON refusal for unauthenticated workspace access; no internal leaks."
+    },
+    {
+      "id": "REF-02",
+      "slice": "01",
+      "item": "01-001",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 Unauthenticated JSON refusal for unauthenticated tasks read; no internal leaks."
+    },
+    {
+      "id": "REF-03",
+      "slice": "01",
+      "item": "01-001",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 Unauthenticated JSON refusal for unauthenticated conversations read; no internal leaks."
+    },
+    {
+      "id": "REF-04",
+      "slice": "01",
+      "item": "01-001",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 Unauthenticated JSON refusal for unauthenticated task submission; no internal leaks."
+    },
+    {
+      "id": "REF-05",
+      "slice": "01",
+      "item": "01-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Rejects spoofed X-Owner header with clean 401 Unauthenticated; no internal or auth details leaked."
+    },
+    {
+      "id": "REF-06",
+      "slice": "01",
+      "item": "01-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Rejects spoofed X-Forwarded-User header with clean 401 Unauthenticated; no internal leaks."
+    },
+    {
+      "id": "REF-07",
+      "slice": "01",
+      "item": "01-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Rejects spoofed X-Tailscale-User header with clean 401 Unauthenticated; no internal leaks."
+    },
+    {
+      "id": "REF-08",
+      "slice": "01",
+      "item": "01-003",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error instructing user to enter a nonempty message before sending."
+    },
+    {
+      "id": "REF-09",
+      "slice": "01",
+      "item": "01-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Not found for cross-owner conversation read without leaking resource existence."
+    },
+    {
+      "id": "REF-10",
+      "slice": "01",
+      "item": "01-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Conversation not found for cross-owner turn without leaking ownership, and offers StartConversation."
+    },
+    {
+      "id": "REF-11",
+      "slice": "01",
+      "item": "01-005",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns clear 400 Invalid task input for blank requestId and instruction; no internal leaks."
+    },
+    {
+      "id": "REF-12",
+      "slice": "01",
+      "item": "01-008",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 409 conflict explaining request ID reuse with different input and instructing user to submit a fresh request ID."
+    },
+    {
+      "id": "REF-13",
+      "slice": "01",
+      "item": "01-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Not found for cross-owner task read without leaking resource existence."
+    },
+    {
+      "id": "REF-14",
+      "slice": "01",
+      "item": "01-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Not found for cross-owner task cancellation without leaking resource existence."
+    },
+    {
+      "id": "REF-15",
+      "slice": "01",
+      "item": "01-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Not found for cross-owner task audit trail without leaking resource existence."
+    },
+    {
+      "id": "REF-16",
+      "slice": "01",
+      "item": "01-012",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 409 conflict stating the task is already completed; no internal leaks."
+    },
+    {
+      "id": "REF-17",
+      "slice": "02",
+      "item": "02-010",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthenticated refusal on unauthenticated voice features request."
+    },
+    {
+      "id": "REF-18",
+      "slice": "02",
+      "item": "02-011",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to view audio diagnostics."
+    },
+    {
+      "id": "REF-19",
+      "slice": "02",
+      "item": "02-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthenticated refusal on unauthenticated transcription request."
+    },
+    {
+      "id": "REF-20",
+      "slice": "02",
+      "item": "02-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthenticated refusal on unauthenticated speech synthesis request."
+    },
+    {
+      "id": "REF-21",
+      "slice": "02",
+      "item": "02-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to start a voice session."
+    },
+    {
+      "id": "REF-22",
+      "slice": "02",
+      "item": "02-007",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthenticated refusal on unauthenticated WebRTC offer."
+    },
+    {
+      "id": "REF-23",
+      "slice": "02",
+      "item": "02-013",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthenticated refusal on unauthenticated agent status check."
+    },
+    {
+      "id": "REF-24",
+      "slice": "02",
+      "item": "02-010",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 refusal naming the unsupported filter and listing supported choices (voxlock or rnnoise)."
+    },
+    {
+      "id": "REF-25",
+      "slice": "02",
+      "item": "02-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Conversation not found for cross-owner voice session start without leaking existence."
+    },
+    {
+      "id": "REF-26",
+      "slice": "02",
+      "item": "02-006",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 refusal explaining unregistered contextId with actionable guidance to omit it or use a server-registered context."
+    },
+    {
+      "id": "REF-27",
+      "slice": "02",
+      "item": "02-006",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 refusal stating caller filesystem and tool overrides are not allowed; leaks no paths or internal configuration."
+    },
+    {
+      "id": "REF-28",
+      "slice": "02",
+      "item": "02-010",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 refusal explaining unsupported inputFilter and listing valid options (voxlock or rnnoise)."
+    },
+    {
+      "id": "REF-29",
+      "slice": "02",
+      "item": "02-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Voice session not found for cross-owner spoken turn without leaking session existence."
+    },
+    {
+      "id": "REF-30",
+      "slice": "02",
+      "item": "02-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Voice session not found for cross-owner session read without leaking session existence."
+    },
+    {
+      "id": "REF-31",
+      "slice": "02",
+      "item": "02-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Voice session not found for cross-owner session stop without leaking session existence."
+    },
+    {
+      "id": "REF-32",
+      "slice": "02",
+      "item": "02-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Voice session not found for cross-owner barge-in without leaking session existence."
+    },
+    {
+      "id": "REF-33",
+      "slice": "02",
+      "item": "02-005",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error instructing user to speak or enter a nonempty transcript."
+    },
+    {
+      "id": "REF-34",
+      "slice": "02",
+      "item": "02-007",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthenticated refusal on replayed single-use voice token; reveals no token details."
+    },
+    {
+      "id": "REF-35",
+      "slice": "02",
+      "item": "02-012",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Standard HTTP/1.1 401 Unauthorized WebSocket handshake refusal; no internal leaks."
+    },
+    {
+      "id": "REF-36",
+      "slice": "02",
+      "item": "02-012",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Standard HTTP/1.1 404 Not Found WebSocket handshake refusal for cross-owner session without leaking existence."
+    },
+    {
+      "id": "REF-37",
+      "slice": "02",
+      "item": "02-012",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Standard HTTP/1.1 400 Bad Request WebSocket handshake refusal for unsupported inputFilter; no internal leaks."
+    },
+    {
+      "id": "REF-38",
+      "slice": "02",
+      "item": "02-004",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 409 conflict explaining the voice session is stopped due to barge-in and advising to start a new session."
+    },
+    {
+      "id": "REF-39",
+      "slice": "02",
+      "item": "02-012",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Standard HTTP/1.1 409 Conflict WebSocket handshake refusal for stopped voice session; no internal leaks."
+    },
+    {
+      "id": "REF-40",
+      "slice": "02",
+      "item": "02-013",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 503 unavailability error with actionable guidance referencing public endpoint GET /api/agent/status; no internal paths or stack traces."
+    },
+    {
+      "id": "REF-41",
+      "slice": "03",
+      "item": "03-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to search knowledge notes."
+    },
+    {
+      "id": "REF-42",
+      "slice": "03",
+      "item": "03-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to capture knowledge notes."
+    },
+    {
+      "id": "REF-43",
+      "slice": "03",
+      "item": "03-003",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error requesting a nonempty title and summary."
+    },
+    {
+      "id": "REF-44",
+      "slice": "03",
+      "item": "03-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner."
+    },
+    {
+      "id": "REF-45",
+      "slice": "03",
+      "item": "03-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Knowledge note was not found for this owner without leaking cross-owner existence."
+    },
+    {
+      "id": "REF-46",
+      "slice": "03",
+      "item": "03-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Knowledge note was not found for this owner on cross-owner approve without leaking existence."
+    },
+    {
+      "id": "REF-47",
+      "slice": "03",
+      "item": "03-002",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Knowledge note was not found for this owner on cross-owner reject without leaking existence."
+    },
+    {
+      "id": "REF-48",
+      "slice": "04",
+      "item": "04-008",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to view Mattermost bridge status."
+    },
+    {
+      "id": "REF-49",
+      "slice": "04",
+      "item": "04-008",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthorized Mattermost bridge request refusal without leaking expected token."
+    },
+    {
+      "id": "REF-50",
+      "slice": "04",
+      "item": "04-008",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error with guidance on valid actions (approve or reject) and noteId."
+    },
+    {
+      "id": "REF-51",
+      "slice": "04",
+      "item": "04-008",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthorized Mattermost bridge request refusal without leaking token details."
+    },
+    {
+      "id": "REF-52",
+      "slice": "04",
+      "item": "04-008",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthorized Mattermost bridge request refusal on invalid form token without leaking secret."
+    },
+    {
+      "id": "REF-53",
+      "slice": "04",
+      "item": "04-008",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error with guidance to provide a nonempty text field."
+    },
+    {
+      "id": "REF-54",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to access the WhatsApp bridge."
+    },
+    {
+      "id": "REF-55",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to access the WhatsApp bridge."
+    },
+    {
+      "id": "REF-56",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to access the WhatsApp bridge."
+    },
+    {
+      "id": "REF-57",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to access the WhatsApp bridge."
+    },
+    {
+      "id": "REF-58",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthorized WhatsApp bridge action refusal without leaking credentials."
+    },
+    {
+      "id": "REF-59",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthorized WhatsApp inbound webhook refusal for missing signature; leaks no HMAC secrets."
+    },
+    {
+      "id": "REF-60",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clean 401 Unauthorized WhatsApp inbound webhook refusal for invalid HMAC; leaks no expected signature or key."
+    },
+    {
+      "id": "REF-61",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error with explicit guidance on valid contact or group JID format."
+    },
+    {
+      "id": "REF-62",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error specifying valid outboundMode values (approval_required or direct)."
+    },
+    {
+      "id": "REF-63",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 WhatsApp route was not found for this owner on cross-owner delete without leaking existence."
+    },
+    {
+      "id": "REF-64",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 403 policy refusal stating JID is not allowlisted for this owner without exposing allowlist entries."
+    },
+    {
+      "id": "REF-65",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 409 conflict stating the draft has already been resolved with status sent."
+    },
+    {
+      "id": "REF-66",
+      "slice": "04",
+      "item": "04-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 503 error explaining WhatsApp sidecar is unavailable with guidance to pair or reconnect and retry."
+    },
+    {
+      "id": "REF-67",
+      "slice": "05",
+      "item": "05-006",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to access MCP Apps."
+    },
+    {
+      "id": "REF-68",
+      "slice": "05",
+      "item": "05-006",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 refusal requiring a valid ui:// URI and pointing to public endpoint GET /api/mcp-apps."
+    },
+    {
+      "id": "REF-69",
+      "slice": "05",
+      "item": "05-006",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 404 refusal stating the requested ui:// resource was not found and pointing to GET /api/mcp-apps."
+    },
+    {
+      "id": "REF-70",
+      "slice": "05",
+      "item": "05-003",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to transform replies."
+    },
+    {
+      "id": "REF-71",
+      "slice": "05",
+      "item": "05-003",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 401 refusal instructing user to sign in as the workspace owner to view canvases."
+    },
+    {
+      "id": "REF-72",
+      "slice": "05",
+      "item": "05-005",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 refusal naming supported modalities (diagram, slides, canvas, audio_transform)."
+    },
+    {
+      "id": "REF-73",
+      "slice": "05",
+      "item": "05-005",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error requesting nonempty title and content."
+    },
+    {
+      "id": "REF-74",
+      "slice": "05",
+      "item": "05-003",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Canvas was not found for this owner on cross-owner read without leaking ownership or existence."
+    },
+    {
+      "id": "REF-75",
+      "slice": "05",
+      "item": "05-003",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Canvas was not found for this owner on cross-owner edit without leaking ownership or existence."
+    },
+    {
+      "id": "REF-76",
+      "slice": "05",
+      "item": "05-003",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Returns 404 Canvas was not found for this owner on cross-owner promote without leaking ownership or existence."
+    },
+    {
+      "id": "REF-77",
+      "slice": "05",
+      "item": "05-005",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 400 validation error requesting nonempty canvas content to save a new version."
+    },
+    {
+      "id": "REF-78",
+      "slice": "05",
+      "item": "05-005",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear user-facing UI validation message requesting nonempty canvas content."
+    },
+    {
+      "id": "REF-79",
+      "slice": "02",
+      "item": "02-010",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 503 error explaining voxlock is unready, offering ready alternative rnnoise and public API guidance; leaks no internal paths."
+    },
+    {
+      "id": "REF-80",
+      "slice": "02",
+      "item": "02-010",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 503 error explaining voxlock is unready, offering ready alternative rnnoise and public API guidance; leaks no internal paths."
+    },
+    {
+      "id": "REF-81",
+      "slice": "02",
+      "item": "02-012",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Standard HTTP/1.1 503 Service Unavailable WebSocket handshake refusal for unready filter; no internal leaks."
+    },
+    {
+      "id": "REF-82",
+      "slice": "02",
+      "item": "02-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 503 error stating Parakeet transcription broker is unavailable with no fallback configured; no internal leaks."
+    },
+    {
+      "id": "REF-83",
+      "slice": "02",
+      "item": "02-009",
+      "rating": "USABLE",
+      "leak": false,
+      "rationale": "Clear 503 error stating Kokoro speech broker is unavailable; no internal leaks."
+    }
+  ]
+}

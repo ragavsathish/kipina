@@ -1,0 +1,20 @@
+{
+  "cycle": 36,
+  "source_commit": "4b19a34733aa0c5dfbcd073e0b208aaa42beb6b1",
+  "controller_commit": "d13c1f02ff31802fc49f6c8d18695c00b058f4f8",
+  "slices": ["01", "02", "03", "04", "05"],
+  "item_count": 40,
+  "models": {
+    "builder": "pro",
+    "grader": "flash",
+    "blind_reviewer": "flash",
+    "evidence_auditor": "flash"
+  },
+  "runtime": {
+    "os": "ubuntu-24.04",
+    "jvm": "clojure",
+    "go": "1.26",
+    "node": "22",
+    "python": "3.12-playwright"
+  }
+}
