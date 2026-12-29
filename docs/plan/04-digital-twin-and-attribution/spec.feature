@@ -71,3 +71,18 @@ Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch
     When Mattermost delivers an authenticated chat message (JSON or application/x-www-form-urlencoded webhook/slash-command payload) to "POST /api/bridge/mattermost/message"
     Then Kipinä records the turn in an owner conversation, generates the reply through the configured Pi agent runtime (or offline fallback when Pi is unconfigured), persists any Pi-generated visual presentation (diagram, slides, or canvas) as a durable owner canvas artifact, and returns the reply (plus created "canvas" and "presentation" when present) for Mattermost without maintaining custom chat UI code
 
+  @item-04-009
+  Scenario: Owner bridges allowlisted WhatsApp chats with Mattermost via a private-by-default firewall and explicit Send-to-WhatsApp approval gate
+    Given owner "alice" has a configured local WhatsApp sidecar ("KIPINA_WHATSAPP_URL", "KIPINA_WHATSAPP_BRIDGE_SECRET") and Mattermost bridge
+    When an unauthenticated caller requests "GET /api/bridge/whatsapp/status", "GET /api/bridge/whatsapp/routes", "POST /api/bridge/whatsapp/send", or posts an unsigned or invalid-HMAC payload to "POST /api/bridge/whatsapp/inbound"
+    Then Kipinä refuses with HTTP 401 without disclosing bridge secrets or mutating stored state
+    When "alice" registers allowlisted WhatsApp routes ("@s.whatsapp.net" or "@g.us" JID mapped to a Mattermost channel with "outboundMode" of "approval_required" or "direct") via "POST /api/bridge/whatsapp/routes"
+    Then routes persist durably in SQLite (surviving restart), isolate strictly by owner (bob receives 404 on alice's routes), and refuse invalid JIDs or unsupported modes with HTTP 400
+    When the sidecar delivers an HMAC-SHA256-signed inbound WhatsApp message to "POST /api/bridge/whatsapp/inbound"
+    Then messages from non-allowlisted JIDs are dropped silently ("action": "dropped") with zero Mattermost posts, while messages from allowlisted JIDs with "inbound": true are forwarded cleanly to their mapped Mattermost channel
+    When "alice" submits an outbound share via "POST /api/bridge/whatsapp/send"
+    Then non-allowlisted JIDs are refused with HTTP 403 and zero sidecar delivery, "direct" allowlisted routes deliver immediately via sidecar "POST /v1/messages/send" (or fail closed 503 when disconnected), and "approval_required" routes create a durable "pending" draft and post an interactive "[Send to WhatsApp]" / "[Cancel]" Mattermost approval card with zero sidecar delivery until explicit approval
+    When the Mattermost bridge delivers an authenticated "send" or "cancel" action for a pending draft to "POST /api/bridge/whatsapp/action"
+    Then "send" delivers once via the sidecar, marks the draft "sent", updates the Mattermost post in place, and refuses repeat "send" attempts with HTTP 409 (preventing duplicate WhatsApp messages), while "cancel" marks the draft "cancelled" and updates the post in place with zero sidecar delivery
+
+

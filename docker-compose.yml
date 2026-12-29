@@ -34,6 +34,9 @@ services:
       KIPINA_MATTERMOST_CHANNEL_ID: '${KIPINA_MATTERMOST_CHANNEL_ID:-}'
       KIPINA_MATTERMOST_WEBHOOK_TOKEN: '${KIPINA_MATTERMOST_WEBHOOK_TOKEN:-}'
       KIPINA_MATTERMOST_DEFAULT_OWNER: '${KIPINA_MATTERMOST_DEFAULT_OWNER:-}'
+      # Optional Personal WhatsApp <-> Mattermost bridge (--profile whatsapp, ADR-019)
+      KIPINA_WHATSAPP_URL: '${KIPINA_WHATSAPP_URL:-}'
+      KIPINA_WHATSAPP_BRIDGE_SECRET: '${KIPINA_WHATSAPP_BRIDGE_SECRET:-}'
     volumes:
       - kipina_data:/data
     read_only: true
@@ -127,11 +130,31 @@ services:
       - mattermost_data:/mattermost/data
       - mattermost_config:/mattermost/config
 
+  kipina-whatsapp:
+    profiles: ["whatsapp"]
+    build: ./sidecar/whatsapp
+    image: kipina-whatsapp:latest
+    restart: unless-stopped
+    # No public host ports: reachable only from kipina-core on Compose's private network
+    environment:
+      WHATSAPP_BIND: "0.0.0.0:18950"
+      WHATSAPP_DB_PATH: /data/whatsapp.sqlite
+      KIPINA_CORE_URL: "http://kipina-core:8921"
+      KIPINA_WHATSAPP_BRIDGE_SECRET: '${KIPINA_WHATSAPP_BRIDGE_SECRET:-}'
+    volumes:
+      - whatsapp_data:/data
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   kipina_data:
   oxigraph_data:
   mattermost_db:
   mattermost_data:
   mattermost_config:
+  whatsapp_data:
 
 
