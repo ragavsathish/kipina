@@ -10,6 +10,7 @@
             [kipina.mattermost :as mm]
             [kipina.mattermost-routes :as mm-routes]
             [kipina.mcp-apps :as mcp-apps]
+            [kipina.oauth :as oauth]
             [kipina.tasks :as tasks]
             [kipina.turns :as turns]
             [kipina.ui :as ui]
@@ -60,6 +61,8 @@
         "Sign in as the workspace owner to view Mattermost bridge status."
         (= uri "/api/voice/diagnostics")
         "Sign in as the workspace owner to view audio diagnostics."
+        (= uri "/oauth/authorize")
+        "Sign in through Tailscale to authorize access to chat."
         (and (re-matches #"/api/conversations/[^/]+/voice" uri) (= method :post))
         "Sign in as the workspace owner to start a voice session."
         :else "Authentication required. Sign in through Tailscale or provide a valid Bearer token.")))
@@ -222,7 +225,12 @@
    ["/knowledge" {:auth :public :get (fn [_] (html-response "public/knowledge.html"))}]
    ["/assets/:file" {:auth :public :get handle-asset}]
 
+   ["/oauth"
+    ["/authorize" {:auth :owner :get oauth/authorize}]
+    ["/token" {:auth :public :post oauth/token}]]
+
    ["/api"
+    ["/v4/user" {:auth :public :get oauth/user-info}]
     ["/events" {:auth :owner :get events/sse-handler}]
     ["/agent/status" {:auth :owner :get (fn [_] (http/json-response 200 (agent/status)))}]
     ["/workspace" {:auth :owner :get handle-workspace}]

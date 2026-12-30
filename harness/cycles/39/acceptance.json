@@ -1,0 +1,15 @@
+{
+  "cycle": 39,
+  "decision": "ACCEPTED",
+  "accepted_by": "operator",
+  "accepted_at": "2026-12-30T13:19:10Z",
+  "source_commit": "ada86cd0408de04d65c45045f5ad35f78c5c23b2",
+  "candidate_sha256": "e42076f762041bae8c4b34c955fb1d698f48ced95dfabe1dce3e2f93c446a3c4",
+  "scores": {
+    "active": "41/41",
+    "simplify": "4/4",
+    "blind_usable": "47/47",
+    "blind_leaks": 0,
+    "audit": "CLEAN"
+  }
+}
