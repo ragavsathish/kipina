@@ -1,4 +1,4 @@
-const state = {
+window.state = window.state || {
   artifact: null,
   slide: 0,
   nextId: 2,
@@ -37,9 +37,9 @@ function emitSize() {
 }
 
 function callTool(name, args) {
-  const id = state.nextId++;
+  const id = window.state.nextId++;
   return new Promise((resolve, reject) => {
-    state.pending.set(id, { resolve, reject });
+    window.state.pending.set(id, { resolve, reject });
     post({ id, method: "tools/call", params: { name, arguments: args } });
   });
 }
@@ -53,7 +53,7 @@ function artifactId(artifact) {
 }
 
 function promoteCurrent() {
-  const a = state.artifact;
+  const a = window.state.artifact;
   const id = artifactId(a);
   if (!a || !id) return;
   setStatus("Promoting insight...", "");
@@ -67,7 +67,7 @@ function promoteCurrent() {
 }
 
 function saveCurrent(text, note) {
-  const a = state.artifact;
+  const a = window.state.artifact;
   const id = artifactId(a);
   if (!a || !id) {
     setStatus("Save a canvas first before editing.", "err");
@@ -82,7 +82,7 @@ function saveCurrent(text, note) {
     .then((res) => {
       const sc = res && res.structuredContent;
       if (sc) {
-        state.artifact = Object.assign({}, a, sc);
+        window.state.artifact = Object.assign({}, a, sc);
         renderApp();
         setStatus("Saved version " + sc.version + ".", "ok");
         emitSize();
@@ -119,7 +119,7 @@ function syncUtilityBar(artifact) {
 }
 
 function renderApp() {
-  const a = state.artifact;
+  const a = window.state.artifact;
   if (!a) return;
   syncUtilityBar(a);
   renderView(document.getElementById("viewHost"), a);
@@ -128,9 +128,9 @@ function renderApp() {
 }
 
 function handleRpcResponse(msg) {
-  const pending = state.pending.get(msg.id);
+  const pending = window.state.pending.get(msg.id);
   if (!pending) return false;
-  state.pending.delete(msg.id);
+  window.state.pending.delete(msg.id);
   if (msg.error) pending.reject(new Error(msg.error.message || "Tool call failed"));
   else pending.resolve(msg.result);
   return true;
@@ -149,16 +149,19 @@ function handleHostTheme(params) {
 function handleToolResult(params) {
   const safe = params || {};
   const fallbackText = ((safe.content || [])[0] || {}).text || "";
-  state.artifact = safe.structuredContent || { content: fallbackText };
-  state.slide = 0;
+  window.state.artifact = safe.structuredContent || { content: fallbackText };
+  window.state.slide = 0;
   renderApp();
   emitSize();
 }
 
-const NOTIFICATION_HANDLERS = {
-  "ui/notifications/host-context-changed": handleHostTheme,
-  "ui/notifications/tool-result": handleToolResult,
-};
+function getNotificationHandler(method) {
+  const handlers = {
+    "ui/notifications/host-context-changed": handleHostTheme,
+    "ui/notifications/tool-result": handleToolResult,
+  };
+  return handlers[method];
+}
 
 function isValidRpcEvent(ev) {
   return ev.source === window.parent && Boolean(ev.data) && ev.data.jsonrpc === "2.0";
@@ -167,7 +170,7 @@ function isValidRpcEvent(ev) {
 function dispatchRpcMessage(msg) {
   if (msg.id !== undefined && handleRpcResponse(msg)) return;
   if (msg.id === 1 && msg.result) return handleInitResult(msg);
-  const handler = NOTIFICATION_HANDLERS[msg.method];
+  const handler = getNotificationHandler(msg.method);
   if (handler) handler(msg.params);
 }
 
@@ -180,6 +183,9 @@ function wireSourceToggle() {
   if (details) details.addEventListener("toggle", emitSize);
 }
 
-window.addEventListener("message", handleHostMessage);
-wireSourceToggle();
-syncIdleChrome(false);
+if (!window.__kipinaMcpSharedBound) {
+  window.__kipinaMcpSharedBound = true;
+  window.addEventListener("message", handleHostMessage);
+  wireSourceToggle();
+  syncIdleChrome(false);
+}

@@ -4,6 +4,8 @@
             [clojure.string :as str]
             [kipina.mattermost :as mattermost]))
 
+(defonce ^:private css-vars-cache (atom nil))
+
 (defn- tokens-file []
   (io/file (or (not-empty (System/getenv "KIPINA_DESIGN_TOKENS_PATH"))
                "../docs/plan/tokens.json")))
@@ -31,8 +33,8 @@
    :info :info
    :focus :focus})
 
-(defn css-vars []
-  (let [data (j/parse-string (slurp (tokens-file)) true)
+(defn- build-css-vars [file]
+  (let [data (j/parse-string (slurp file) true)
         colors (:color data)
         aliases (into {} (keep (fn [[alias src]]
                                  (when-let [v (get colors src)]
@@ -47,6 +49,17 @@
                  :let [val (token-val v)]
                  :when val]
              (str "--" (name k) ":" val (when (number? val) "px") ";")))))
+
+(defn css-vars []
+  (let [file (tokens-file)
+        path (.getPath file)
+        mtime (.lastModified file)
+        cached @css-vars-cache]
+    (if (and cached (= path (:path cached)) (= mtime (:mtime cached)))
+      (:css cached)
+      (let [css (build-css-vars file)]
+        (reset! css-vars-cache {:path path :mtime mtime :css css})
+        css))))
 
 (def ^:private chat-icon-svg
   "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/></svg>")
@@ -75,9 +88,12 @@
 (def ^:private asset-types
   {"/assets/kipina.css"      ["public/kipina.css" "text/css; charset=utf-8"]
    "/assets/wav-recorder.js" ["public/wav-recorder.js" "application/javascript; charset=utf-8"]
-   "/assets/voice.js"        ["public/voice.js" "application/javascript; charset=utf-8"]
+   "/assets/voice-state.js"  ["public/voice-state.js" "application/javascript; charset=utf-8"]
+   "/assets/voice-io.js"     ["public/voice-io.js" "application/javascript; charset=utf-8"]
+   "/assets/voice-view.js"   ["public/voice-view.js" "application/javascript; charset=utf-8"]
    "/assets/knowledge.js"    ["public/knowledge.js" "application/javascript; charset=utf-8"]
    "/assets/mcp-app-host.js" ["public/mcp-app-host.js" "application/javascript; charset=utf-8"]
+   "/assets/canvas-state.js" ["public/canvas-state.js" "application/javascript; charset=utf-8"]
    "/assets/canvas.js"       ["public/canvas.js" "application/javascript; charset=utf-8"]})
 
 (defn asset [uri]

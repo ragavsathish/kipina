@@ -1,181 +1,39 @@
-(ns kipina.server (:require [org.httpkit.server :as http] [cheshire.core :as j] [clojure.string :as str] [kipina.agent :as agent] [kipina.auth :as auth] [kipina.db :as db] [kipina.tasks :as tasks] [kipina.ui :as ui] [kipina.voice-ui :as voice-ui] [kipina.voice-routes :as voice-routes] [kipina.voice-stream :as voice-stream] [kipina.knowledge :as knowledge] [kipina.knowledge-ui :as knowledge-ui] [kipina.canvas :as canvas] [kipina.canvas-ui :as canvas-ui] [kipina.mcp-apps :as mcp-apps] [kipina.mattermost-routes :as mm-routes]) (:import [java.util UUID]))
-(defn response [status value] {:status status :headers {"Content-Type" "application/json"} :body (j/generate-string value)})
-(defn body [r] (if (:body r) (j/parse-string (slurp (:body r)) true) {}))
-(defn owned [owner table id] (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
-(defn turns [id] (db/query "SELECT role,content FROM turns WHERE conversation_id=? ORDER BY id" id))
+(ns kipina.server
+  (:require [clojure.string :as str]
+            [kipina.agent :as agent]
+            [kipina.auth :as auth]
+            [kipina.canvas :as canvas]
+            [kipina.db :as db]
+            [kipina.events :as events]
+            [kipina.http :as http]
+            [kipina.knowledge :as knowledge]
+            [kipina.mattermost :as mm]
+            [kipina.mattermost-routes :as mm-routes]
+            [kipina.mcp-apps :as mcp-apps]
+            [kipina.tasks :as tasks]
+            [kipina.turns :as turns]
+            [kipina.ui :as ui]
+            [kipina.voice-routes :as voice-routes]
+            [kipina.voice-stream :as voice-stream]
+            [kipina.whatsapp :as wa]
+            [kipina.whatsapp-routes :as wa-routes]
+            [org.httpkit.server :as http-kit]
+            [reitit.ring :as ring])
+  (:import [java.util UUID]))
 
-(defn- persist-conversation-turns! [id msg reply]
-  (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "owner" msg)
-  (db/exec! "INSERT INTO turns(conversation_id,role,content) VALUES(?,?,?)" id "assistant" reply))
+(defn- body [r]
+  (or (http/parse-json-map (http/read-body-string r)) {}))
 
-(defn- handle-agent-turn [id msg]
-  (let [history (db/recent-turns id 16)
-        res (agent/reply! {:conversationId id
-                           :modality "text"
-                           :history history
-                           :message msg
-                           :contextId nil})]
-    (if (:ok res)
-      (do (persist-conversation-turns! id msg (:reply res))
-          (response 200 {:id id
-                         :turns (turns id)
-                         :reply (:reply res)
-                         :provider (:provider res)
-                         :model (:model res)
-                         :message (str "Recorded turn in conversation " id ".")}))
-      (response 503 (select-keys res [:error :runtime :guidance])))))
+(defn- owned [owner table id]
+  (first (db/query (str "SELECT * FROM " table " WHERE id=? AND owner=?") id owner)))
 
-(defn- handle-offline-turn [id msg]
-  (persist-conversation-turns! id msg (str "I recorded your message: " (subs msg 0 (min 450 (count msg)))))
-  (response 200 {:id id :turns (turns id) :message (str "Recorded turn in conversation " id ".")}))
+(defn- turns-for [id]
+  (db/query "SELECT role,content FROM turns WHERE conversation_id=? ORDER BY id" id))
 
-(defn- handle-conversation-turn [owner id p]
-  (let [msg (str/trim (or (:message p) (:content p) ""))]
-    (cond
-      (nil? (owned owner "conversations" id))
-      (response 404 {:error "Conversation not found" :offers ["StartConversation"]})
-      (empty? msg)
-      (response 400 {:error "Enter a nonempty message before sending."})
-      (agent/configured?)
-      (handle-agent-turn id msg)
-      :else
-      (handle-offline-turn id msg))))
-
-(defn conversation [r owner p]
-  (let [uri (:uri r) method (:request-method r)
-        turn-match (re-matches #"/api/conversations/([^/]+)/turns" uri)]
-    (cond
-      (and (= method :post) (= uri "/api/conversations"))
-      (let [id (str (UUID/randomUUID))]
-        (db/exec! "INSERT INTO conversations(id,owner,title) VALUES(?,?,?)" id owner (or (:title p) "Conversation"))
-        (response 201 {:id id :title (:title p) :turns []}))
-      (= uri "/api/workspace")
-      (response 200 {:conversations (mapv #(assoc % :turns (turns (:id %))) (db/query "SELECT * FROM conversations WHERE owner=? ORDER BY rowid" owner))
-                     :tasks (db/query "SELECT * FROM tasks WHERE owner=? ORDER BY rowid" owner)})
-      turn-match
-      (handle-conversation-turn owner (second turn-match) p)
-      (re-matches #"/api/conversations/[^/]+" uri)
-      (let [id (last (str/split uri #"/")) c (owned owner "conversations" id)]
-        (if c (response 200 (assoc c :turns (turns id))) (response 404 {:error "Not found"})))
-      :else nil)))
-(defn task-route [r owner p]
-  (let [uri (:uri r)]
-    (cond (= uri "/api/tasks") (let [x (tasks/admit! owner p)] (response (:status x) (:body x)))
-          (re-matches #"/api/tasks/[^/]+/audit" uri) (let [id (nth (str/split uri #"/") 3) t (owned owner "tasks" id)] (if t (response 200 {:audit (db/query "SELECT phase,data FROM audit WHERE task_id=? ORDER BY id" id)}) (response 404 {:error "Not found"})))
-          (re-matches #"/api/tasks/[^/]+/cancel" uri) (let [id (nth (str/split uri #"/") 3) t (owned owner "tasks" id)] (if t (let [x (tasks/cancel! t)] (response (:status x) (:body x))) (response 404 {:error "Not found"})))
-          (re-matches #"/api/tasks/[^/]+" uri) (let [id (last (str/split uri #"/")) t (owned owner "tasks" id)] (if t (response 200 t) (response 404 {:error "Not found"})))
-          :else nil)))
-(defn- query-filters [r]
-  (if (seq (:query-params r))
-    (into {} (map (fn [[k v]] [(keyword (name k)) v]) (:query-params r)))
-    (reduce (fn [result part]
-              (let [[key value] (str/split part #"=" 2)]
-                (if key
-                  (assoc result (keyword (java.net.URLDecoder/decode key "UTF-8"))
-                         (java.net.URLDecoder/decode (or value "") "UTF-8"))
-                  result)))
-            {} (str/split (or (:query-string r) "") #"&"))))
-(defn- knowledge-list-route [r owner]
-  (response 200 {:notes (knowledge/list-notes owner (query-filters r))}))
-
-(defn- knowledge-item-route [owner method match]
-  (let [id (second match) action (nth match 2)]
-    (cond
-      (and (= method :get) (nil? action))
-      (if-let [n (knowledge/get-note owner id)] (response 200 n)
-              (response 404 {:error "Knowledge note was not found for this owner."}))
-      (and (= method :post) action)
-      (let [status (if (= action "approve") "confirmed" "rejected")]
-        (if-let [n (knowledge/transition! owner id status)] (response 200 n)
-                (response 404 {:error "Knowledge note was not found for this owner."})))
-      :else nil)))
-
-(defn- knowledge-route [r owner p]
-  (let [uri (:uri r) method (:request-method r)
-        match (re-matches #"/api/knowledge/([^/]+)(?:/(approve|reject))?" uri)]
-    (cond
-      (= uri "/api/knowledge")
-      (case method
-        :post (let [x (knowledge/create! owner p)] (response (:status x) (:body x)))
-        :get (knowledge-list-route r owner)
-        nil)
-      match (knowledge-item-route owner method match)
-      :else nil)))
-(defn- canvas-item-route [owner method match p]
-  (let [[_ id action] match
-        res (cond
-              (and (= method :get) (nil? action)) (canvas/get-canvas owner id)
-              (and (= method :post) (= action "edits")) (canvas/save-edit! owner id p)
-              (and (= method :post) (= action "promote")) (canvas/promote! owner id p)
-              :else nil)]
-    (when res (response (:status res) (:body res)))))
-
-(defn- canvas-route [r owner p]
-  (let [uri (:uri r) method (:request-method r)
-        match (re-matches #"/api/canvas/([^/]+)(?:/(edits|promote))?" uri)]
-    (cond
-      (= uri "/api/canvas")
-      (case method
-        :get (let [res (canvas/list-canvases owner)] (response (:status res) (:body res)))
-        :post (let [res (canvas/create! owner p)] (response (:status res) (:body res)))
-        nil)
-      match (canvas-item-route owner method match p)
-      :else nil)))
-
-(defn- mcp-apps-route [r]
-  (when (= :get (:request-method r))
-    (case (:uri r)
-      "/api/mcp-apps"
-      (let [res (mcp-apps/list-apps)] (response (:status res) (:body res)))
-      "/api/mcp-apps/resource"
-      (let [res (mcp-apps/resource r)]
-        (if (string? (:body res)) res (response (:status res) (:body res))))
-      nil)))
-
-(defn- static-route [uri]
-  (or (ui/asset uri)
-      (case uri
-        "/health" (response 200 {:ok true})
-        "/" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (ui/page)}
-        "/voice" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (voice-ui/page)}
-        "/voice/deck-widget.js" {:status 200 :headers {"Content-Type" "application/javascript"} :body (voice-ui/widget)}
-        "/knowledge" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (knowledge-ui/page)}
-        "/canvas" {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"} :body (canvas-ui/page)}
-        nil)))
-(defn- voice-json-route [r p]
-  (when (= :post (:request-method r))
-    (case (:uri r)
-      "/api/voice/offer" (voice-routes/offer r p)
-      "/api/voice/speech" (voice-routes/speech p)
-      nil)))
-
-(defn- voice-direct-route [r owner]
-  (let [uri (:uri r)
-        method (:request-method r)]
-    (cond
-      (and (= uri "/api/voice/transcribe") (= method :post)) (voice-routes/transcribe r owner)
-      (and (= uri "/api/voice/features") (= method :get)) (voice-routes/features)
-      (and (= uri "/api/voice/diagnostics") (= method :get)) (voice-routes/diagnostics owner)
-      (and (= uri "/api/voice/stream") (= method :get)) (voice-stream/handle r owner)
-      :else nil)))
-
-(defn- agent-route [r]
-  (when (and (= (:uri r) "/api/agent/status") (= (:request-method r) :get))
-    (response 200 (agent/status))))
-
-(defn- api-route [r owner]
-  (or (agent-route r)
-      (mm-routes/status-route r)
-      (voice-direct-route r owner)
-      (mcp-apps-route r)
-      (let [p (body r)]
-        (or (canvas-route r owner p)
-            (knowledge-route r owner p)
-            (voice-json-route r p)
-            (conversation r owner p)
-            (voice-routes/handle r owner p)
-            (task-route r owner p)
-            (response 404 {:error "Not found"})))))
+(defn- html-response [resource-path]
+  {:status 200
+   :headers {"Content-Type" "text/html; charset=utf-8"}
+   :body (ui/render-html resource-path)})
 
 (defn- canvas-unauth-message [uri method]
   (cond
@@ -204,20 +62,236 @@
         "Sign in as the workspace owner to view audio diagnostics."
         (and (re-matches #"/api/conversations/[^/]+/voice" uri) (= method :post))
         "Sign in as the workspace owner to start a voice session."
-        :else "Unauthenticated")))
+        :else "Authentication required. Sign in through Tailscale or provide a valid Bearer token.")))
 
-(defn- unauthenticated [request]
-  (response 401 {:error (unauthenticated-message (:uri request) (:request-method request))}))
+(defn- wrap-auth-policy [handler auth-mode]
+  (case auth-mode
+    :owner
+    (fn [req]
+      (if-let [owner (auth/owner req)]
+        (handler (assoc req :owner owner))
+        (http/json-response 401 {:error (unauthenticated-message (:uri req) (:request-method req))})))
+
+    :mattermost
+    (fn [req]
+      (let [payload (mm-routes/parse-payload req)]
+        (if (mm/authorized? req payload)
+          (handler (assoc req :parsed-payload payload))
+          (http/json-response 401 {:error "Mattermost bridge authentication failed. Supply a valid Mattermost bot or webhook token."}))))
+
+    :whatsapp-hmac
+    (fn [req]
+      (let [raw-bytes (http/read-body-bytes req)]
+        (if (and (bytes? raw-bytes) (wa/valid-hmac? req raw-bytes))
+          (handler (assoc req :raw-body raw-bytes))
+          (http/json-response 401 {:error "WhatsApp webhook authentication failed. Supply a valid X-Kipina-WhatsApp-Signature HMAC-SHA256 header."}))))
+
+    handler))
+
+(def ^:private auth-middleware
+  {:name ::auth-policy
+   :compile (fn [route-data _opts]
+              (when-let [mode (:auth route-data)]
+                (fn [handler]
+                  (wrap-auth-policy handler mode))))})
+
+(defn- handle-conversation-create [req]
+  (let [owner (:owner req)
+        p (body req)
+        id (str (UUID/randomUUID))]
+    (db/exec! "INSERT INTO conversations(id,owner,title) VALUES(?,?,?)" id owner (or (:title p) "Conversation"))
+    (http/json-response 201 {:id id :title (:title p) :turns []})))
+
+(defn- handle-workspace [req]
+  (let [owner (:owner req)]
+    (http/json-response 200
+                        {:conversations (mapv #(assoc % :turns (turns-for (:id %)))
+                                              (db/query "SELECT * FROM conversations WHERE owner=? ORDER BY rowid" owner))
+                         :tasks (db/query "SELECT * FROM tasks WHERE owner=? ORDER BY rowid" owner)})))
+
+(defn- handle-conversation-get [req]
+  (let [owner (:owner req)
+        id (get-in req [:path-params :id])]
+    (if-let [c (owned owner "conversations" id)]
+      (http/json-response 200 (assoc c :turns (turns-for id)))
+      (http/json-response 404 {:error "Conversation was not found for this owner."}))))
+
+(defn- handle-conversation-turn [req]
+  (let [owner (:owner req)
+        id (get-in req [:path-params :id])
+        p (body req)
+        msg (or (:message p) (:content p) "")]
+    (if (nil? (owned owner "conversations" id))
+      (http/json-response 404 {:error "Conversation was not found for this owner." :offers ["StartConversation"]})
+      (let [res (turns/run-turn! {:owner owner
+                                  :conversation-id id
+                                  :message msg
+                                  :modality "text"
+                                  :presentation-summary "Generated by Pi during text turn"})]
+        (if (:ok res)
+          (http/json-response 200
+                              (cond-> {:id id
+                                       :turns (turns-for id)
+                                       :reply (:reply res)
+                                       :message (str "Recorded turn in conversation " id ".")}
+                                (:provider res) (assoc :provider (:provider res))
+                                (:model res) (assoc :model (:model res))
+                                (:canvas res) (assoc :canvas (:canvas res)
+                                                     :presentation (:presentation res))))
+          (http/json-response (:status res) (:body res)))))))
+
+(defn- handle-task-admit [req]
+  (let [x (tasks/admit! (:owner req) (body req))]
+    (http/json-response (:status x) (:body x))))
+
+(defn- handle-task-get [req]
+  (let [id (get-in req [:path-params :id])]
+    (if-let [t (owned (:owner req) "tasks" id)]
+      (http/json-response 200 t)
+      (http/json-response 404 {:error "Task was not found for this owner."}))))
+
+(defn- handle-task-audit [req]
+  (let [id (get-in req [:path-params :id])]
+    (if (owned (:owner req) "tasks" id)
+      (http/json-response 200 {:audit (db/query "SELECT phase,data FROM audit WHERE task_id=? ORDER BY id" id)})
+      (http/json-response 404 {:error "Task was not found for this owner."}))))
+
+(defn- handle-task-cancel [req]
+  (let [id (get-in req [:path-params :id])]
+    (if-let [t (owned (:owner req) "tasks" id)]
+      (let [x (tasks/cancel! t)]
+        (http/json-response (:status x) (:body x)))
+      (http/json-response 404 {:error "Task was not found for this owner."}))))
+
+(defn- handle-knowledge-create [req]
+  (let [x (knowledge/create! (:owner req) (body req))]
+    (http/json-response (:status x) (:body x))))
+
+(defn- handle-knowledge-list [req]
+  (http/json-response 200 {:notes (knowledge/list-notes (:owner req) (http/parse-query-map req))}))
+
+(defn- handle-knowledge-get [req]
+  (if-let [n (knowledge/get-note (:owner req) (get-in req [:path-params :id]))]
+    (http/json-response 200 n)
+    (http/json-response 404 {:error "Knowledge note was not found for this owner."})))
+
+(defn- handle-knowledge-transition [status]
+  (fn [req]
+    (if-let [n (knowledge/transition! (:owner req) (get-in req [:path-params :id]) status)]
+      (http/json-response 200 n)
+      (http/json-response 404 {:error "Knowledge note was not found for this owner."}))))
+
+(defn- handle-canvas-list [req]
+  (let [res (canvas/list-canvases (:owner req))]
+    (http/json-response (:status res) (:body res))))
+
+(defn- handle-canvas-create [req]
+  (let [res (canvas/create! (:owner req) (body req))]
+    (http/json-response (:status res) (:body res))))
+
+(defn- handle-canvas-get [req]
+  (let [res (canvas/get-canvas (:owner req) (get-in req [:path-params :id]))]
+    (http/json-response (:status res) (:body res))))
+
+(defn- handle-canvas-edit [req]
+  (let [res (canvas/save-edit! (:owner req) (get-in req [:path-params :id]) (body req))]
+    (http/json-response (:status res) (:body res))))
+
+(defn- handle-canvas-promote [req]
+  (let [res (canvas/promote! (:owner req) (get-in req [:path-params :id]) (body req))]
+    (http/json-response (:status res) (:body res))))
+
+(defn- handle-mcp-resource [req]
+  (let [res (mcp-apps/resource req)]
+    (if (string? (:body res))
+      res
+      (http/json-response (:status res) (:body res)))))
+
+(defn- handle-asset [req]
+  (or (ui/asset (:uri req))
+      (http/json-response 404 {:error "Requested asset was not found."})))
+
+(defn- not-found-handler [_req]
+  (http/json-response 404 {:error "Requested route or method was not found. Check the API endpoint path and HTTP method."}))
+
+(def ^:private routes
+  [["/health" {:auth :public :get (fn [_] (http/json-response 200 {:ok true}))}]
+   ["/" {:auth :public :get (fn [_] (html-response "public/voice.html"))}]
+   ["/voice" {:auth :public :get (fn [_] (html-response "public/voice.html"))}]
+   ["/canvas" {:auth :public :get (fn [_] (html-response "public/canvas.html"))}]
+   ["/knowledge" {:auth :public :get (fn [_] (html-response "public/knowledge.html"))}]
+   ["/assets/:file" {:auth :public :get handle-asset}]
+
+   ["/api"
+    ["/events" {:auth :owner :get events/sse-handler}]
+    ["/agent/status" {:auth :owner :get (fn [_] (http/json-response 200 (agent/status)))}]
+    ["/workspace" {:auth :owner :get handle-workspace}]
+
+    ["/mcp-apps" {:auth :owner :get (fn [_] (let [res (mcp-apps/list-apps)]
+                                              (http/json-response (:status res) (:body res))))}]
+    ["/mcp-apps/resource" {:auth :owner :get handle-mcp-resource}]
+
+    ["/conversations" {:auth :owner :post handle-conversation-create}]
+    ["/conversations/:id" {:auth :owner :get handle-conversation-get}]
+    ["/conversations/:id/turns" {:auth :owner :post handle-conversation-turn}]
+    ["/conversations/:id/voice" {:auth :owner :post #(voice-routes/start-session (:owner %) (get-in % [:path-params :id]) (body %))}]
+
+    ["/voice/features" {:auth :owner :get (fn [_] (voice-routes/features))}]
+    ["/voice/diagnostics" {:auth :owner :get #(voice-routes/diagnostics (:owner %))}]
+    ["/voice/stream" {:auth :owner :get #(voice-stream/handle % (:owner %))}]
+    ["/voice/transcribe" {:auth :owner :post #(voice-routes/transcribe % (:owner %))}]
+    ["/voice/speech" {:auth :owner :post #(voice-routes/speech (body %))}]
+    ["/voice/:id" {:auth :owner :get #(voice-routes/read-session (:owner %) (get-in % [:path-params :id]))}]
+    ["/voice/:id/turns" {:auth :owner :post #(voice-routes/spoken (:owner %) (get-in % [:path-params :id]) (body %))}]
+    ["/voice/:id/stop" {:auth :owner :post #(voice-routes/stop-session (:owner %) (get-in % [:path-params :id]) (body %))}]
+    ["/voice/:id/barge-in" {:auth :owner :post #(voice-routes/barge-in (:owner %) (get-in % [:path-params :id]))}]
+
+    ["/canvas" {:auth :owner :get handle-canvas-list :post handle-canvas-create}]
+    ["/canvas/:id" {:auth :owner :get handle-canvas-get}]
+    ["/canvas/:id/edits" {:auth :owner :post handle-canvas-edit}]
+    ["/canvas/:id/promote" {:auth :owner :post handle-canvas-promote}]
+
+    ["/knowledge" {:auth :owner :get handle-knowledge-list :post handle-knowledge-create}]
+    ["/knowledge/:id" {:auth :owner :get handle-knowledge-get}]
+    ["/knowledge/:id/approve" {:auth :owner :post (handle-knowledge-transition "confirmed")}]
+    ["/knowledge/:id/reject" {:auth :owner :post (handle-knowledge-transition "rejected")}]
+
+    ["/tasks" {:auth :owner :post handle-task-admit}]
+    ["/tasks/:id" {:auth :owner :get handle-task-get}]
+    ["/tasks/:id/audit" {:auth :owner :get handle-task-audit}]
+    ["/tasks/:id/cancel" {:auth :owner :post handle-task-cancel}]
+
+    ["/bridge/mattermost/status" {:auth :owner :get mm-routes/status}]
+    ["/bridge/mattermost/action" {:auth :mattermost :post mm-routes/handle-action}]
+    ["/bridge/mattermost/message" {:auth :mattermost :post mm-routes/handle-message}]
+
+    ["/bridge/whatsapp/status" {:auth :owner :get wa-routes/status}]
+    ["/bridge/whatsapp/qr" {:auth :owner :get wa-routes/qr}]
+    ["/bridge/whatsapp/routes" {:auth :owner :get wa-routes/list-routes :post wa-routes/create-route}]
+    ["/bridge/whatsapp/routes/:id" {:auth :owner :delete wa-routes/delete-route}]
+    ["/bridge/whatsapp/drafts" {:auth :owner :get wa-routes/list-drafts}]
+    ["/bridge/whatsapp/send" {:auth :owner :post wa-routes/send-message}]
+    ["/bridge/whatsapp/inbound" {:auth :whatsapp-hmac :post wa-routes/inbound}]
+    ["/bridge/whatsapp/action" {:auth :mattermost :post wa-routes/action}]]])
+
+(defn init-subscribers! []
+  (events/register-sse-subscribers!)
+  (mm/register-subscribers!))
+
+(def handler
+  (ring/ring-handler
+   (ring/router routes {:conflicts nil
+                        :data {:middleware [auth-middleware]}})
+   (ring/create-default-handler
+    {:not-found not-found-handler
+     :method-not-allowed not-found-handler
+     :not-acceptable not-found-handler})))
 
 (defn route [r]
-  (let [uri (:uri r)]
-    (or (static-route uri)
-        (when (and (= uri "/api/voice/offer") (= :post (:request-method r)))
-          (voice-routes/offer r (body r)))
-        (mm-routes/bridge-post-route r)
-        (if-let [owner (auth/owner r)]
-          (api-route r owner)
-          (if (str/starts-with? uri "/api/")
-            (unauthenticated r)
-            (response 404 {:error "Not found"}))))))
-(defn start! [port] (http/run-server route {:port port}))
+  (handler r))
+
+(init-subscribers!)
+
+(defn start! [port]
+  (init-subscribers!)
+  (http-kit/run-server handler {:port port}))

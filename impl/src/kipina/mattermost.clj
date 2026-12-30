@@ -1,11 +1,7 @@
 (ns kipina.mattermost
-  (:require [cheshire.core :as json]
-            [clojure.string :as str])
-  (:import [java.net URI]
-           [java.net.http HttpClient HttpClient$Version HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
-           [java.nio.charset StandardCharsets]
-           [java.security MessageDigest]
-           [java.time Duration]))
+  (:require [clojure.string :as str]
+            [kipina.events :as events]
+            [kipina.http :as http]))
 
 (def ^:dynamic *mm-url* ::unset)
 (def ^:dynamic *mm-public-url* ::unset)
@@ -19,21 +15,7 @@
 
 (defn- config-val [dyn-val env-name]
   (let [raw (if (= dyn-val ::unset) (System/getenv env-name) dyn-val)]
-    (some-> raw str str/trim not-empty)))
-
-(defn- safe-url-chars? [text]
-  (not (re-find #"[\s\"'<>]" text)))
-
-(defn- sanitize-http-url [value]
-  (when-let [trimmed (some-> value str str/trim not-empty)]
-    (when (safe-url-chars? trimmed)
-      (try
-        (let [uri (URI/create trimmed)
-              scheme (some-> (.getScheme uri) str/lower-case)]
-          (when (and (#{"http" "https"} scheme)
-                     (not (str/blank? (.getHost uri))))
-            trimmed))
-        (catch Exception _ nil)))))
+    (http/blank->nil raw)))
 
 (defn- mm-url []
   (some-> (config-val *mm-url* "KIPINA_MATTERMOST_URL")
@@ -45,7 +27,7 @@
 (defn- mm-webhook-tokens []
   (if-let [raw (config-val *mm-webhook-token* "KIPINA_MATTERMOST_WEBHOOK_TOKEN")]
     (->> (str/split raw #",")
-         (keep #(some-> % str/trim not-empty))
+         (keep http/blank->nil)
          vec)
     []))
 
@@ -66,56 +48,24 @@
   (boolean (mm-url)))
 
 (defn chat-url []
-  (or (sanitize-http-url (config-val *mm-public-url* "KIPINA_MATTERMOST_PUBLIC_URL"))
-      (sanitize-http-url (config-val *mm-url* "KIPINA_MATTERMOST_URL"))))
+  (or (http/sanitize-http-url (config-val *mm-public-url* "KIPINA_MATTERMOST_PUBLIC_URL"))
+      (http/sanitize-http-url (config-val *mm-url* "KIPINA_MATTERMOST_URL"))))
 
 (defn- endpoint-url [path]
-  (when-let [base (sanitize-http-url (mm-url))]
+  (when-let [base (http/sanitize-http-url (mm-url))]
     (str (str/replace base #"/+$" "") path)))
 
-(defn- http-client []
-  (-> (HttpClient/newBuilder)
-      (.version HttpClient$Version/HTTP_1_1)
-      (.connectTimeout (Duration/ofSeconds timeout-secs))
-      (.build)))
-
-(defn- apply-bot-auth [builder]
+(defn- bot-headers []
   (when-let [token (mm-token)]
-    (.header builder "Authorization" (str "Bearer " token)))
-  builder)
-
-(defn- send-request [req]
-  (.send (http-client) req (HttpResponse$BodyHandlers/ofString)))
+    {"Authorization" (str "Bearer " token)}))
 
 (defn- ok-status? [code]
   (<= 200 code 299))
 
-(defn- parse-json-map [body]
-  (try
-    (let [parsed (json/parse-string (or body "") true)]
-      (when (map? parsed) parsed))
-    (catch Exception _ nil)))
-
-(defn- get-request [url]
-  (-> (HttpRequest/newBuilder (URI/create url))
-      (.timeout (Duration/ofSeconds timeout-secs))
-      (.GET)
-      (apply-bot-auth)
-      (.build)))
-
-(defn- json-request [method url payload]
-  (let [body (json/generate-string payload)]
-    (-> (HttpRequest/newBuilder (URI/create url))
-        (.timeout (Duration/ofSeconds timeout-secs))
-        (.header "Content-Type" "application/json")
-        (.method method (HttpRequest$BodyPublishers/ofString body))
-        (apply-bot-auth)
-        (.build))))
-
 (defn- ping-connected? []
   (if-let [url (endpoint-url "/api/v4/system/ping")]
     (try
-      (ok-status? (.statusCode (send-request (get-request url))))
+      (ok-status? (:status (http/get-json! url (bot-headers) timeout-secs)))
       (catch Exception _ false))
     false))
 
@@ -128,32 +78,20 @@
      :connected false
      :chatUrl nil}))
 
-(defn- header-ci [headers target-lower]
-  (some (fn [[k v]]
-          (when (= target-lower (str/lower-case (name k)))
-            (some-> v str str/trim not-empty)))
-        headers))
-
 (defn- bearer-token [headers]
-  (when-let [auth (header-ci headers "authorization")]
+  (when-let [auth (http/header-ci headers "authorization")]
     (when-let [[_ token] (re-matches #"(?i)Bearer\s+(.+)" auth)]
-      (not-empty (str/trim token)))))
+      (http/blank->nil token))))
 
 (defn- candidate-token [req payload]
   (let [headers (:headers req)]
     (or (bearer-token headers)
-        (header-ci headers "x-mattermost-token")
-        (some-> (:token payload) str str/trim not-empty))))
-
-(defn- constant-time-eq? [expected actual]
-  (and (string? expected)
-       (string? actual)
-       (MessageDigest/isEqual (.getBytes ^String expected StandardCharsets/UTF_8)
-                              (.getBytes ^String actual StandardCharsets/UTF_8))))
+        (http/header-ci headers "x-mattermost-token")
+        (http/blank->nil (:token payload)))))
 
 (defn- matches-any-token? [expected-tokens actual]
   (reduce (fn [matched expected]
-            (let [hit (constant-time-eq? expected actual)]
+            (let [hit (http/constant-time-eq? expected actual)]
               (or matched hit)))
           false
           expected-tokens))
@@ -171,10 +109,28 @@
   (when (configured?)
     (when-let [url (endpoint-url path)]
       (try
-        (let [res (send-request (json-request method url payload))]
-          (when (ok-status? (.statusCode res))
-            (parse-json-map (.body res))))
+        (let [{:keys [status body]} (http/send-json! {:method method
+                                                      :url url
+                                                      :headers (bot-headers)
+                                                      :payload payload
+                                                      :timeout-secs timeout-secs})]
+          (when (ok-status? status)
+            body))
         (catch Exception _ nil)))))
+
+(defn- valid-post-args? [target-channel message]
+  (and (some? (http/blank->nil target-channel))
+       (some? (http/blank->nil message))))
+
+(defn post-message!
+  ([target-channel message]
+   (post-message! target-channel message nil))
+  ([target-channel message props]
+   (when (valid-post-args? target-channel message)
+     (let [payload (cond-> {:channel_id target-channel
+                            :message message}
+                     (map? props) (assoc :props props))]
+       (send-json-best-effort! "POST" "/api/v4/posts" payload)))))
 
 (defn- note-action [action-id label style note-id]
   {:id action-id
@@ -215,7 +171,7 @@
     (send-json-best-effort! "POST" "/api/v4/posts" (voice-mirror-payload turn))))
 
 (defn- safe-post-id [post-id]
-  (when-let [trimmed (some-> post-id str str/trim not-empty)]
+  (when-let [trimmed (http/blank->nil post-id)]
     (when (and (re-matches #"[A-Za-z0-9._:-]+" trimmed)
                (not (str/includes? trimmed "..")))
       trimmed)))
@@ -230,3 +186,7 @@
       {:id safe-id
        :message message
        :props {:attachments [{:text status-text :actions []}]}}))))
+
+(defn register-subscribers! []
+  (events/subscribe! :knowledge/note-proposed ::mm-note-proposal post-note-proposal!)
+  (events/subscribe! :voice/turn-completed ::mm-voice-mirror mirror-voice-turn!))

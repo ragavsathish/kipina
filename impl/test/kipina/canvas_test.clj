@@ -4,8 +4,7 @@
             [clojure.test :refer [deftest is testing]]
             [kipina.db :as db]
             [kipina.server :as server])
-  (:import [java.io ByteArrayInputStream File]
-           [java.sql DriverManager]))
+  (:import [java.io ByteArrayInputStream File]))
 
 (defn- req
   ([method uri headers body-bytes]
@@ -38,25 +37,13 @@
 
 (defn- with-canvas-db [f]
   (let [tmp (File/createTempFile "kipina-canvas-test-" ".sqlite")
-        prev-conn @db/conn]
+        prev-ds @db/datasource]
     (try
-      (let [c (DriverManager/getConnection (str "jdbc:sqlite:" (.getAbsolutePath tmp)))]
-        (reset! db/conn c)
-        (doseq [sql ["CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,owner TEXT,title TEXT)"
-                     "CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT,role TEXT,content TEXT,modality TEXT DEFAULT 'text')"
-                     "CREATE TABLE IF NOT EXISTS knowledge_notes(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL,summary TEXT NOT NULL,topics TEXT NOT NULL,person TEXT,source_conversation_id TEXT,status TEXT NOT NULL DEFAULT 'proposed',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
-                     "CREATE TABLE IF NOT EXISTS canvases(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,conversation_id TEXT,modality TEXT NOT NULL,resource_uri TEXT NOT NULL,title TEXT NOT NULL,current_version INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
-                     "CREATE TABLE IF NOT EXISTS canvas_versions(id INTEGER PRIMARY KEY AUTOINCREMENT,canvas_id TEXT NOT NULL,version INTEGER NOT NULL,content TEXT NOT NULL,summary TEXT,created_at TEXT NOT NULL,UNIQUE(canvas_id,version))"
-                     "CREATE TABLE IF NOT EXISTS domain_events(id INTEGER PRIMARY KEY AUTOINCREMENT,owner_id TEXT NOT NULL,aggregate_id TEXT NOT NULL,event_type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL)"]]
-          (with-open [st (.createStatement c)] (.execute st sql)))
-        (db/ensure-knowledge-note-columns! c)
-        (db/ensure-knowledge-note-columns! c)
-        (try
-          (f)
-          (finally
-            (.close c)
-            (reset! db/conn prev-conn))))
+      (let [ds (db/init-path! (.getAbsolutePath tmp))]
+        (db/ensure-knowledge-note-columns! ds)
+        (f))
       (finally
+        (reset! db/datasource prev-ds)
         (.delete tmp)))))
 
 (defn- create-conv! [owner title]

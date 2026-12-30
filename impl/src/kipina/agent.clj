@@ -1,9 +1,6 @@
 (ns kipina.agent
-  (:require [cheshire.core :as json]
-            [clojure.string :as str])
-  (:import [java.net URI]
-           [java.net.http HttpClient HttpClient$Version HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
-           [java.time Duration]))
+  (:require [clojure.string :as str]
+            [kipina.http :as http]))
 
 (def ^:dynamic *agent-url* nil)
 (def ^:dynamic *agent-token* nil)
@@ -11,7 +8,6 @@
 (def ^:private runtime-name "pi")
 (def ^:private allowed-presentation-modalities #{"diagram" "slides" "canvas"})
 (def ^:private max-model-chars 120)
-(def ^:private connect-timeout-secs 3)
 (def ^:private health-timeout-secs 3)
 (def ^:private turn-timeout-secs 60)
 (def ^:private unavailable-message "Pi agent runtime is unavailable.")
@@ -27,32 +23,12 @@
 (defn configured? []
   (not (str/blank? (env-agent-url))))
 
-(defn- base-url []
-  (str/replace (str/trim (env-agent-url)) #"/+$" ""))
-
 (defn- endpoint-url [path]
-  (str (base-url) path))
+  (str (str/replace (str/trim (env-agent-url)) #"/+$" "") path))
 
-(defn- apply-auth-header [builder]
-  (let [token (env-agent-token)]
-    (when (and token (not (str/blank? token)))
-      (.header builder "X-Pi-Agent-Token" token))
-    builder))
-
-(defn- http-client [connect-secs]
-  (-> (HttpClient/newBuilder)
-      (.version HttpClient$Version/HTTP_1_1)
-      (.connectTimeout (Duration/ofSeconds connect-secs))
-      (.build)))
-
-(defn- send-request [req connect-secs]
-  (.send (http-client connect-secs) req (HttpResponse$BodyHandlers/ofString)))
-
-(defn- parse-json-map [body]
-  (try
-    (let [parsed (json/parse-string (or body "") true)]
-      (when (map? parsed) parsed))
-    (catch Exception _ nil)))
+(defn- auth-headers []
+  (when-let [token (http/blank->nil (env-agent-token))]
+    {"X-Pi-Agent-Token" token}))
 
 (defn- contains-token? [text]
   (let [token (env-agent-token)]
@@ -107,32 +83,14 @@
      (contains? parsed :ok) (:ok parsed)
      :else false)))
 
-(defn- get-request [path timeout-secs]
-  (-> (HttpRequest/newBuilder (URI/create (endpoint-url path)))
-      (.timeout (Duration/ofSeconds timeout-secs))
-      (.GET)
-      (apply-auth-header)
-      (.build)))
-
-(defn- post-json-request [path payload timeout-secs]
-  (let [body (json/generate-string payload)]
-    (-> (HttpRequest/newBuilder (URI/create (endpoint-url path)))
-        (.timeout (Duration/ofSeconds timeout-secs))
-        (.header "Content-Type" "application/json")
-        (.POST (HttpRequest$BodyPublishers/ofString body))
-        (apply-auth-header)
-        (.build))))
-
 (defn- fetch-health []
   (try
-    (let [res (send-request (get-request "/health" health-timeout-secs) health-timeout-secs)
-          status-code (.statusCode res)
-          parsed (when (<= 200 status-code 299) (parse-json-map (.body res)))]
-      (if parsed
+    (let [{:keys [status body]} (http/get-json! (endpoint-url "/health") (auth-headers) health-timeout-secs)]
+      (if (and (<= 200 status 299) body)
         {:configured true
          :runtime runtime-name
-         :ready (health-ready? parsed)
-         :model (sanitize-model (:model parsed))}
+         :ready (health-ready? body)
+         :model (sanitize-model (:model body))}
         {:configured true :runtime runtime-name :ready false :model nil}))
     (catch Exception _
       {:configured true :runtime runtime-name :ready false :model nil})))
@@ -154,13 +112,7 @@
    :modality modality
    :history (vec (or history []))
    :message message
-   :contextId (when (and (string? contextId) (not (str/blank? contextId)))
-                contextId)})
-
-(defn- trimmed-nonblank [value]
-  (when (string? value)
-    (let [trimmed (str/trim value)]
-      (when-not (str/blank? trimmed) trimmed))))
+   :contextId (http/blank->nil contextId)})
 
 (defn- normalize-presentation-modality [value]
   (when (or (string? value) (keyword? value))
@@ -171,12 +123,10 @@
 (defn- sanitize-presentation [raw]
   (when (map? raw)
     (let [modality (normalize-presentation-modality (:modality raw))
-          title (trimmed-nonblank (:title raw))
-          content (trimmed-nonblank (:content raw))]
+          title (when (string? (:title raw)) (http/blank->nil (:title raw)))
+          content (when (string? (:content raw)) (http/blank->nil (:content raw)))]
       (when (and modality title content)
-        {:modality modality
-         :title title
-         :content content}))))
+        {:modality modality :title title :content content}))))
 
 (defn- parse-turn-success [parsed]
   (let [reply-text (:reply parsed)
@@ -196,11 +146,12 @@
   (if-not (configured?)
     (unavailable-result)
     (try
-      (let [req (post-json-request "/api/turn" (turn-payload turn) turn-timeout-secs)
-            res (send-request req connect-timeout-secs)
-            status-code (.statusCode res)
-            parsed (when (<= 200 status-code 299) (parse-json-map (.body res)))]
-        (or (when parsed (parse-turn-success parsed))
+      (let [{:keys [status body]} (http/post-json! (endpoint-url "/api/turn")
+                                                   (auth-headers)
+                                                   (turn-payload turn)
+                                                   turn-timeout-secs)]
+        (or (when (and (<= 200 status 299) body)
+              (parse-turn-success body))
             (unavailable-result)))
       (catch Exception _
         (unavailable-result)))))

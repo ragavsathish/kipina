@@ -1,7 +1,9 @@
 (ns kipina.canvas
   (:require [cheshire.core :as json]
             [clojure.string :as str]
-            [kipina.db :as db])
+            [kipina.db :as db]
+            [kipina.events :as events]
+            [kipina.http :as http])
   (:import [java.time Instant]
            [java.util UUID]))
 
@@ -17,15 +19,6 @@
 (defn- trim-text [value]
   (str/trim (str (or value ""))))
 
-(defn- blank->nil [value]
-  (let [s (trim-text value)]
-    (when-not (str/blank? s) s)))
-
-(defn- parse-payload [raw]
-  (try
-    (json/parse-string (or raw "{}") true)
-    (catch Exception _ {})))
-
 (defn- format-version [row]
   {:version (:version row)
    :content (:content row)
@@ -36,7 +29,7 @@
   {:id (:id row)
    :eventType (:event_type row)
    :createdAt (:created_at row)
-   :payload (parse-payload (:payload row))})
+   :payload (or (http/parse-json-map (:payload row)) {})})
 
 (defn- owned-canvas [owner id]
   (first (db/query "SELECT * FROM canvases WHERE id=? AND owner_id=?" id owner)))
@@ -78,12 +71,12 @@
 (defn- canvas-detail [owner row]
   (let [id (:id row)
         versions (canvas-versions id)
-        events (canvas-events owner id)
+        evts (canvas-events owner id)
         latest (:content (last versions))]
     (assoc (canvas-summary row)
            :content latest
            :versions versions
-           :events events)))
+           :events evts)))
 
 (defn- not-found-error [id]
   {:status 404
@@ -93,9 +86,9 @@
   (let [modality (trim-text (:modality payload))
         title (trim-text (:title payload))
         content (trim-text (:content payload))
-        conv-id (or (blank->nil (:conversationId payload))
-                    (blank->nil (:sourceConversationId payload)))
-        summary (or (blank->nil (:summary payload)) "Initial transform")]
+        conv-id (or (http/blank->nil (:conversationId payload))
+                    (http/blank->nil (:sourceConversationId payload)))
+        summary (or (http/blank->nil (:summary payload)) "Initial transform")]
     (cond
       (not (contains? modality-uris modality))
       {:status 400
@@ -141,10 +134,11 @@
             now (now-iso)]
         (db/with-transaction
           (fn [] (insert-canvas-created! {:owner owner :id id :spec spec :now now})))
-        (let [row (owned-canvas owner id)
+        (let [detail (canvas-detail owner (owned-canvas owner id))
               msg (str "Created " (:modality spec) " canvas " id " at version 1.")]
+          (events/publish! :canvas/created detail)
           {:status 201
-           :body (assoc (canvas-detail owner row) :message msg)})))))
+           :body (assoc detail :message msg)})))))
 
 (defn list-canvases [owner]
   (let [rows (db/query "SELECT * FROM canvases WHERE owner_id=? ORDER BY created_at DESC, rowid DESC" owner)]
@@ -174,7 +168,7 @@
 
 (defn save-edit! [owner id payload]
   (let [content (trim-text (:content payload))
-        summary (blank->nil (:summary payload))]
+        summary (http/blank->nil (:summary payload))]
     (cond
       (nil? (owned-canvas owner id))
       (not-found-error id)
@@ -185,16 +179,14 @@
       (let [now (now-iso)
             next-ver (db/with-transaction
                        (fn [] (insert-version! {:owner owner :id id :content content :summary summary :now now})))
-            msg (str "Saved canvas " id " version " next-ver ".")]
+            body (assoc (canvas-detail owner (owned-canvas owner id))
+                        :version next-ver
+                        :content content
+                        :summary summary
+                        :message (str "Saved canvas " id " version " next-ver "."))]
+        (events/publish! :canvas/updated body)
         {:status 201
-         :body {:id id
-                :canvasId id
-                :version next-ver
-                :content content
-                :summary summary
-                :versions (canvas-versions id)
-                :events (canvas-events owner id)
-                :message msg}}))))
+         :body (select-keys body [:id :canvasId :version :content :summary :versions :events :message])}))))
 
 (defn- insert-promotion! [{:keys [owner canvas note-id title summary now]}]
   (let [canvas-id (:id canvas)

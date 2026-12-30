@@ -29,18 +29,22 @@
 (defn- perform-task! [t state]
   (let [id (:id t)]
     (when (mark-running! id state)
-      (when (str/includes? (or (:instruction t) "") "Slow")
-        (Thread/sleep 1000))
       (when-not (:cancelled? @state)
         (let [result (acp/run! id (:instruction t) state)]
           (complete-task! id state result))))))
+
+(defn- safe-failure-message [err]
+  (let [msg (some-> err .getMessage str/trim)]
+    (if (or (str/blank? msg) (re-find #"(?i)(sqlite|exception|stack|[/\\])" msg))
+      "Task execution failed."
+      msg)))
 
 (defn- fail-task! [id state err]
   (locking (:lock @state)
     (when-not (or (:cancelled? @state)
                   (= "cancelled" (:status (task id (:owner @state)))))
       (when (= 1 (db/exec! "UPDATE tasks SET status='failed' WHERE id=? AND status IN ('accepted','running')" id))
-        (db/audit! id "failed" {:error (.getMessage err)})))))
+        (db/audit! id "failed" {:error (safe-failure-message err)})))))
 
 (defn execute! [t state]
   (try
@@ -64,9 +68,9 @@
 (defn- valid-input-response [req ws instr]
   (cond
     (or (empty? req) (empty? ws) (empty? instr) (> (count instr) 4000))
-    {:status 400 :body {:error "Invalid task input"}}
+    {:status 400 :body {:error "Invalid task input. Provide a nonempty requestId, workspace (\"main\"), and instruction up to 4000 characters."}}
     (not= ws "main")
-    {:status 400 :body {:error (str "Workspace " ws " is not eligible for task admission.")}}
+    {:status 400 :body {:error (str "Workspace " ws " is not eligible for task admission. Use workspace \"main\".")}}
     :else nil))
 
 (defn- existing-response [existing req ws instr]
@@ -100,11 +104,15 @@
         (existing-response existing req ws instr)
         (create-task! owner req ws instr)))))
 
+(def ^:private terminal-cancel-messages
+  {"cancelled" "Task was already cancelled and cannot be cancelled again."
+   "failed" "Task has already failed and cannot be cancelled."})
+
 (defn- apply-cancel! [t state]
   (let [id (:id t)]
     (locking (:lock @state)
       (if (:cancelled? @state)
-        {:status 409 :body {:error "Task already cancelled"}}
+        {:status 409 :body {:error "Task was already cancelled and cannot be cancelled again."}}
         (do
           (swap! state assoc :cancelled? true)
           (acp/kill! (:proc @state))
@@ -112,9 +120,10 @@
             (do
               (db/audit! id "cancelled" {})
               {:status 200 :body (task id (:owner t))})
-            {:status 409 :body {:error "Task already completed"}}))))))
+            {:status 409 :body {:error "Task has already completed and cannot be cancelled."}}))))))
 
 (defn cancel! [t]
   (if-let [state (get @workers (:id t))]
     (apply-cancel! t state)
-    {:status 409 :body {:error "Task already completed"}}))
+    {:status 409
+     :body {:error (get terminal-cancel-messages (:status t) "Task has already completed and cannot be cancelled.")}}))

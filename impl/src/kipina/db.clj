@@ -1,15 +1,18 @@
 (ns kipina.db
-  (:require [cheshire.core :as json])
-  (:import [java.sql Connection DriverManager]))
+  (:require [cheshire.core :as json]
+            [next.jdbc :as jdbc]
+            [next.jdbc.result-set :as rs])
+  (:import [org.sqlite SQLiteConfig$JournalMode SQLiteConfig$SynchronousMode SQLiteDataSource]))
 
-(defonce conn (atom nil))
+(defonce datasource (atom nil))
+(def ^:dynamic *connectable* nil)
+
+(def ^:private query-opts {:builder-fn rs/as-unqualified-lower-maps})
 
 (def ^:private schema-statements
-  ["PRAGMA journal_mode=WAL"
-   "PRAGMA busy_timeout=5000"
-   "CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,owner TEXT,title TEXT)"
+  ["CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,owner TEXT,title TEXT)"
    "CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT,role TEXT,content TEXT,modality TEXT DEFAULT 'text')"
-   "CREATE TABLE IF NOT EXISTS voice_sessions(id TEXT PRIMARY KEY,owner TEXT,conversation_id TEXT,context_id TEXT,input_filter TEXT DEFAULT 'voxlock',started_at_ms INTEGER DEFAULT 0,state TEXT,stop_reason TEXT,offer_token TEXT)"
+   "CREATE TABLE IF NOT EXISTS voice_sessions(id TEXT PRIMARY KEY,owner TEXT,conversation_id TEXT,context_id TEXT,input_filter TEXT DEFAULT 'voxlock',started_at_ms INTEGER DEFAULT 0,state TEXT,stop_reason TEXT)"
    "CREATE TABLE IF NOT EXISTS audio_diagnostics(id TEXT PRIMARY KEY,owner TEXT NOT NULL,voice_session_id TEXT NOT NULL,input_filter TEXT NOT NULL,duration_ms INTEGER NOT NULL,dropped_chunks INTEGER NOT NULL,latency_ms REAL,suppression_db REAL,created_at INTEGER NOT NULL)"
    "CREATE INDEX IF NOT EXISTS idx_audio_diagnostics_owner_created ON audio_diagnostics(owner, created_at DESC)"
    "CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,owner TEXT,request_id TEXT,workspace TEXT,instruction TEXT,status TEXT,UNIQUE(owner,request_id))"
@@ -20,7 +23,11 @@
    "CREATE TABLE IF NOT EXISTS canvas_versions(id INTEGER PRIMARY KEY AUTOINCREMENT,canvas_id TEXT NOT NULL,version INTEGER NOT NULL,content TEXT NOT NULL,summary TEXT,created_at TEXT NOT NULL,UNIQUE(canvas_id,version))"
    "CREATE INDEX IF NOT EXISTS idx_canvas_versions_canvas_ver ON canvas_versions(canvas_id, version)"
    "CREATE TABLE IF NOT EXISTS domain_events(id INTEGER PRIMARY KEY AUTOINCREMENT,owner_id TEXT NOT NULL,aggregate_id TEXT NOT NULL,event_type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL)"
-   "CREATE INDEX IF NOT EXISTS idx_domain_events_owner_agg ON domain_events(owner_id, aggregate_id, id)"])
+   "CREATE INDEX IF NOT EXISTS idx_domain_events_owner_agg ON domain_events(owner_id, aggregate_id, id)"
+   "CREATE TABLE IF NOT EXISTS whatsapp_routes(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,jid TEXT NOT NULL,mattermost_channel_id TEXT NOT NULL,channel_slug TEXT,inbound INTEGER NOT NULL DEFAULT 1,outbound_mode TEXT NOT NULL DEFAULT 'approval_required',created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(owner_id,jid))"
+   "CREATE INDEX IF NOT EXISTS idx_whatsapp_routes_jid ON whatsapp_routes(jid)"
+   "CREATE TABLE IF NOT EXISTS whatsapp_drafts(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,route_id TEXT NOT NULL,jid TEXT NOT NULL,mattermost_channel_id TEXT NOT NULL,mattermost_post_id TEXT,text TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending_approval',external_message_id TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
+   "CREATE INDEX IF NOT EXISTS idx_whatsapp_drafts_owner ON whatsapp_drafts(owner_id, created_at DESC)"])
 
 (def ^:private voice-session-migrations
   [["input_filter" "TEXT DEFAULT 'voxlock'"]
@@ -29,81 +36,59 @@
 (def ^:private knowledge-note-migrations
   [["source_canvas_id" "TEXT"]])
 
-(defn- row-map [rs meta col-count]
-  (into {}
-        (for [i (range 1 (inc col-count))]
-          [(keyword (.getColumnLabel meta i)) (.getObject rs i)])))
+(defn make-datasource [path]
+  (let [ds (SQLiteDataSource.)]
+    (.setUrl ds (str "jdbc:sqlite:" path))
+    (doto (.getConfig ds)
+      (.setJournalMode SQLiteConfig$JournalMode/WAL)
+      (.setBusyTimeout 5000)
+      (.setSynchronous SQLiteConfig$SynchronousMode/FULL))
+    ds))
 
-(defn result-rows [rs]
-  (let [meta (.getMetaData rs)
-        col-count (.getColumnCount meta)]
-    (loop [out []]
-      (if (.next rs)
-        (recur (conj out (row-map rs meta col-count)))
-        out))))
+(defn- connectable []
+  (or *connectable* @datasource))
 
-(defn- execute-sql! [^Connection c sql]
-  (with-open [st (.createStatement c)]
-    (.execute st sql)))
+(defn- existing-columns [ds table-name]
+  (let [rows (jdbc/execute! ds [(str "PRAGMA table_info(" table-name ")")] query-opts)]
+    (set (map :name rows))))
 
-(defn- existing-columns [^Connection c table-name]
-  (with-open [st (.createStatement c)
-              rs (.executeQuery st (str "PRAGMA table_info(" table-name ")"))]
-    (set (map :name (result-rows rs)))))
-
-(defn- ensure-columns! [^Connection c table-name migrations]
-  (let [cols (existing-columns c table-name)]
+(defn- ensure-columns! [ds table-name migrations]
+  (let [cols (existing-columns ds table-name)]
     (doseq [[col ddl] migrations
             :when (not (contains? cols col))]
-      (execute-sql! c (str "ALTER TABLE " table-name " ADD COLUMN " col " " ddl)))))
+      (jdbc/execute! ds [(str "ALTER TABLE " table-name " ADD COLUMN " col " " ddl)]))))
 
-(defn- ensure-voice-session-columns! [^Connection c]
-  (ensure-columns! c "voice_sessions" voice-session-migrations))
+(defn ensure-voice-session-columns! [ds]
+  (ensure-columns! ds "voice_sessions" voice-session-migrations))
 
-(defn ensure-knowledge-note-columns! [^Connection c]
-  (ensure-columns! c "knowledge_notes" knowledge-note-migrations))
+(defn ensure-knowledge-note-columns! [ds]
+  (ensure-columns! ds "knowledge_notes" knowledge-note-migrations))
+
+(defn init-path! [path]
+  (let [ds (make-datasource path)]
+    (reset! datasource ds)
+    (doseq [sql schema-statements]
+      (jdbc/execute! ds [sql]))
+    (ensure-voice-session-columns! ds)
+    (ensure-knowledge-note-columns! ds)
+    ds))
 
 (defn init! []
-  (let [path (or (System/getenv "KIPINA_DB_PATH") "kipina.sqlite")
-        c (DriverManager/getConnection (str "jdbc:sqlite:" path))]
-    (reset! conn c)
-    (doseq [sql schema-statements]
-      (execute-sql! c sql))
-    (ensure-voice-session-columns! c)
-    (ensure-knowledge-note-columns! c)
-    c))
+  (init-path! (or (System/getenv "KIPINA_DB_PATH") "kipina.sqlite")))
 
 (defn with-transaction [f]
-  (let [^Connection c @conn]
-    (locking c
-      (let [prev-auto (.getAutoCommit c)]
-        (.setAutoCommit c false)
-        (try
-          (let [res (f)]
-            (.commit c)
-            res)
-          (catch Throwable t
-            (try (.rollback c) (catch Throwable _ nil))
-            (throw t))
-          (finally
-            (.setAutoCommit c prev-auto)))))))
+  (if *connectable*
+    (f)
+    (jdbc/with-transaction [tx @datasource]
+      (binding [*connectable* tx]
+        (f)))))
 
 (defn query [sql & args]
-  (let [c @conn]
-    (locking c
-      (with-open [stmt (.prepareStatement c sql)]
-        (doseq [[i v] (map-indexed vector args)]
-          (.setObject stmt (inc i) v))
-        (with-open [rs (.executeQuery stmt)]
-          (result-rows rs))))))
+  (vec (jdbc/execute! (connectable) (into [sql] args) query-opts)))
 
 (defn exec! [sql & args]
-  (let [c @conn]
-    (locking c
-      (with-open [stmt (.prepareStatement c sql)]
-        (doseq [[i v] (map-indexed vector args)]
-          (.setObject stmt (inc i) v))
-        (.executeUpdate stmt)))))
+  (let [res (jdbc/execute! (connectable) (into [sql] args))]
+    (long (or (:next.jdbc/update-count (first res)) 0))))
 
 (defn recent-turns [conversation-id limit]
   (->> (query "SELECT role,content FROM turns WHERE conversation_id=? ORDER BY id DESC LIMIT ?"

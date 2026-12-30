@@ -1,6 +1,7 @@
 (ns kipina.mcp-apps
   (:require [clojure.java.io :as io]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [kipina.http :as http]))
 
 (def ^:private csp-header
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;")
@@ -69,26 +70,13 @@
   {:status 200
    :body {:apps app-catalog}})
 
-(defn- query-uri-param [request]
-  (or (get-in request [:query-params "uri"])
-      (get-in request [:query-params :uri])
-      (some (fn [part]
-              (let [[k v] (str/split part #"=" 2)]
-                (when (= "uri" k)
-                  (java.net.URLDecoder/decode (or v "") "UTF-8"))))
-            (str/split (or (:query-string request) "") #"&"))))
-
 (defn resource [request]
-  (let [uri (str/trim (str (or (query-uri-param request) "")))]
+  (let [uri (str/trim (str (or (http/query-param request "uri") "")))]
     (cond
       (not (str/starts-with? uri "ui://"))
-      {:status 400
-       :headers {"Content-Type" "application/json"}
-       :body {:error "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."}}
+      (http/json-response 400 {:error "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."})
       (not (contains? app-by-uri uri))
-      {:status 404
-       :headers {"Content-Type" "application/json"}
-       :body {:error (str "MCP App resource " uri " was not found. Inspect GET /api/mcp-apps for available URIs.")}}
+      (http/json-response 404 {:error (str "MCP App resource " uri " was not found. Inspect GET /api/mcp-apps for available URIs.")})
       :else
       {:status 200
        :headers {"Content-Type" "text/html; charset=utf-8"

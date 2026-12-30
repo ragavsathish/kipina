@@ -10,8 +10,7 @@
            [java.io ByteArrayInputStream File]
            [java.net InetSocketAddress]
            [java.nio.file Files]
-           [java.nio.file.attribute FileAttribute]
-           [java.sql DriverManager]))
+           [java.nio.file.attribute FileAttribute]))
 
 (def ^:private test-token "pi-agent-test-secret-token")
 
@@ -56,25 +55,12 @@
 
 (defn- with-temp-db [f]
   (let [tmp (File/createTempFile "kipina-agent-test-" ".sqlite")
-        prev-conn @db/conn]
+        prev-ds @db/datasource]
     (try
-      (let [c (DriverManager/getConnection (str "jdbc:sqlite:" (.getAbsolutePath tmp)))]
-        (reset! db/conn c)
-        (doseq [sql ["CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,owner TEXT,title TEXT)"
-                     "CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT,role TEXT,content TEXT,modality TEXT DEFAULT 'text')"
-                     "CREATE TABLE IF NOT EXISTS voice_sessions(id TEXT PRIMARY KEY,owner TEXT,conversation_id TEXT,context_id TEXT,input_filter TEXT DEFAULT 'voxlock',started_at_ms INTEGER DEFAULT 0,state TEXT,stop_reason TEXT,offer_token TEXT)"
-                     "CREATE TABLE IF NOT EXISTS audio_diagnostics(id TEXT PRIMARY KEY,owner TEXT NOT NULL,voice_session_id TEXT NOT NULL,input_filter TEXT NOT NULL,duration_ms INTEGER NOT NULL,dropped_chunks INTEGER NOT NULL,latency_ms REAL,suppression_db REAL,created_at INTEGER NOT NULL)"
-                     "CREATE TABLE IF NOT EXISTS knowledge_notes(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL,summary TEXT NOT NULL,topics TEXT NOT NULL,person TEXT,source_conversation_id TEXT,source_canvas_id TEXT,status TEXT NOT NULL DEFAULT 'proposed',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
-                     "CREATE TABLE IF NOT EXISTS canvases(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,conversation_id TEXT,modality TEXT NOT NULL,resource_uri TEXT NOT NULL,title TEXT NOT NULL,current_version INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
-                     "CREATE TABLE IF NOT EXISTS canvas_versions(id INTEGER PRIMARY KEY AUTOINCREMENT,canvas_id TEXT NOT NULL,version INTEGER NOT NULL,content TEXT NOT NULL,summary TEXT,created_at TEXT NOT NULL,UNIQUE(canvas_id,version))"
-                     "CREATE TABLE IF NOT EXISTS domain_events(id INTEGER PRIMARY KEY AUTOINCREMENT,owner_id TEXT NOT NULL,aggregate_id TEXT NOT NULL,event_type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL)"]]
-          (with-open [st (.createStatement c)] (.execute st sql)))
-        (try
-          (f)
-          (finally
-            (.close c)
-            (reset! db/conn prev-conn))))
+      (db/init-path! (.getAbsolutePath tmp))
+      (f)
       (finally
+        (reset! db/datasource prev-ds)
         (.delete tmp)))))
 
 (defn- with-fake-agent [handler-fn f]

@@ -40,31 +40,12 @@
 
 (defn- with-temp-db [f]
   (let [tmp (File/createTempFile "kipina-test-" ".sqlite")
-        prev @db/conn
-        _ (System/setProperty "test.db" (.getAbsolutePath tmp))]
+        prev-ds @db/datasource]
     (try
-      (let [conn (java.sql.DriverManager/getConnection (str "jdbc:sqlite:" (.getAbsolutePath tmp)))]
-        (.close conn))
-      (let [old-conn prev]
-        (reset! db/conn (java.sql.DriverManager/getConnection (str "jdbc:sqlite:" (.getAbsolutePath tmp))))
-        (doseq [s ["CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,owner TEXT,title TEXT)"
-                   "CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT,role TEXT,content TEXT,modality TEXT DEFAULT 'text')"
-                   "CREATE TABLE IF NOT EXISTS voice_sessions(id TEXT PRIMARY KEY,owner TEXT,conversation_id TEXT,context_id TEXT,state TEXT,stop_reason TEXT,offer_token TEXT)"
-                   "CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,owner TEXT,request_id TEXT,workspace TEXT,instruction TEXT,status TEXT,UNIQUE(owner,request_id))"
-                   "CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,task_id TEXT,phase TEXT,data TEXT)"
-                   "CREATE TABLE IF NOT EXISTS knowledge_notes(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL,summary TEXT NOT NULL,topics TEXT NOT NULL,person TEXT,source_conversation_id TEXT,status TEXT NOT NULL DEFAULT 'proposed',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"]]
-          (with-open [st (.createStatement @db/conn)] (.execute st s)))
-        (let [ensure-cols! (resolve 'kipina.db/ensure-voice-session-columns!)]
-          (with-open [st (.createStatement @db/conn)]
-            (.execute st "CREATE TABLE IF NOT EXISTS audio_diagnostics(id TEXT PRIMARY KEY,owner TEXT NOT NULL,voice_session_id TEXT NOT NULL,input_filter TEXT NOT NULL,duration_ms INTEGER NOT NULL,dropped_chunks INTEGER NOT NULL,latency_ms REAL,suppression_db REAL,created_at INTEGER NOT NULL)"))
-          (ensure-cols! @db/conn))
-        (try
-          (f)
-          (finally
-            (.close @db/conn)
-            (reset! db/conn old-conn))))
+      (db/init-path! (.getAbsolutePath tmp))
+      (f)
       (finally
-        (System/clearProperty "test.db")
+        (reset! db/datasource prev-ds)
         (.delete tmp)))))
 
 (defn- with-fake-sidecar [handler-fn f]

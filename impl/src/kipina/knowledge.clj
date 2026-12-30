@@ -2,7 +2,7 @@
   (:require [cheshire.core :as json]
             [clojure.string :as str]
             [kipina.db :as db]
-            [kipina.mattermost :as mattermost])
+            [kipina.events :as events])
   (:import [java.util UUID]))
 
 (defn- topics [value]
@@ -26,7 +26,7 @@
         (db/exec! "INSERT INTO knowledge_notes(id,owner_id,title,summary,topics,person,source_conversation_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'proposed',?,?)"
                   id owner title summary (json/generate-string tags) (:person payload) (:conversationId payload) now now)
         (let [created (note (first (db/query "SELECT * FROM knowledge_notes WHERE id=?" id)))]
-          (mattermost/post-note-proposal! created)
+          (events/publish! :knowledge/note-proposed created)
           {:status 201 :body created})))))
 
 (defn- includes-query? [note query]
