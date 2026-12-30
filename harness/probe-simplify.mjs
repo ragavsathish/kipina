@@ -258,13 +258,11 @@ with sync_playwright() as p:
     for kind, (title, content) in SAMPLES.items():
         page.set_content(html, wait_until="domcontentloaded")
         page.evaluate("""([title, content]) => {
-            window.dispatchEvent(new MessageEvent("message", {
-                data: {
-                    jsonrpc: "2.0",
-                    method: "ui/notifications/tool-result",
-                    params: { structuredContent: { title, modality: "diagram", content } }
-                }
-            }));
+            window.postMessage({
+                jsonrpc: "2.0",
+                method: "ui/notifications/tool-result",
+                params: { structuredContent: { title, modality: "diagram", content } }
+            }, "*");
         }""", [title, content])
         page.wait_for_timeout(150)
         info = page.evaluate("""() => {

@@ -264,9 +264,11 @@ def check_canvas_library(browser, w, h):
     ctx.close()
 
 def check_active_dock(browser):
-    with urllib.request.urlopen(f"{BASE}/assets/voice.js", timeout=10) as r:
-        vjs = r.read().decode("utf-8")
-    assert "Send turn now" not in vjs, "voice.js must remove Send turn now in favor of AWP Mute/Unmute"
+    vjs = ""
+    for asset in ("/assets/voice-state.js", "/assets/voice-io.js", "/assets/voice-view.js"):
+        with urllib.request.urlopen(f"{BASE}{asset}", timeout=10) as r:
+            vjs += r.read().decode("utf-8") + "\\n"
+    assert "Send turn now" not in vjs, "voice assets must remove Send turn now in favor of AWP Mute/Unmute"
     try:
         feats = api("GET", "/api/voice/features")
         if not feats.get("audioFilter", {}).get("ready"):
