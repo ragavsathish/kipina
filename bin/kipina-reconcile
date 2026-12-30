@@ -72,15 +72,31 @@ def upsert_env_file(path: Path, updates: dict[str, str]) -> bool:
     return True
 
 
+def resolve_env_path(root: Path) -> Path:
+    explicit = os.environ.get("KIPINA_ENV_FILE", "").strip()
+    if explicit:
+        return Path(explicit).expanduser()
+    external = Path.home() / ".config" / "kipina" / "kipina.env"
+    local_env = root / ".env"
+    if external.exists() or not local_env.exists():
+        return external
+    return local_env
+
+
+def _apply_overlay(base: dict[str, Any], overlay_path: Path) -> None:
+    if not overlay_path.exists():
+        return
+    overlay = json.loads(overlay_path.read_text(encoding="utf-8"))
+    base["channels"] = list(base.get("channels", [])) + list(overlay.get("channels", []))
+    base["whatsapp_routes"] = list(base.get("whatsapp_routes", [])) + list(
+        overlay.get("whatsapp_routes", [])
+    )
+
+
 def load_desired_config(root: Path) -> dict[str, Any]:
     base = json.loads((root / "config" / "mattermost.json").read_text(encoding="utf-8"))
-    overlay_path = root / "config" / "whatsapp-routes.local.json"
-    if overlay_path.exists():
-        overlay = json.loads(overlay_path.read_text(encoding="utf-8"))
-        base["channels"] = list(base.get("channels", [])) + list(overlay.get("channels", []))
-        base["whatsapp_routes"] = list(base.get("whatsapp_routes", [])) + list(
-            overlay.get("whatsapp_routes", [])
-        )
+    _apply_overlay(base, Path.home() / ".config" / "kipina" / "whatsapp-routes.local.json")
+    _apply_overlay(base, root / "config" / "whatsapp-routes.local.json")
     return base
 
 
@@ -431,13 +447,11 @@ def _dry_run_summary(desired: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _reload_core_if_needed(root: Path, env: dict[str, str], core_url: str, env_changed: bool) -> None:
-    if not env_changed:
-        return
+def _reload_core_if_needed(root: Path, env_path: Path, env: dict[str, str], core_url: str) -> None:
     profiles = ["--profile", "chat"]
     if env.get("KIPINA_WHATSAPP_URL"):
         profiles += ["--profile", "whatsapp"]
-    run_cmd(["docker", "compose", *profiles, "up", "-d", "kipina-core"], cwd=root)
+    run_cmd(["docker", "compose", "--env-file", str(env_path), *profiles, "up", "-d", "kipina-core"], cwd=root)
     wait_core_healthy(core_url)
 
 
@@ -446,7 +460,8 @@ def reconcile(root: Path, dry_run: bool) -> dict[str, Any]:
     if dry_run:
         return _dry_run_summary(desired)
 
-    env_path = root / ".env"
+    env_path = resolve_env_path(root)
+    env_path.parent.mkdir(parents=True, exist_ok=True)
     env = load_env_file(env_path)
     owner_email = env.get("KIPINA_MATTERMOST_DEFAULT_OWNER") or "owner@kipina.local"
     mm_container = os.environ.get("KIPINA_MM_CONTAINER", "kipina-mattermost-1")
@@ -470,12 +485,14 @@ def reconcile(root: Path, dry_run: bool) -> dict[str, Any]:
             "KIPINA_MATTERMOST_WEBHOOK_TOKEN": mm_res["webhook_tokens"],
         },
     )
-    _reload_core_if_needed(root, env, core_url, env_changed)
+    if env_changed:
+        _reload_core_if_needed(root, env_path, env, core_url)
 
     core = ApiClient(core_url, {"Tailscale-User-Login": owner_email})
     wa_created, wa_existing = ensure_whatsapp_routes(core, channels, desired.get("whatsapp_routes", []))
     return {
         "ok": True,
+        "env_file": str(env_path),
         "admin_user": admin_user,
         "admin_created": admin_created,
         "team": desired["team"]["name"],

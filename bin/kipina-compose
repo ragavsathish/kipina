@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run docker compose with Kipinä's external secret env file (~/.config/kipina/kipina.env)
+# so zero credentials ever live inside the git repository directory.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DEFAULT_ENV="${HOME}/.config/kipina/kipina.env"
+ENV_FILE="${KIPINA_ENV_FILE:-}"
+
+if [ -z "$ENV_FILE" ]; then
+  if [ -f "$DEFAULT_ENV" ] || [ ! -f "$ROOT/.env" ]; then
+    ENV_FILE="$DEFAULT_ENV"
+  else
+    ENV_FILE="$ROOT/.env"
+  fi
+fi
+
+if [ ! -f "$ENV_FILE" ]; then
+  echo "kipina-compose: missing env file $ENV_FILE (create it with mode 0600 or set KIPINA_ENV_FILE)" >&2
+  exit 1
+fi
+
+exec docker compose -f "$ROOT/docker-compose.yml" --env-file "$ENV_FILE" "$@"
