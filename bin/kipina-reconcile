@@ -436,6 +436,94 @@ def _reconcile_mattermost(
     }
 
 
+def tailscale_oauth_uid(email: str) -> str:
+    digest = hashlib.sha256(email.strip().lower().encode("utf-8")).digest()
+    return str(int.from_bytes(digest[:6], "big") or 1)
+
+
+def derive_kipina_public_url(env: dict[str, str]) -> str:
+    explicit = (env.get("KIPINA_PUBLIC_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    mm_url = (env.get("MATTERMOST_SITE_URL") or env.get("KIPINA_MATTERMOST_PUBLIC_URL") or "").strip()
+    parsed = urllib.parse.urlparse(mm_url)
+    if parsed.scheme and parsed.hostname:
+        return f"{parsed.scheme}://{parsed.hostname}"
+    return ""
+
+
+def _desired_gitlab_settings(
+    spec: dict[str, Any], auth_endpoint: str, client_id: str, client_secret: str
+) -> dict[str, Any]:
+    return {
+        "Enable": True,
+        "Id": client_id,
+        "Secret": client_secret,
+        "Scope": str(spec.get("scope") or "read_user"),
+        "AuthEndpoint": auth_endpoint,
+        "TokenEndpoint": str(spec.get("token_endpoint") or "http://kipina-core:8921/oauth/token"),
+        "UserAPIEndpoint": str(spec.get("user_api_endpoint") or "http://kipina-core:8921/api/v4/user"),
+        "DiscoveryEndpoint": "",
+        "ButtonText": str(spec.get("button_text") or "Tailscale"),
+        "ButtonColor": str(spec.get("button_color") or "#242424"),
+    }
+
+
+def _sync_gitlab_config(container: str, desired: dict[str, Any]) -> bool:
+    current = mmctl_json(container, "config", "get", "GitLabSettings") or {}
+    changed = False
+    for key, val in desired.items():
+        if current.get(key) != val:
+            raw = "true" if val is True else ("false" if val is False else str(val))
+            mmctl(container, "config", "set", f"GitLabSettings.{key}", raw)
+            changed = True
+    return changed
+
+
+def _link_admin_to_gitlab_sso(db_container: str, admin_user: str, uid: str) -> bool:
+    query = (
+        "UPDATE users SET authservice='gitlab', authdata=:'uid', emailverified=true "
+        "WHERE username=:'uname' AND (authservice='' OR (authservice='gitlab' AND COALESCE(authdata,'') <> :'uid'));"
+    )
+    out = run_cmd([
+        "docker", "exec", db_container, "sh", "-c",
+        'printf "%s\n" "$3" | psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v uname="$1" -v uid="$2" -f -',
+        "_", admin_user, uid, query,
+    ])
+    return "UPDATE 1" in out
+
+
+def _sso_endpoints(env: dict[str, str]) -> tuple[str, str] | None:
+    mm_site = (env.get("MATTERMOST_SITE_URL") or env.get("KIPINA_MATTERMOST_PUBLIC_URL") or "").strip().rstrip("/")
+    kipina_pub = derive_kipina_public_url(env)
+    return (mm_site, kipina_pub) if (mm_site and kipina_pub) else None
+
+
+def _sso_env_updates(mm_site: str, client_id: str, client_secret: str) -> dict[str, str]:
+    return {
+        "KIPINA_OAUTH_CLIENT_ID": client_id,
+        "KIPINA_OAUTH_CLIENT_SECRET": client_secret,
+        "KIPINA_OAUTH_REDIRECT_URI": f"{mm_site}/signup/gitlab/complete,{mm_site}/login/gitlab/complete",
+    }
+
+
+def ensure_tailscale_sso(
+    containers: tuple[str, str], env: dict[str, str], spec: dict[str, Any], owner: tuple[str, str]
+) -> tuple[dict[str, str], bool]:
+    endpoints = _sso_endpoints(env) if spec.get("enabled") else None
+    if not endpoints:
+        return {}, False
+    mm_site, kipina_pub = endpoints
+    mm_container, db_container = containers
+    owner_email, admin_user = owner
+    client_id = str(spec.get("client_id") or "kipina-tailscale")
+    client_secret = env.get("KIPINA_OAUTH_CLIENT_SECRET") or secrets.token_urlsafe(32)
+    settings = _desired_gitlab_settings(spec, f"{kipina_pub}/oauth/authorize", client_id, client_secret)
+    cfg_changed = _sync_gitlab_config(mm_container, settings)
+    user_linked = _link_admin_to_gitlab_sso(db_container, admin_user, tailscale_oauth_uid(owner_email))
+    return _sso_env_updates(mm_site, client_id, client_secret), (cfg_changed or user_linked)
+
+
 def _dry_run_summary(desired: dict[str, Any]) -> dict[str, Any]:
     return {
         "dry_run": True,
@@ -444,6 +532,7 @@ def _dry_run_summary(desired: dict[str, Any]) -> dict[str, Any]:
         "slash_commands": [c["trigger"] for c in desired["slash_commands"]],
         "outgoing_webhooks": [h["display_name"] for h in desired["outgoing_webhooks"]],
         "whatsapp_routes": len(desired.get("whatsapp_routes", [])),
+        "tailscale_sso": bool((desired.get("tailscale_sso") or {}).get("enabled")),
     }
 
 
@@ -465,6 +554,7 @@ def reconcile(root: Path, dry_run: bool) -> dict[str, Any]:
     env = load_env_file(env_path)
     owner_email = env.get("KIPINA_MATTERMOST_DEFAULT_OWNER") or "owner@kipina.local"
     mm_container = os.environ.get("KIPINA_MM_CONTAINER", "kipina-mattermost-1")
+    db_container = os.environ.get("KIPINA_MM_DB_CONTAINER", "kipina-mattermost-db-1")
     mm_url = os.environ.get("KIPINA_MM_LOCAL_URL", "http://127.0.0.1:8065")
     core_url = os.environ.get("KIPINA_CORE_LOCAL_URL", "http://127.0.0.1:8921")
 
@@ -476,6 +566,9 @@ def reconcile(root: Path, dry_run: bool) -> dict[str, Any]:
     finally:
         revoke_temp_token(mm_container, token_id)
 
+    sso_env, sso_updated = ensure_tailscale_sso(
+        (mm_container, db_container), env, desired.get("tailscale_sso") or {}, (owner_email, admin_user)
+    )
     channels = mm_res["channels"]
     env_changed = upsert_env_file(
         env_path,
@@ -483,6 +576,7 @@ def reconcile(root: Path, dry_run: bool) -> dict[str, Any]:
             "KIPINA_MATTERMOST_BOT_TOKEN": mm_res["bot_token"],
             "KIPINA_MATTERMOST_CHANNEL_ID": str(channels[desired["default_channel"]]["id"]),
             "KIPINA_MATTERMOST_WEBHOOK_TOKEN": mm_res["webhook_tokens"],
+            **sso_env,
         },
     )
     if env_changed:
@@ -502,6 +596,7 @@ def reconcile(root: Path, dry_run: bool) -> dict[str, Any]:
         "channels_created": mm_res["channels_created"],
         "slash_commands_created": mm_res["cmd_created"],
         "outgoing_webhooks_created": mm_res["hook_created"],
+        "tailscale_sso_updated": sso_updated,
         "env_updated": env_changed,
         "whatsapp_routes_created": wa_created,
         "whatsapp_routes_existing": wa_existing,

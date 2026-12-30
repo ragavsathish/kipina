@@ -54,5 +54,14 @@
       "inbound": true,
       "outbound_mode": "approval_required"
     }
-  ]
+  ],
+  "tailscale_sso": {
+    "enabled": true,
+    "client_id": "kipina-tailscale",
+    "scope": "read_user",
+    "button_text": "Tailscale",
+    "button_color": "#242424",
+    "token_endpoint": "http://kipina-core:8921/oauth/token",
+    "user_api_endpoint": "http://kipina-core:8921/api/v4/user"
+  }
 }

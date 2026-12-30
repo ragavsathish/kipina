@@ -35,6 +35,10 @@ services:
       # Optional Personal WhatsApp <-> Mattermost bridge (--profile whatsapp, ADR-019)
       KIPINA_WHATSAPP_URL: '${KIPINA_WHATSAPP_URL:-}'
       KIPINA_WHATSAPP_BRIDGE_SECRET: '${KIPINA_WHATSAPP_BRIDGE_SECRET:-}'
+      # Optional Tailscale -> Mattermost Team Edition GitLab OAuth2 SSO bridge (ADR-021)
+      KIPINA_OAUTH_CLIENT_ID: '${KIPINA_OAUTH_CLIENT_ID:-}'
+      KIPINA_OAUTH_CLIENT_SECRET: '${KIPINA_OAUTH_CLIENT_SECRET:-}'
+      KIPINA_OAUTH_REDIRECT_URI: '${KIPINA_OAUTH_REDIRECT_URI:-}'
     volumes:
       - kipina_data:/data
     read_only: true

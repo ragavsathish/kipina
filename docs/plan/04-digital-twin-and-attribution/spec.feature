@@ -85,4 +85,20 @@ Feature: Bi-temporal digital twin, human attribution lineage, and temporal catch
     When the Mattermost bridge delivers an authenticated "send" or "cancel" action for a pending draft to "POST /api/bridge/whatsapp/action"
     Then "send" delivers once via the sidecar, marks the draft "sent", updates the Mattermost post in place, and refuses repeat "send" attempts with HTTP 409 (preventing duplicate WhatsApp messages), while "cancel" marks the draft "cancelled" and updates the post in place with zero sidecar delivery
 
+  @item-04-010
+  Scenario: Owner signs into free Mattermost Team Edition via Tailscale SSO using Kipinä Core's GitLab-compatible OAuth2 bridge
+    Given Kipinä Core is configured with "KIPINA_OAUTH_CLIENT_ID", "KIPINA_OAUTH_CLIENT_SECRET", and allowlisted "KIPINA_OAUTH_REDIRECT_URI"
+    When an unauthenticated caller requests "GET /oauth/authorize" or calls "GET /api/v4/user" without a valid OAuth access token
+    Then Kipinä refuses with HTTP 401 and a clear user-facing error without issuing codes or disclosing secrets
+    When authenticated owner "alice@example.ts.net" (with "Tailscale-User-Name: Alice Example") requests "GET /oauth/authorize" with an untrusted "redirect_uri", wrong "client_id", or unsupported "response_type"
+    Then Kipinä refuses with HTTP 400 and never redirects to an untrusted URL
+    When authenticated owner "alice@example.ts.net" requests "GET /oauth/authorize" with valid "response_type=code", "client_id", allowlisted "redirect_uri", and "state"
+    Then Kipinä responds with HTTP 302 redirecting to "<redirect_uri>?code=<code>&state=<state>" with "Cache-Control: no-store"
+    When Mattermost exchanges the code via "POST /oauth/token" using "application/x-www-form-urlencoded" (or HTTP Basic) client credentials and matching "redirect_uri"
+    Then invalid client credentials are refused with HTTP 401, a mismatched "redirect_uri" is refused with HTTP 400, a valid exchange returns HTTP 200 with a bearer "access_token", and replaying the same single-use code is refused with HTTP 400
+    When Mattermost fetches "GET /api/v4/user" with "Authorization: Bearer <access_token>"
+    Then Kipinä returns HTTP 200 with GitLab-compatible JSON containing a deterministic positive integer "id" (48-bit big-endian prefix of SHA-256 of lowercase email), "username" ("alice"), "email" ("alice@example.ts.net"), "name" ("Alice Example"), and "state" ("active")
+    And when OAuth env vars are not configured, "GET /oauth/authorize" and "POST /oauth/token" fail closed with HTTP 503
+
+
 
