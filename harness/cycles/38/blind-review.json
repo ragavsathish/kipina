@@ -1,0 +1,302 @@
+{
+  "total": 49,
+  "usable": 49,
+  "unusable": 0,
+  "leaks": 0,
+  "items": [
+    {
+      "id": "401-owner-workspace",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication is required and tells the user to sign in via Tailscale or provide a Bearer token, with no internal leaks."
+    },
+    {
+      "id": "401-spoof-x-owner",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly instructs the user how to authenticate without leaking internal header trust or implementation details."
+    },
+    {
+      "id": "401-sse-events",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains authentication is required and how to provide credentials, with no leaks."
+    },
+    {
+      "id": "401-agent-status",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication requirements and remediation steps, with no leaks."
+    },
+    {
+      "id": "401-mm-status",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly tells the user to sign in as the workspace owner to view Mattermost bridge status, with no leaks."
+    },
+    {
+      "id": "401-mm-action",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly identifies Mattermost bridge authentication failure and the required token type, with no leaks."
+    },
+    {
+      "id": "401-mm-message",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states Mattermost bridge authentication failed and how to supply a valid bot or webhook token, with no leaks."
+    },
+    {
+      "id": "401-wa-status",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication is required and how to authenticate, with no leaks."
+    },
+    {
+      "id": "401-wa-routes",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication is required and how to authenticate, with no leaks."
+    },
+    {
+      "id": "401-wa-send",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication is required and how to authenticate, with no leaks."
+    },
+    {
+      "id": "401-voice-features",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication is required and how to authenticate, with no leaks."
+    },
+    {
+      "id": "401-voice-diagnostics",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly instructs the user to sign in as the workspace owner to view audio diagnostics, with no leaks."
+    },
+    {
+      "id": "401-mcp-apps",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly instructs the user to sign in as the workspace owner to access MCP Apps, with no leaks."
+    },
+    {
+      "id": "401-wa-inbound-unsigned",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states webhook authentication failed and specifies the expected signature header and HMAC-SHA256 format without leaking secrets."
+    },
+    {
+      "id": "401-wa-inbound-bad-hmac",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains the webhook signature failure and required header format without leaking expected signatures or secrets."
+    },
+    {
+      "id": "400-blank-turn",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly and concisely tells the user to enter a nonempty message before sending, with no leaks."
+    },
+    {
+      "id": "404-cross-owner-conv",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the conversation was not found for this owner without revealing whether it exists for another owner."
+    },
+    {
+      "id": "409-task-conflict",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains the request ID conflict and tells the user to submit a fresh request ID, with no leaks."
+    },
+    {
+      "id": "404-cross-owner-task",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the task was not found for this owner without revealing cross-owner existence."
+    },
+    {
+      "id": "409-cancel-completed-task",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Honestly and clearly explains that an already-completed task cannot be cancelled, with no leaks."
+    },
+    {
+      "id": "400-unsupported-modality",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly identifies the invalid modality and lists all supported options, with no leaks."
+    },
+    {
+      "id": "400-blank-canvas",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly instructs the user to provide a nonempty title and content, with no leaks."
+    },
+    {
+      "id": "404-cross-owner-canvas",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the canvas was not found for this owner without revealing cross-owner existence or internal details."
+    },
+    {
+      "id": "400-blank-knowledge",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly tells the user to provide a nonempty title and summary, with no leaks."
+    },
+    {
+      "id": "404-cross-owner-knowledge",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the knowledge note was not found for this owner without cross-owner leakage."
+    },
+    {
+      "id": "400-mm-bad-action",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains the invalid action and specifies the accepted actions ('approve' or 'reject') and required noteId, with no leaks."
+    },
+    {
+      "id": "400-wa-bad-jid",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly specifies the valid WhatsApp JID suffixes expected, with no leaks."
+    },
+    {
+      "id": "400-wa-bad-mode",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains outboundMode is unsupported and lists valid choices, with no leaks."
+    },
+    {
+      "id": "404-cross-owner-wa-route",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the WhatsApp route was not found for this owner without leaking cross-owner state."
+    },
+    {
+      "id": "403-wa-non-allowlisted",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains the destination is not allowlisted and tells the user which endpoint adds an allowlisted route, with no leaks."
+    },
+    {
+      "id": "409-wa-duplicate-send",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the WhatsApp draft was already processed (sent), with no leaks."
+    },
+    {
+      "id": "503-wa-disconnected",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains the WhatsApp bridge is disconnected and provides actionable endpoints to link the device and check status, with no leaks."
+    },
+    {
+      "id": "400-mcp-non-ui-uri",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states a ui:// URI is required and directs the user to GET /api/mcp-apps for available URIs, with no leaks."
+    },
+    {
+      "id": "404-mcp-unknown-uri",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly reports the resource was not found and tells the user how to inspect available URIs, with no leaks."
+    },
+    {
+      "id": "404-retired-voice-offer",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly reports the route or method was not found and advises checking path and method, with no leaks."
+    },
+    {
+      "id": "404-retired-deck-widget",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly reports the route or method was not found and advises checking path and method, with no leaks."
+    },
+    {
+      "id": "400-voice-caller-override",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains caller filesystem and tool overrides are disallowed and tells the user to omit those fields, with no leaks."
+    },
+    {
+      "id": "400-voice-unsupported-filter",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the filter is unsupported and names the supported options (voxlock or rnnoise), with no leaks."
+    },
+    {
+      "id": "400-transcribe-unsupported-filter",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the filter is unsupported and names the supported options (voxlock or rnnoise), with no leaks."
+    },
+    {
+      "id": "401-voice-transcribe",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication is required and how to authenticate, with no leaks."
+    },
+    {
+      "id": "400-voice-speech-blank",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly and concisely tells the user speech input is required, with no leaks."
+    },
+    {
+      "id": "401-voice-speech",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states authentication is required and how to authenticate, with no leaks."
+    },
+    {
+      "id": "404-cross-owner-voice",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the voice session was not found for this owner without leaking cross-owner state."
+    },
+    {
+      "id": "409-stopped-voice-turn",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains the voice session is stopped and instructs the user to start a new session, with no leaks."
+    },
+    {
+      "id": "409-stopped-voice-barge-in",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains the voice session is stopped and instructs the user to start a new session, with no leaks."
+    },
+    {
+      "id": "400-blank-spoken-transcript",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly instructs the user to speak or enter a nonempty transcript before sending, with no leaks."
+    },
+    {
+      "id": "503-pi-unavailable",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly states the Pi agent runtime is unavailable and gives actionable steps to check the bridge and status endpoint, with no leaks."
+    },
+    {
+      "id": "503-voice-sidecar-stopped",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Honestly reports the transcription service is unavailable with no fallback configured and points to GET /api/voice/features, with no leaks."
+    },
+    {
+      "id": "503-unready-voxlock",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clearly explains why voxlock is not ready and provides two concrete actions (retry with rnnoise or provide a valid 3-second mono 16kHz voice sample), with no leaks."
+    }
+  ]
+}

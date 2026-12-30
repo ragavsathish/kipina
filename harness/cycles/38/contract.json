@@ -1,0 +1,29 @@
+{
+  "cycle": 38,
+  "source_commit": "cff45b4696cce1ed41ee2ff81a62641a57eb2c17",
+  "controller_commit": "d13c1f02ff31802fc49f6c8d18695c00b058f4f8",
+  "base_candidate_sha256": "1f35187d0ce172e4e74b9b2936197e377e79b40f4b6781223fb2eb99de14528e",
+  "slices": [
+    "01",
+    "02",
+    "03",
+    "04-active(04-008,04-009)",
+    "05"
+  ],
+  "item_count": 40,
+  "simplify_count": 4,
+  "models": {
+    "builder": "pro",
+    "grader": "flash",
+    "blind_reviewer": "flash",
+    "evidence_auditor": "flash"
+  },
+  "runtime": {
+    "os": "ubuntu-24.04",
+    "jvm": "clojure-1.12",
+    "go": "1.26",
+    "node": "22",
+    "python": "3.12-starlette-uvicorn-wsproto-playwright"
+  },
+  "candidate_sha256": "f6459b4b11f7314328e39572981df7f5dc21dc451196f254d720ebf5e051438d"
+}

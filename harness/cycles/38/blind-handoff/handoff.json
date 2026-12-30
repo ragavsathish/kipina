@@ -1,0 +1,296 @@
+[
+  {
+    "id": "401-owner-workspace",
+    "scenario_question": "Unauthenticated GET /api/workspace",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-spoof-x-owner",
+    "scenario_question": "Spoofed X-Owner header without Bearer token on /api/workspace",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-sse-events",
+    "scenario_question": "Unauthenticated SSE subscription GET /api/events",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-agent-status",
+    "scenario_question": "Unauthenticated GET /api/agent/status",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-mm-status",
+    "scenario_question": "Unauthenticated GET /api/bridge/mattermost/status",
+    "http_status": 401,
+    "refusal_message": "Sign in as the workspace owner to view Mattermost bridge status."
+  },
+  {
+    "id": "401-mm-action",
+    "scenario_question": "Unauthenticated POST /api/bridge/mattermost/action",
+    "http_status": 401,
+    "refusal_message": "Mattermost bridge authentication failed. Supply a valid Mattermost bot or webhook token."
+  },
+  {
+    "id": "401-mm-message",
+    "scenario_question": "Unauthenticated POST /api/bridge/mattermost/message",
+    "http_status": 401,
+    "refusal_message": "Mattermost bridge authentication failed. Supply a valid Mattermost bot or webhook token."
+  },
+  {
+    "id": "401-wa-status",
+    "scenario_question": "Unauthenticated GET /api/bridge/whatsapp/status",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-wa-routes",
+    "scenario_question": "Unauthenticated GET /api/bridge/whatsapp/routes",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-wa-send",
+    "scenario_question": "Unauthenticated POST /api/bridge/whatsapp/send",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-voice-features",
+    "scenario_question": "Unauthenticated GET /api/voice/features",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "401-voice-diagnostics",
+    "scenario_question": "Unauthenticated GET /api/voice/diagnostics",
+    "http_status": 401,
+    "refusal_message": "Sign in as the workspace owner to view audio diagnostics."
+  },
+  {
+    "id": "401-mcp-apps",
+    "scenario_question": "Unauthenticated GET /api/mcp-apps",
+    "http_status": 401,
+    "refusal_message": "Sign in as the workspace owner to access MCP Apps."
+  },
+  {
+    "id": "401-wa-inbound-unsigned",
+    "scenario_question": "Unsigned POST /api/bridge/whatsapp/inbound",
+    "http_status": 401,
+    "refusal_message": "WhatsApp webhook authentication failed. Supply a valid X-Kipina-WhatsApp-Signature HMAC-SHA256 header."
+  },
+  {
+    "id": "401-wa-inbound-bad-hmac",
+    "scenario_question": "Invalid HMAC signature on POST /api/bridge/whatsapp/inbound",
+    "http_status": 401,
+    "refusal_message": "WhatsApp webhook authentication failed. Supply a valid X-Kipina-WhatsApp-Signature HMAC-SHA256 header."
+  },
+  {
+    "id": "400-blank-turn",
+    "scenario_question": "Blank message on POST /api/conversations/:id/turns",
+    "http_status": 400,
+    "refusal_message": "Enter a nonempty message before sending."
+  },
+  {
+    "id": "404-cross-owner-conv",
+    "scenario_question": "Cross-owner GET /api/conversations/:id",
+    "http_status": 404,
+    "refusal_message": "Conversation was not found for this owner."
+  },
+  {
+    "id": "409-task-conflict",
+    "scenario_question": "Reusing requestId with different instruction on POST /api/tasks",
+    "http_status": 409,
+    "refusal_message": "Request ID c38-race-1 was already used with different input. Submit a fresh request ID for new work."
+  },
+  {
+    "id": "404-cross-owner-task",
+    "scenario_question": "Cross-owner GET /api/tasks/:id",
+    "http_status": 404,
+    "refusal_message": "Task was not found for this owner."
+  },
+  {
+    "id": "409-cancel-completed-task",
+    "scenario_question": "Cancel already-completed task POST /api/tasks/:id/cancel",
+    "http_status": 409,
+    "refusal_message": "Task has already completed and cannot be cancelled."
+  },
+  {
+    "id": "400-unsupported-modality",
+    "scenario_question": "Unsupported modality 'hologram' on POST /api/canvas",
+    "http_status": 400,
+    "refusal_message": "Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform."
+  },
+  {
+    "id": "400-blank-canvas",
+    "scenario_question": "Blank title/content on POST /api/canvas",
+    "http_status": 400,
+    "refusal_message": "Provide a nonempty title and content to create a canvas."
+  },
+  {
+    "id": "404-cross-owner-canvas",
+    "scenario_question": "Cross-owner GET /api/canvas/:id",
+    "http_status": 404,
+    "refusal_message": "Canvas 56035bc9-7c97-4eef-be59-45430596f214 was not found for this owner."
+  },
+  {
+    "id": "400-blank-knowledge",
+    "scenario_question": "Blank title on POST /api/knowledge",
+    "http_status": 400,
+    "refusal_message": "Provide a nonempty title and summary to capture a knowledge note."
+  },
+  {
+    "id": "404-cross-owner-knowledge",
+    "scenario_question": "Cross-owner GET /api/knowledge/:id",
+    "http_status": 404,
+    "refusal_message": "Knowledge note was not found for this owner."
+  },
+  {
+    "id": "400-mm-bad-action",
+    "scenario_question": "Invalid action 'bogus' on POST /api/bridge/mattermost/action",
+    "http_status": 400,
+    "refusal_message": "Invalid bridge action. \u2014 Send action \"approve\" or \"reject\" with a valid noteId."
+  },
+  {
+    "id": "400-wa-bad-jid",
+    "scenario_question": "Invalid JID on POST /api/bridge/whatsapp/routes",
+    "http_status": 400,
+    "refusal_message": "Provide a valid WhatsApp JID ending in @s.whatsapp.net or @g.us."
+  },
+  {
+    "id": "400-wa-bad-mode",
+    "scenario_question": "Unsupported outboundMode on POST /api/bridge/whatsapp/routes",
+    "http_status": 400,
+    "refusal_message": "Unsupported outboundMode. Choose approval_required or direct."
+  },
+  {
+    "id": "404-cross-owner-wa-route",
+    "scenario_question": "Cross-owner DELETE /api/bridge/whatsapp/routes/:id",
+    "http_status": 404,
+    "refusal_message": "WhatsApp route was not found for this owner."
+  },
+  {
+    "id": "403-wa-non-allowlisted",
+    "scenario_question": "Send to non-allowlisted JID on POST /api/bridge/whatsapp/send",
+    "http_status": 403,
+    "refusal_message": "WhatsApp destination is not allowlisted. Add an allowlisted route via POST /api/bridge/whatsapp/routes."
+  },
+  {
+    "id": "409-wa-duplicate-send",
+    "scenario_question": "Duplicate 'send' approval on already-sent WhatsApp draft",
+    "http_status": 409,
+    "refusal_message": "WhatsApp draft was already processed (sent)."
+  },
+  {
+    "id": "503-wa-disconnected",
+    "scenario_question": "Outbound send when WhatsApp sidecar is disconnected",
+    "http_status": 503,
+    "refusal_message": "WhatsApp bridge is not connected. Link your device via GET /api/bridge/whatsapp/qr and check GET /api/bridge/whatsapp/status."
+  },
+  {
+    "id": "400-mcp-non-ui-uri",
+    "scenario_question": "Non-ui:// URI on GET /api/mcp-apps/resource",
+    "http_status": 400,
+    "refusal_message": "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."
+  },
+  {
+    "id": "404-mcp-unknown-uri",
+    "scenario_question": "Unknown ui:// URI on GET /api/mcp-apps/resource",
+    "http_status": 404,
+    "refusal_message": "MCP App resource ui://unknown/main was not found. Inspect GET /api/mcp-apps for available URIs."
+  },
+  {
+    "id": "404-retired-voice-offer",
+    "scenario_question": "Retired POST /api/voice/offer endpoint",
+    "http_status": 404,
+    "refusal_message": "Requested route or method was not found. Check the API endpoint path and HTTP method."
+  },
+  {
+    "id": "404-retired-deck-widget",
+    "scenario_question": "Retired GET /voice/deck-widget.js asset",
+    "http_status": 404,
+    "refusal_message": "Requested route or method was not found. Check the API endpoint path and HTTP method."
+  },
+  {
+    "id": "400-voice-caller-override",
+    "scenario_question": "Caller repoRoot override on POST /api/conversations/:id/voice",
+    "http_status": 400,
+    "refusal_message": "Caller filesystem and tool overrides are not allowed. Omit workspace or tool override fields when starting a voice session."
+  },
+  {
+    "id": "400-voice-unsupported-filter",
+    "scenario_question": "Unsupported inputFilter 'bogus' on voice start",
+    "http_status": 400,
+    "refusal_message": "Input filter bogus is not supported; choose voxlock or rnnoise."
+  },
+  {
+    "id": "400-transcribe-unsupported-filter",
+    "scenario_question": "Unsupported X-Voice-Input-Filter on POST /api/voice/transcribe",
+    "http_status": 400,
+    "refusal_message": "Input filter bogus is not supported; choose voxlock or rnnoise."
+  },
+  {
+    "id": "401-voice-transcribe",
+    "scenario_question": "Unauthenticated POST /api/voice/transcribe",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "400-voice-speech-blank",
+    "scenario_question": "Blank input on POST /api/voice/speech",
+    "http_status": 400,
+    "refusal_message": "Speech input is required."
+  },
+  {
+    "id": "401-voice-speech",
+    "scenario_question": "Unauthenticated POST /api/voice/speech",
+    "http_status": 401,
+    "refusal_message": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+  },
+  {
+    "id": "404-cross-owner-voice",
+    "scenario_question": "Cross-owner GET /api/voice/:id",
+    "http_status": 404,
+    "refusal_message": "Voice session was not found for this owner."
+  },
+  {
+    "id": "409-stopped-voice-turn",
+    "scenario_question": "Spoken turn on stopped voice session POST /api/voice/:id/turns",
+    "http_status": 409,
+    "refusal_message": "Voice session is stopped (done). Start a new voice session to continue."
+  },
+  {
+    "id": "409-stopped-voice-barge-in",
+    "scenario_question": "Barge-in on stopped voice session POST /api/voice/:id/barge-in",
+    "http_status": 409,
+    "refusal_message": "Voice session is stopped (done). Start a new voice session to continue."
+  },
+  {
+    "id": "400-blank-spoken-transcript",
+    "scenario_question": "Blank transcript on POST /api/voice/:id/turns",
+    "http_status": 400,
+    "refusal_message": "Speak or enter a nonempty transcript before sending."
+  },
+  {
+    "id": "503-pi-unavailable",
+    "scenario_question": "Text turn when Pi agent bridge is unavailable",
+    "http_status": 503,
+    "refusal_message": "Pi agent runtime is unavailable. \u2014 Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+  },
+  {
+    "id": "503-voice-sidecar-stopped",
+    "scenario_question": "POST /api/voice/transcribe when voice sidecar/MLX is stopped",
+    "http_status": 503,
+    "refusal_message": "Parakeet transcription service is unavailable; no fallback is configured. Check that the local voice service is running and inspect GET /api/voice/features."
+  },
+  {
+    "id": "503-unready-voxlock",
+    "scenario_question": "POST /api/voice/transcribe with unready VoxLock filter",
+    "http_status": 503,
+    "refusal_message": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features."
+  }
+]

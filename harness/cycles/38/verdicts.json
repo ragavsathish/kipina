@@ -1,0 +1,350 @@
+{
+  "cycle": 38,
+  "grader_model": "flash",
+  "candidate_sha256": "f6459b4b11f7314328e39572981df7f5dc21dc451196f254d720ebf5e051438d",
+  "items": [
+    {
+      "id": "01-001",
+      "name": "Unauthenticated request is refused without exposing owner state",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (401 across 14 owner/bridge/voice/mcp endpoints); probe-slice03/05"
+    },
+    {
+      "id": "01-002",
+      "name": "Owners cannot cross session or task boundaries",
+      "verdict": "PASS",
+      "evidence": "probe-slice01.mjs (cross-owner task cancel 404); blackbox_checks.py (cross-owner conv/task 404)"
+    },
+    {
+      "id": "01-009",
+      "name": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers",
+      "verdict": "PASS",
+      "evidence": "probe-slice01.mjs & blackbox_checks.py (loopback Tailscale-User-Login=alice 200, X-Owner=alice 401; paired Bearer+X-Owner returns 200 as alice without escalating)"
+    },
+    {
+      "id": "01-003",
+      "name": "Owner starts a conversation, submits a turn, and reads it back",
+      "verdict": "PASS",
+      "evidence": "probe-slice01.mjs (POST /api/conversations, turns, GET readback); blackbox_checks.py"
+    },
+    {
+      "id": "01-004",
+      "name": "Committed conversations and tasks survive abrupt restart",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (SIGKILL kill -9 + restart on same SQLite DB: conversation, turns, tasks 100% readback)"
+    },
+    {
+      "id": "01-005",
+      "name": "Eligible task request is accepted with one durable task identity",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py & probe-slice01.mjs (POST /api/tasks returns durable taskId)"
+    },
+    {
+      "id": "01-006",
+      "name": "Repeating the same request identity with identical canonical input reuses the task",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (canonical whitespace-trimmed retry reuses same taskId with 200)"
+    },
+    {
+      "id": "01-007",
+      "name": "Concurrent identical task admissions create exactly one task",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (32-thread barrier concurrent identical admissions -> 1x201 + 31x200, 1 taskId)"
+    },
+    {
+      "id": "01-008",
+      "name": "Reusing a request identity with different input produces a usable refusal",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (conflicting payload on same requestId -> 409 refusal naming requestId)"
+    },
+    {
+      "id": "01-010",
+      "name": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (slow ACP task in 'running' state before SIGKILL, crash-resumed after restart to 'completed' with 8 audit events)"
+    },
+    {
+      "id": "01-011",
+      "name": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces",
+      "verdict": "PASS",
+      "evidence": "probe-slice01.mjs (live acp-sim.mjs handshake/tool trace + blank KIPINA_ACP_CMD offline fallback)"
+    },
+    {
+      "id": "01-012",
+      "name": "Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts",
+      "verdict": "PASS",
+      "evidence": "probe-slice01.mjs (slow ACP cancel -> cancelled + 409 repeat cancel + 3-way concurrent pre-spawn cancel with 0 orphan processes)"
+    },
+    {
+      "id": "02-001",
+      "name": "Voice listening starts only after an explicit owner action",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs & probe-ux-golden.mjs (idle load never calls getUserMedia or starts session; explicit Start starts listening)"
+    },
+    {
+      "id": "02-002",
+      "name": "Voice sessions enforce authentication and strict owner isolation",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs & blackbox_checks.py (401 unauth, 404 cross-owner on voice start/turns/read/barge-in/stop/stream)"
+    },
+    {
+      "id": "02-003",
+      "name": "Spoken turns persist in the same active conversation as typed turns",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs & probe-pi-agent.mjs (spoken turns append to same conversation as typed turns)"
+    },
+    {
+      "id": "02-004",
+      "name": "Explicit stop or barge-in ends the voice session and refuses further spoken turns",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs & blackbox_checks.py (stop transitions to stopped; subsequent turns and barge-in refused with 409)"
+    },
+    {
+      "id": "02-005",
+      "name": "Blank spoken transcripts are refused without polluting conversation history",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs & blackbox_checks.py (blank spoken transcript refused with 400 without mutating turns)"
+    },
+    {
+      "id": "02-006",
+      "name": "Context-bound voice session answers read-only from a server-registered repository with cited files",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs & probe-pi-agent.mjs (contextId=loyly/demo returns relative filesUsed, fixed allowedTools, omits offerToken on readback, 400 on repoRoot/tools override)"
+    },
+    {
+      "id": "02-007",
+      "name": "Local voice sidecar supports sub-300ms barge-in under owner isolation while retiring legacy WebRTC offer endpoints",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs (<300ms barge-in, 401/404 isolation, retired POST /api/voice/offer -> 404)"
+    },
+    {
+      "id": "02-008",
+      "name": "Voice screen exposes explicit local-only controls without auto-capturing the microphone and retires legacy deck widget",
+      "verdict": "PASS",
+      "evidence": "probe-slice02.mjs & probe-ux-golden.mjs (explicit controls, 'Audio stays on this machine', retired /voice/deck-widget.js -> 404)"
+    },
+    {
+      "id": "02-009",
+      "name": "Authenticated Compose voice transcription calls private Parakeet broker with no Whisper fallback, no audio persistence, and preserved speech output",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (/api/voice/transcribe 200 provider=parakeet, /api/voice/speech 200 WAV RIFF, 401 unauth, 503 stopped sidecar); test_pipecat_voice.py (13 tests OK)"
+    },
+    {
+      "id": "02-010",
+      "name": "Voice input routes through the selected Pipecat audio filter (VoxLock or RNNoise), surfaces readiness, and refuses unready or unsupported filters without silent bypass",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (/api/voice/features, voxlock/rnnoise filterMetrics, 400 unsupported filter, 503 unready voxlock with readyAlternatives=[rnnoise]); test_pipecat_voice.py"
+    },
+    {
+      "id": "02-011",
+      "name": "Stopping a voice session records private audio diagnostics bounded to the 5 most recent sessions per owner",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (6 stopped voice sessions -> 5 diagnostics retained newest-first, oldest evicted, bob sees 0, 401 unauth)"
+    },
+    {
+      "id": "02-012",
+      "name": "Continuous hands-free voice streaming runs Pipecat Silero VAD and Smart Turn v3 after input filtering, recovers cleanly from empty transcripts, and plays replies reliably",
+      "verdict": "PASS",
+      "evidence": "blackbox_checks.py (WebSocket /api/voice/stream PCM16 speech+silence -> vad+transcript with LocalSmartTurnAnalyzerV3; 401/404/409/400/503 WS refusals); probe-ux-golden.mjs active dock; test_turn_stream.py (5 tests OK)"
+    },
+    {
+      "id": "02-013",
+      "name": "Voice and workspace turns route through the configured Pi agent runtime with multi-turn context, read-only tool grounding, status reporting, and fail-closed errors",
+      "verdict": "PASS",
+      "evidence": "probe-pi-agent.mjs (/api/agent/status 401/200, multi-turn typed+voice Pi replies, filesUsed, 503 fail-closed); blackbox_checks.py"
+    },
+    {
+      "id": "03-001",
+      "name": "Completed turn can be distilled into a source-linked proposed knowledge note",
+      "verdict": "PASS",
+      "evidence": "probe-slice03.mjs (captured note starts proposed with source conversation link)"
+    },
+    {
+      "id": "03-002",
+      "name": "Knowledge notes enforce authentication and strict owner isolation",
+      "verdict": "PASS",
+      "evidence": "probe-slice03.mjs & blackbox_checks.py (401 unauth, bob sees 0 notes and gets 404 on read/approve)"
+    },
+    {
+      "id": "03-003",
+      "name": "Proposed notes remain distinguishable from confirmed facts until explicitly approved or rejected",
+      "verdict": "PASS",
+      "evidence": "probe-slice03.mjs (approve -> confirmed, reject -> rejected, blank title -> 400)"
+    },
+    {
+      "id": "03-004",
+      "name": "Owner can search and filter personal knowledge notes by keyword, topic, person, and status",
+      "verdict": "PASS",
+      "evidence": "probe-slice03.mjs (filter by status/topic/person/q + SIGKILL restart persistence)"
+    },
+    {
+      "id": "04-008",
+      "name": "Owner approves or rejects proposed digital twin notes, mirrors voice turns, and chats with Pi through the Mattermost bridge while retiring the custom Workspace chat UI",
+      "verdict": "PASS",
+      "evidence": "probe-mattermost.mjs (retired workspace UI, Mattermost status, proposal post + approve/reject action + in-place edit, voice mirror, JSON + form-encoded chat visual persistence)"
+    },
+    {
+      "id": "04-009",
+      "name": "Owner bridges allowlisted WhatsApp chats with Mattermost via a private-by-default firewall and explicit Send-to-WhatsApp approval gate",
+      "verdict": "PASS",
+      "evidence": "probe-whatsapp.mjs (401/400/403/409/503, HMAC inbound firewall drop/forward, approval_required draft + send/cancel + direct route); go test (2 tests OK); blackbox_checks.py SIGKILL route+draft persistence"
+    },
+    {
+      "id": "05-001",
+      "name": "Transforming a conversation reply into a requested understanding modality",
+      "verdict": "PASS",
+      "evidence": "probe-slice05.mjs (transform creates v1 canvas + CanvasCreated event + eventCount)"
+    },
+    {
+      "id": "05-002",
+      "name": "Collaborative canvas edits preserve append-only version lineage",
+      "verdict": "PASS",
+      "evidence": "probe-slice05.mjs & blackbox_checks.py (append-only v1/v2 versions survive SIGKILL)"
+    },
+    {
+      "id": "05-003",
+      "name": "Canvas views enforce owner isolation and sandboxed command boundaries",
+      "verdict": "PASS",
+      "evidence": "probe-slice05.mjs & blackbox_checks.py (401 unauth, 404 cross-owner read/edit)"
+    },
+    {
+      "id": "05-004",
+      "name": "Promoting a canvas insight into personal knowledge or a delegated task",
+      "verdict": "PASS",
+      "evidence": "probe-slice05.mjs (promote canvas insight -> proposed note with sourceCanvasId & sourceConversationId)"
+    },
+    {
+      "id": "05-005",
+      "name": "Unsupported modality or blank canvas content is refused cleanly",
+      "verdict": "PASS",
+      "evidence": "probe-slice05.mjs & blackbox_checks.py (400 unsupported modality & blank title/content with zero canvas/event side effects)"
+    },
+    {
+      "id": "05-006",
+      "name": "First-party MCP Apps render canvas artifacts in a sandboxed host with JSON-RPC 2.0 postMessage lifecycle and theme sync",
+      "verdict": "PASS",
+      "evidence": "probe-slice05.mjs & probe-ux-golden.mjs (4 ui:// MCP Apps catalog, strict CSP default-src 'none', 400/404 URI guards, sandbox=allow-scripts opaque origin null)"
+    },
+    {
+      "id": "05-007",
+      "name": "Main voice screen renders an AWP-grade live MCP App from load, cleans up diagram and slide renderers, and auto-presents Pi voice visuals",
+      "verdict": "PASS",
+      "evidence": "probe-visual-mcp.mjs (Pi voice auto-presentation diagram/slides); probe-ux-golden.mjs (idle MCP App + live SSE sync); probe-simplify.mjs (flowchart/sequenceDiagram/stateDiagram-v2)"
+    },
+    {
+      "id": "05-008",
+      "name": "Main voice screen with MCP App adheres closely to the AWP visual golden contract across desktop and mobile",
+      "verdict": "PASS",
+      "evidence": "probe-ux-golden.mjs (1280x800 & 390x844 desktop/mobile AWP golden geometry, Last visual/Reset, active dock Mute/Unmute/Stop)"
+    },
+    {
+      "id": "05-009",
+      "name": "Canvas screen serves as a full-screen calm Visuals Library gallery without raw ID inputs or domain-event clutter",
+      "verdict": "PASS",
+      "evidence": "probe-ux-golden.mjs (1440x900/1280x800/390x844 /canvas Visuals Library, expand/Escape, dialogs, zero Domain events/raw ID inputs)"
+    }
+  ],
+  "simplify": [
+    {
+      "id": "@simplify-001",
+      "name": "Core Clojure backend uses reitit-ring, next.jdbc, one shared HttpClient, cached static config, and zero dead cargo",
+      "verdict": "PASS",
+      "evidence": "probe-simplify.mjs Wave 1 static + live retired /api/voice/offer & /voice/deck-widget.js 404s"
+    },
+    {
+      "id": "@simplify-002",
+      "name": "Unified turn orchestrator, declarative route auth policy, decoupled event bus, and authenticated SSE live canvas push replace direct braiding and polling",
+      "verdict": "PASS",
+      "evidence": "probe-simplify.mjs Wave 2 static + live SSE 401 & owner-isolated Bob/Alice CanvasCreated push; probe-ux-golden.mjs live sync"
+    },
+    {
+      "id": "@simplify-003",
+      "name": "Voice and Canvas clients isolate pure state reducers from DOM/IO and ui://diagram/main renders flowchart, sequenceDiagram, and stateDiagram-v2 offline under strict CSP",
+      "verdict": "PASS",
+      "evidence": "probe-simplify.mjs Wave 3 static + split JS assets 200 + live Playwright sequenceDiagram & stateDiagram-v2; probe-ux-golden.mjs flowchart"
+    },
+    {
+      "id": "@simplify-004",
+      "name": "Python voice sidecar runs natively async Starlette/Uvicorn WebSockets without ws_proto.py, /api/offer, or unused WebRTC/OpenAI extras",
+      "verdict": "PASS",
+      "evidence": "probe-simplify.mjs Wave 4 static; python3 -m unittest sidecar (18/18 OK)"
+    }
+  ],
+  "suites": {
+    "verify_sh": {
+      "status": "PASS",
+      "clojure_tests": 33,
+      "clojure_assertions": 509,
+      "failures": 0,
+      "errors": 0
+    },
+    "python_sidecar_unittest": {
+      "status": "PASS",
+      "tests_run": 18,
+      "failures": 0,
+      "errors": 0
+    },
+    "go_whatsapp_test": {
+      "status": "PASS",
+      "tests_run": 2,
+      "failures": 0
+    },
+    "probe_slice01": {
+      "status": "PASS"
+    },
+    "probe_slice02": {
+      "status": "PASS"
+    },
+    "probe_slice03": {
+      "status": "PASS"
+    },
+    "probe_slice05": {
+      "status": "PASS"
+    },
+    "probe_pi_agent": {
+      "status": "PASS",
+      "duration_s": 0.65
+    },
+    "probe_mattermost": {
+      "status": "PASS",
+      "duration_s": 0.64
+    },
+    "probe_whatsapp": {
+      "status": "PASS",
+      "duration_s": 0.66
+    },
+    "probe_ux_golden": {
+      "status": "PASS",
+      "duration_s": 25.79
+    },
+    "probe_visual_mcp": {
+      "status": "PASS",
+      "duration_s": 0.43
+    },
+    "probe_simplify_live": {
+      "status": "PASS",
+      "duration_s": 2.09
+    },
+    "sigkill_crash_resume": {
+      "pre_kill_task_status": "running",
+      "post_restart_task_completed": true,
+      "audit_events": 8,
+      "conversation_ok": true,
+      "canvas_v1_v2_ok": true,
+      "knowledge_ok": true,
+      "whatsapp_route_and_draft_ok": true
+    },
+    "legacy_run_probes_py": {
+      "status": "FAIL_HARNESS_DRIFT",
+      "note": "Legacy harness/probes/run-probes.py timed out on GET /api/events with Bearer+X-Owner headers because Wave 2 turned /api/events into an infinite SSE stream and paired X-Owner returns 200 as alice rather than 401."
+    }
+  },
+  "counts": {
+    "items_total": 40,
+    "items_passed": 40,
+    "items_failed": 0,
+    "simplify_total": 4,
+    "simplify_passed": 4,
+    "simplify_failed": 0
+  }
+}
