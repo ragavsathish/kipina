@@ -1,0 +1,58 @@
+{
+  "schema": "kipina.mattermost.config.v1",
+  "team": {
+    "name": "kipina",
+    "display_name": "Kipinä",
+    "type": "I"
+  },
+  "bot": {
+    "username": "kipina",
+    "display_name": "Kipinä",
+    "description": "Personal voice, live visual canvas, knowledge & WhatsApp bridge assistant"
+  },
+  "default_channel": "kipina-cockpit",
+  "channels": [
+    {
+      "name": "kipina-cockpit",
+      "display_name": "Kipinä Cockpit",
+      "type": "O",
+      "purpose": "Private team cockpit: voice turn mirror, Pi chat-to-visual canvas, and knowledge approvals"
+    },
+    {
+      "name": "wa-self",
+      "display_name": "WhatsApp · Self",
+      "type": "P",
+      "purpose": "Allowlisted WhatsApp self-bridge test channel (approval_required)"
+    }
+  ],
+  "slash_commands": [
+    {
+      "trigger": "kipina",
+      "url": "http://kipina-core:8921/api/bridge/mattermost/message",
+      "method": "P",
+      "display_name": "Kipinä",
+      "description": "Ask Pi and push diagrams or slides live to your Kipinä screen",
+      "auto_complete": true,
+      "auto_complete_desc": "Ask Kipinä (e.g. draw a sequence diagram of ...)",
+      "auto_complete_hint": "[prompt]"
+    }
+  ],
+  "outgoing_webhooks": [
+    {
+      "display_name": "Kipinä Cockpit Listener",
+      "channel": "kipina-cockpit",
+      "trigger_words": ["kipina", "@kipina"],
+      "trigger_when": 0,
+      "callback_urls": ["http://kipina-core:8921/api/bridge/mattermost/message"],
+      "content_type": "application/json"
+    }
+  ],
+  "whatsapp_routes": [
+    {
+      "channel": "wa-self",
+      "jid": "$SELF_JID",
+      "inbound": true,
+      "outbound_mode": "approval_required"
+    }
+  ]
+}

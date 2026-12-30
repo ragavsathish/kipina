@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""Idempotent Configuration-as-Code reconciler for Kipinä Mattermost & WhatsApp bridges.
+
+Reads declarative desired state from config/mattermost.json (plus optional
+gitignored config/whatsapp-routes.local.json) and converges:
+  1. Mattermost initial system_admin user (only if zero human users exist),
+  2. Invite-only team, declared channels, and Kipinä bot + access token,
+  3. Declared slash commands and outgoing webhooks,
+  4. Local gitignored .env bridge keys (mode 0600, never printed),
+  5. Allowlisted Kipinä WhatsApp <-> Mattermost routes (resolving $SELF_JID).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import secrets
+import subprocess
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+SYSTEM_BOT_USERS = {"feedbackbot", "playbooks", "calls", "surveybot"}
+
+
+def _is_env_assignment(line: str) -> bool:
+    return bool(line) and not line.startswith("#") and "=" in line
+
+
+def _parse_env_line(raw: str) -> tuple[str, str] | None:
+    line = raw.strip()
+    if not _is_env_assignment(line):
+        return None
+    key, val = line.split("=", 1)
+    return key.strip(), val.strip().strip("'\"")
+
+
+def load_env_file(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    pairs = (_parse_env_line(raw) for raw in path.read_text(encoding="utf-8").splitlines())
+    return {k: v for pair in pairs if pair for k, v in (pair,)}
+
+
+def _replace_env_line(raw: str, changed: dict[str, str], seen: set[str]) -> str:
+    parsed = _parse_env_line(raw)
+    if not parsed or parsed[0] not in changed:
+        return raw
+    key = parsed[0]
+    seen.add(key)
+    return f"{key}={changed[key]}"
+
+
+def _rewrite_env_lines(lines: list[str], changed: dict[str, str]) -> list[str]:
+    seen: set[str] = set()
+    out = [_replace_env_line(raw, changed, seen) for raw in lines]
+    additions = [f"{key}={val}" for key, val in changed.items() if key not in seen]
+    return out + additions
+
+
+def upsert_env_file(path: Path, updates: dict[str, str]) -> bool:
+    current = load_env_file(path)
+    changed = {k: v for k, v in updates.items() if current.get(k) != v}
+    if not changed:
+        return False
+    existing = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    path.write_text("\n".join(_rewrite_env_lines(existing, changed)) + "\n", encoding="utf-8")
+    os.chmod(path, 0o600)
+    return True
+
+
+def load_desired_config(root: Path) -> dict[str, Any]:
+    base = json.loads((root / "config" / "mattermost.json").read_text(encoding="utf-8"))
+    overlay_path = root / "config" / "whatsapp-routes.local.json"
+    if overlay_path.exists():
+        overlay = json.loads(overlay_path.read_text(encoding="utf-8"))
+        base["channels"] = list(base.get("channels", [])) + list(overlay.get("channels", []))
+        base["whatsapp_routes"] = list(base.get("whatsapp_routes", [])) + list(
+            overlay.get("whatsapp_routes", [])
+        )
+    return base
+
+
+def run_cmd(cmd: list[str], cwd: Path | None = None) -> str:
+    proc = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(f"Command failed ({proc.returncode}): {' '.join(cmd[:4])}: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
+def mmctl(container: str, *args: str) -> str:
+    return run_cmd(["docker", "exec", container, "mmctl", "--local", "--json", *args])
+
+
+def mmctl_json(container: str, *args: str) -> Any:
+    raw = mmctl(container, *args)
+    return json.loads(raw) if raw else None
+
+
+class ApiClient:
+    """Minimal loopback JSON HTTP client (never logs tokens or payloads)."""
+
+    def __init__(self, base_url: str, headers: dict[str, str]) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.headers = headers
+
+    def _decode(self, raw: str) -> Any:
+        try:
+            return json.loads(raw) if raw.strip() else {}
+        except ValueError:
+            return {"error": raw}
+
+    def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        hdrs = dict(self.headers)
+        if data is not None:
+            hdrs["Content-Type"] = "application/json"
+        req = urllib.request.Request(f"{self.base_url}{path}", data=data, headers=hdrs, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return resp.status, self._decode(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return exc.code, self._decode(exc.read().decode("utf-8", errors="replace"))
+
+
+def derive_username(email: str) -> str:
+    local = email.split("@", 1)[0].lower()
+    return re.sub(r"[^a-z0-9._-]+", "", local)[:22] or "owner"
+
+
+def _is_human_user(user: dict[str, Any]) -> bool:
+    return user.get("username") not in SYSTEM_BOT_USERS and not user.get("is_bot")
+
+
+def ensure_admin_user(container: str, owner_email: str, creds_dir: Path) -> tuple[str, bool]:
+    users = mmctl_json(container, "user", "list", "--all") or []
+    humans = [u for u in users if _is_human_user(u)]
+    if humans:
+        admins = [u for u in humans if "system_admin" in (u.get("roles") or "")]
+        return str((admins or humans)[0]["username"]), False
+    username = derive_username(owner_email)
+    password = f"Kipina!{secrets.token_urlsafe(18)}"
+    mmctl(
+        container,
+        "user",
+        "create",
+        "--email",
+        owner_email,
+        "--username",
+        username,
+        "--password",
+        password,
+        "--system-admin",
+    )
+    creds_dir.mkdir(parents=True, exist_ok=True)
+    pass_file = creds_dir / "mattermost-admin.pass"
+    pass_file.write_text(f"email={owner_email}\nusername={username}\npassword={password}\n", encoding="utf-8")
+    os.chmod(pass_file, 0o600)
+    return username, True
+
+
+def issue_temp_admin_token(container: str, username: str) -> tuple[str, str]:
+    data = mmctl_json(container, "token", "generate", username, "kipina-reconcile-ephemeral")
+    item = data[0] if isinstance(data, list) and data else data
+    if not isinstance(item, dict) or not item.get("token"):
+        raise RuntimeError("Failed to generate ephemeral Mattermost admin token via mmctl --local")
+    return str(item["id"]), str(item["token"])
+
+
+def revoke_temp_token(container: str, token_id: str) -> None:
+    try:
+        mmctl(container, "token", "revoke", token_id)
+    except RuntimeError:
+        pass
+
+
+def ensure_team(api: ApiClient, spec: dict[str, Any], user_ids: list[str]) -> tuple[dict[str, Any], bool]:
+    status, team = api.request("GET", f"/api/v4/teams/name/{spec['name']}")
+    created = False
+    if status != 200:
+        st, team = api.request("POST", "/api/v4/teams", spec)
+        if st not in (200, 201):
+            raise RuntimeError(f"Team creation failed ({st}): {team}")
+        created = True
+    for uid in user_ids:
+        api.request("POST", f"/api/v4/teams/{team['id']}/members", {"team_id": team["id"], "user_id": uid})
+    return team, created
+
+
+def _ensure_bot_record(api: ApiClient, spec: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    _, bots = api.request("GET", "/api/v4/bots?per_page=200")
+    bot_list = bots if isinstance(bots, list) else []
+    existing = next((b for b in bot_list if b.get("username") == spec["username"]), None)
+    if existing:
+        return existing, False
+    st, bot = api.request("POST", "/api/v4/bots", spec)
+    if st not in (200, 201):
+        raise RuntimeError(f"Bot creation failed ({st}): {bot}")
+    return bot, True
+
+
+def _token_works(base_url: str, token: str) -> bool:
+    if not token:
+        return False
+    check = ApiClient(base_url, {"Authorization": f"Bearer {token}"})
+    return check.request("GET", "/api/v4/users/me")[0] == 200
+
+
+def _ensure_bot_token(api: ApiClient, bot_user_id: str, current_token: str) -> str:
+    if _token_works(api.base_url, current_token):
+        return current_token
+    st, tok = api.request("POST", f"/api/v4/users/{bot_user_id}/tokens", {"description": "kipina-core-bridge"})
+    if st not in (200, 201) or not tok.get("token"):
+        raise RuntimeError(f"Bot token creation failed ({st})")
+    return str(tok["token"])
+
+
+def ensure_bot(api: ApiClient, spec: dict[str, Any], current_token: str) -> tuple[dict[str, Any], str, bool]:
+    bot, created = _ensure_bot_record(api, spec)
+    token = _ensure_bot_token(api, str(bot["user_id"]), current_token)
+    return bot, token, created
+
+
+def _ensure_single_channel(
+    api: ApiClient, team_id: str, spec: dict[str, Any], user_ids: list[str]
+) -> tuple[dict[str, Any], bool]:
+    name = spec["name"]
+    st, ch = api.request("GET", f"/api/v4/teams/{team_id}/channels/name/{name}")
+    created = False
+    if st != 200:
+        payload = {
+            "team_id": team_id,
+            "name": name,
+            "display_name": spec["display_name"],
+            "type": spec.get("type", "P"),
+            "purpose": spec.get("purpose", ""),
+        }
+        st, ch = api.request("POST", "/api/v4/channels", payload)
+        if st not in (200, 201):
+            raise RuntimeError(f"Channel {name} creation failed ({st}): {ch}")
+        created = True
+    for uid in user_ids:
+        api.request("POST", f"/api/v4/channels/{ch['id']}/members", {"user_id": uid})
+    return ch, created
+
+
+def ensure_channels(
+    api: ApiClient, team_id: str, specs: list[dict[str, Any]], user_ids: list[str]
+) -> tuple[dict[str, dict[str, Any]], int]:
+    channels: dict[str, dict[str, Any]] = {}
+    created_count = 0
+    for spec in specs:
+        ch, created = _ensure_single_channel(api, team_id, spec, user_ids)
+        channels[spec["name"]] = ch
+        created_count += int(created)
+    return channels, created_count
+
+
+def _ensure_single_command(
+    api: ApiClient, team_id: str, by_trigger: dict[str, Any], spec: dict[str, Any]
+) -> tuple[str, bool]:
+    trig = spec["trigger"]
+    if trig in by_trigger:
+        cmd = by_trigger[trig]
+        api.request("PUT", f"/api/v4/commands/{cmd['id']}", {**cmd, **spec, "team_id": team_id})
+        return str(cmd["token"]), False
+    st, cmd = api.request("POST", "/api/v4/commands", {**spec, "team_id": team_id})
+    if st not in (200, 201):
+        raise RuntimeError(f"Slash command /{trig} failed ({st}): {cmd}")
+    return str(cmd["token"]), True
+
+
+def ensure_slash_commands(api: ApiClient, team_id: str, specs: list[dict[str, Any]]) -> tuple[list[str], int]:
+    _, existing = api.request("GET", f"/api/v4/commands?team_id={team_id}&custom_only=true")
+    by_trigger = {c["trigger"]: c for c in (existing if isinstance(existing, list) else [])}
+    tokens: list[str] = []
+    created_count = 0
+    for spec in specs:
+        tok, created = _ensure_single_command(api, team_id, by_trigger, spec)
+        tokens.append(tok)
+        created_count += int(created)
+    return tokens, created_count
+
+
+def _webhook_payload(team_id: str, channel_id: str, spec: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "team_id": team_id,
+        "channel_id": channel_id,
+        "display_name": spec["display_name"],
+        "trigger_words": spec["trigger_words"],
+        "trigger_when": spec.get("trigger_when", 0),
+        "callback_urls": spec["callback_urls"],
+        "content_type": spec.get("content_type", "application/json"),
+    }
+
+
+def _ensure_single_webhook(
+    api: ApiClient, by_name: dict[str, Any], payload: dict[str, Any]
+) -> tuple[str, bool]:
+    name = str(payload["display_name"])
+    if name in by_name:
+        hook = by_name[name]
+        api.request("PUT", f"/api/v4/hooks/outgoing/{hook['id']}", {**hook, **payload})
+        return str(hook["token"]), False
+    st, hook = api.request("POST", "/api/v4/hooks/outgoing", payload)
+    if st not in (200, 201):
+        raise RuntimeError(f"Outgoing webhook {name} failed ({st}): {hook}")
+    return str(hook["token"]), True
+
+
+def ensure_outgoing_webhooks(
+    api: ApiClient, team_id: str, channels: dict[str, dict[str, Any]], specs: list[dict[str, Any]]
+) -> tuple[list[str], int]:
+    _, existing = api.request("GET", f"/api/v4/hooks/outgoing?team_id={team_id}")
+    by_name = {h["display_name"]: h for h in (existing if isinstance(existing, list) else [])}
+    tokens: list[str] = []
+    created_count = 0
+    for spec in specs:
+        payload = _webhook_payload(team_id, str(channels[spec["channel"]]["id"]), spec)
+        tok, created = _ensure_single_webhook(api, by_name, payload)
+        tokens.append(tok)
+        created_count += int(created)
+    return tokens, created_count
+
+
+def normalize_self_jid(raw_jid: str) -> str:
+    if not raw_jid or "@" not in raw_jid:
+        return ""
+    user, domain = raw_jid.split("@", 1)
+    return f"{user.split(':', 1)[0]}@{domain}"
+
+
+def _existing_route_pairs(core: ApiClient) -> set[tuple[Any, Any]]:
+    _, existing = core.request("GET", "/api/bridge/whatsapp/routes")
+    rows = existing.get("routes", []) if isinstance(existing, dict) else []
+    return {(r.get("jid"), r.get("mattermostChannelId")) for r in rows}
+
+
+def _register_whatsapp_route(
+    core: ApiClient, jid: str, ch_id: str, spec: dict[str, Any]
+) -> None:
+    payload = {
+        "jid": jid,
+        "mattermostChannelId": ch_id,
+        "channelSlug": spec["channel"],
+        "inbound": bool(spec.get("inbound", True)),
+        "outboundMode": spec.get("outbound_mode", "approval_required"),
+    }
+    res_st, body = core.request("POST", "/api/bridge/whatsapp/routes", payload)
+    if res_st not in (200, 201):
+        raise RuntimeError(f"WhatsApp route registration failed ({res_st}): {body}")
+
+
+def _resolve_route_target(
+    spec: dict[str, Any], self_jid: str, channels: dict[str, dict[str, Any]]
+) -> tuple[str, str] | None:
+    jid = self_jid if spec["jid"] == "$SELF_JID" else str(spec["jid"])
+    ch = channels.get(spec["channel"])
+    if not jid or not ch:
+        return None
+    return jid, str(ch["id"])
+
+
+def ensure_whatsapp_routes(
+    core: ApiClient, channels: dict[str, dict[str, Any]], specs: list[dict[str, Any]]
+) -> tuple[int, int]:
+    st, wa_status = core.request("GET", "/api/bridge/whatsapp/status")
+    if st != 200 or not wa_status.get("configured"):
+        return 0, 0
+    self_jid = normalize_self_jid(str(wa_status.get("deviceJid") or ""))
+    existing_pairs = _existing_route_pairs(core)
+    created, skipped = 0, 0
+    for spec in specs:
+        target = _resolve_route_target(spec, self_jid, channels)
+        if not target or target in existing_pairs:
+            skipped += 1
+            continue
+        _register_whatsapp_route(core, target[0], target[1], spec)
+        created += 1
+    return created, skipped
+
+
+def wait_core_healthy(core_url: str, timeout_secs: int = 45) -> None:
+    deadline = time.monotonic() + timeout_secs
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"{core_url}/health", timeout=2) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            pass
+        time.sleep(1)
+    raise RuntimeError("kipina-core did not become healthy in time")
+
+
+def _reconcile_mattermost(
+    api: ApiClient, admin_user: str, desired: dict[str, Any], current_bot_token: str
+) -> dict[str, Any]:
+    _, admin_obj = api.request("GET", f"/api/v4/users/username/{admin_user}")
+    bot, bot_token, bot_created = ensure_bot(api, desired["bot"], current_bot_token)
+    user_ids = [str(admin_obj["id"]), str(bot["user_id"])]
+    team, team_created = ensure_team(api, desired["team"], user_ids)
+    channels, ch_created = ensure_channels(api, str(team["id"]), desired["channels"], user_ids)
+    cmd_tokens, cmd_created = ensure_slash_commands(api, str(team["id"]), desired["slash_commands"])
+    hook_tokens, hook_created = ensure_outgoing_webhooks(
+        api, str(team["id"]), channels, desired["outgoing_webhooks"]
+    )
+    return {
+        "bot_token": bot_token,
+        "bot_created": bot_created,
+        "team_created": team_created,
+        "channels": channels,
+        "channels_created": ch_created,
+        "cmd_created": cmd_created,
+        "hook_created": hook_created,
+        "webhook_tokens": ",".join(dict.fromkeys(t for t in (cmd_tokens + hook_tokens) if t)),
+    }
+
+
+def _dry_run_summary(desired: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "dry_run": True,
+        "team": desired["team"]["name"],
+        "channels": [c["name"] for c in desired["channels"]],
+        "slash_commands": [c["trigger"] for c in desired["slash_commands"]],
+        "outgoing_webhooks": [h["display_name"] for h in desired["outgoing_webhooks"]],
+        "whatsapp_routes": len(desired.get("whatsapp_routes", [])),
+    }
+
+
+def _reload_core_if_needed(root: Path, env: dict[str, str], core_url: str, env_changed: bool) -> None:
+    if not env_changed:
+        return
+    profiles = ["--profile", "chat"]
+    if env.get("KIPINA_WHATSAPP_URL"):
+        profiles += ["--profile", "whatsapp"]
+    run_cmd(["docker", "compose", *profiles, "up", "-d", "kipina-core"], cwd=root)
+    wait_core_healthy(core_url)
+
+
+def reconcile(root: Path, dry_run: bool) -> dict[str, Any]:
+    desired = load_desired_config(root)
+    if dry_run:
+        return _dry_run_summary(desired)
+
+    env_path = root / ".env"
+    env = load_env_file(env_path)
+    owner_email = env.get("KIPINA_MATTERMOST_DEFAULT_OWNER") or "owner@kipina.local"
+    mm_container = os.environ.get("KIPINA_MM_CONTAINER", "kipina-mattermost-1")
+    mm_url = os.environ.get("KIPINA_MM_LOCAL_URL", "http://127.0.0.1:8065")
+    core_url = os.environ.get("KIPINA_CORE_LOCAL_URL", "http://127.0.0.1:8921")
+
+    admin_user, admin_created = ensure_admin_user(mm_container, owner_email, Path.home() / ".config" / "kipina")
+    token_id, admin_token = issue_temp_admin_token(mm_container, admin_user)
+    try:
+        api = ApiClient(mm_url, {"Authorization": f"Bearer {admin_token}"})
+        mm_res = _reconcile_mattermost(api, admin_user, desired, env.get("KIPINA_MATTERMOST_BOT_TOKEN", ""))
+    finally:
+        revoke_temp_token(mm_container, token_id)
+
+    channels = mm_res["channels"]
+    env_changed = upsert_env_file(
+        env_path,
+        {
+            "KIPINA_MATTERMOST_BOT_TOKEN": mm_res["bot_token"],
+            "KIPINA_MATTERMOST_CHANNEL_ID": str(channels[desired["default_channel"]]["id"]),
+            "KIPINA_MATTERMOST_WEBHOOK_TOKEN": mm_res["webhook_tokens"],
+        },
+    )
+    _reload_core_if_needed(root, env, core_url, env_changed)
+
+    core = ApiClient(core_url, {"Tailscale-User-Login": owner_email})
+    wa_created, wa_existing = ensure_whatsapp_routes(core, channels, desired.get("whatsapp_routes", []))
+    return {
+        "ok": True,
+        "admin_user": admin_user,
+        "admin_created": admin_created,
+        "team": desired["team"]["name"],
+        "team_created": mm_res["team_created"],
+        "bot_created": mm_res["bot_created"],
+        "channels_total": len(channels),
+        "channels_created": mm_res["channels_created"],
+        "slash_commands_created": mm_res["cmd_created"],
+        "outgoing_webhooks_created": mm_res["hook_created"],
+        "env_updated": env_changed,
+        "whatsapp_routes_created": wa_created,
+        "whatsapp_routes_existing": wa_existing,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Reconcile Kipinä Mattermost & WhatsApp configuration as code.")
+    parser.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(reconcile(Path(args.root), dry_run=args.dry_run), indent=2))
+
+
+if __name__ == "__main__":
+    main()

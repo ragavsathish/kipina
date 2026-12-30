@@ -1,0 +1,18 @@
+{
+  "channels": [
+    {
+      "name": "wa-family",
+      "display_name": "WhatsApp · Family",
+      "type": "P",
+      "purpose": "Bridged WhatsApp family group"
+    }
+  ],
+  "whatsapp_routes": [
+    {
+      "channel": "wa-family",
+      "jid": "120363000000000000@g.us",
+      "inbound": true,
+      "outbound_mode": "approval_required"
+    }
+  ]
+}
