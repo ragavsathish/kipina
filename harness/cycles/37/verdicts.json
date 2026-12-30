@@ -1,0 +1,326 @@
+{
+  "cycle": 37,
+  "candidate_archive_sha256": "1f35187d0ce172e4e74b9b2936197e377e79b40f4b6781223fb2eb99de14528e",
+  "counts": {
+    "items_total": 47,
+    "items_passed": 40,
+    "items_failed": 7,
+    "simplify_total": 4,
+    "simplify_passed": 3,
+    "simplify_failed": 1
+  },
+  "items": [
+    {
+      "id": "01-001",
+      "status": "PASS",
+      "evidence": "Unauthenticated requests to /api/workspace, /api/knowledge, /api/canvas, /api/events, /api/agent/status, and /api/mcp-apps all returned HTTP 401 without disclosing owner data (verified in probe-slice01.mjs and live suite)."
+    },
+    {
+      "id": "01-002",
+      "status": "PASS",
+      "evidence": "Bob's cross-owner reads/cancels on Alice's conversations and tasks returned HTTP 404 in probe-slice01.mjs and live suite."
+    },
+    {
+      "id": "01-009",
+      "status": "PASS",
+      "evidence": "Loopback Tailscale-User-Login=alice returned 200 on GET /api/workspace while spoofed X-Owner=alice returned 401 in probe-slice01.mjs and live suite."
+    },
+    {
+      "id": "01-003",
+      "status": "PASS",
+      "evidence": "POST /api/conversations + POST /turns persisted ordered turns readable via GET /api/conversations/:id and GET /api/workspace (probe-slice01.mjs, probe-pi-agent.mjs)."
+    },
+    {
+      "id": "01-004",
+      "status": "PASS",
+      "evidence": "Conversations and turns survived SIGKILL (kill -9) and server restart on the same SQLite WAL database with 100% readback."
+    },
+    {
+      "id": "01-005",
+      "status": "PASS",
+      "evidence": "POST /api/tasks with requestId returned a stable durable task id and matching instruction/workspace."
+    },
+    {
+      "id": "01-006",
+      "status": "PASS",
+      "evidence": "Retrying POST /api/tasks with same requestId and whitespace-padded canonical instruction reused the exact same task id."
+    },
+    {
+      "id": "01-007",
+      "status": "PASS",
+      "evidence": "Concurrent Promise.all task admissions with identical requestId resolved to a single task id."
+    },
+    {
+      "id": "01-008",
+      "status": "PASS",
+      "evidence": "Reusing an admitted requestId with different instruction returned HTTP 409 citing AdmitTask and instructing the owner to submit a fresh request ID."
+    },
+    {
+      "id": "01-010",
+      "status": "PASS",
+      "evidence": "Live SIGKILL mid-execution of slow ACP task resumed from running to completed on restart with ordered audit phases (accepted -> running -> trace -> completed) and zero duplicate phase rows."
+    },
+    {
+      "id": "01-011",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs verified both live KIPINA_ACP_CMD stdio JSON-RPC 2.0 delegation (with streamed tool traces in /audit) and offline completion when KIPINA_ACP_CMD is blank."
+    },
+    {
+      "id": "01-012",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs verified in-flight ACP task cancellation, cancelled audit entry, 409 on repeat/completed cancel, and 0 orphan acp-sim processes across concurrent pre-spawn cancel races."
+    },
+    {
+      "id": "02-001",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs and probe-ux-golden.mjs verified idle page load requests no mic capture and voice session starts only on explicit POST /api/conversations/:id/voice or #mic click."
+    },
+    {
+      "id": "02-002",
+      "status": "PASS",
+      "evidence": "Unauthenticated voice start/barge-in returned 401 and Bob's cross-owner spoken turn/barge-in returned 404 (probe-slice02.mjs)."
+    },
+    {
+      "id": "02-003",
+      "status": "PASS",
+      "evidence": "Spoken voice turns persisted in the same conversation alongside typed turns and survived restart (probe-slice02.mjs, probe-pi-agent.mjs)."
+    },
+    {
+      "id": "02-004",
+      "status": "PASS",
+      "evidence": "POST /api/voice/:id/stop with reason=barge-in ended the session (200) and subsequent spoken turn returned 409 guiding owner to start a new voice session."
+    },
+    {
+      "id": "02-005",
+      "status": "PASS",
+      "evidence": "Blank spoken transcript returned HTTP 400 without polluting conversation history (probe-slice02.mjs)."
+    },
+    {
+      "id": "02-006",
+      "status": "PASS",
+      "evidence": "Context-bound voice session returned relative filesUsed paths and fixed read-only allowedTools [find, grep, ls, read] without exposing offerToken, while refusing unknown contextId or repoRoot/tools overrides with 400 (probe-slice02.mjs, probe-pi-agent.mjs)."
+    },
+    {
+      "id": "02-007",
+      "status": "PASS",
+      "evidence": "POST /api/voice/:id/barge-in completed in <300ms with 401/404 isolation, and retired POST /api/voice/offer returned 404 (probe-slice02.mjs, probe-simplify.mjs)."
+    },
+    {
+      "id": "02-008",
+      "status": "PASS",
+      "evidence": "GET / and GET /voice exposed explicit Start voice / Stop voice controls and 'Audio stays on this machine' notice, and retired /voice/deck-widget.js returned 404 (probe-slice02.mjs)."
+    },
+    {
+      "id": "02-009",
+      "status": "PASS",
+      "evidence": "Live POST /api/voice/transcribe returned Parakeet transcript (provider=parakeet), POST /api/voice/speech returned 200 WAV (blank input returned 400), and Python sidecar unit tests (18/18) verified 503 with no Whisper fallback."
+    },
+    {
+      "id": "02-010",
+      "status": "PASS",
+      "evidence": "GET /api/voice/features exposed voxlock/rnnoise readiness, POST /api/voice/transcribe?inputFilter=rnnoise returned filterMetrics, unsupported filter returned 400, and unready voxlock returned 503 naming readyAlternatives=[rnnoise] with no silent bypass."
+    },
+    {
+      "id": "02-011",
+      "status": "PASS",
+      "evidence": "Stopping 6 voice sessions retained only the 5 newest diagnostics for Alice via GET /api/voice/diagnostics while Bob saw 0 diagnostics."
+    },
+    {
+      "id": "02-012",
+      "status": "PASS",
+      "evidence": "Python test_turn_stream.py (5/5 tests) verified VAD/SmartTurn/Parakeet/empty-transcript/fail-closed WebSocket stream, and probe-ux-golden.mjs check_active_dock verified live Chromium WebSocket streaming (#mic -> Mute/Unmute -> Stop voice)."
+    },
+    {
+      "id": "02-013",
+      "status": "PASS",
+      "evidence": "probe-pi-agent.mjs passed: GET /api/agent/status, multi-turn typed & voice Pi replies with provider=pi & relative filesUsed, 404 isolation, 400 repoRoot override refusal, and 503 fail-closed when Pi sim fails."
+    },
+    {
+      "id": "03-001",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified creating a proposed knowledge note linked to source conversationId."
+    },
+    {
+      "id": "03-002",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified 401 for unauthenticated knowledge list/approve and 404 / empty list for Bob on Alice's notes."
+    },
+    {
+      "id": "03-003",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified proposed -> confirmed / rejected transitions and 400 refusal on blank title."
+    },
+    {
+      "id": "03-004",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified filtering by status, topic, person, keyword q, and persistence across SIGKILL restart."
+    },
+    {
+      "id": "04-001",
+      "status": "FAIL",
+      "evidence": "POST /api/knowledge/:id/supersede returned HTTP 404 on live server; bi-temporal note superseding is not implemented in impl/src/kipina/server.clj or knowledge.clj."
+    },
+    {
+      "id": "04-002",
+      "status": "FAIL",
+      "evidence": "POST /api/knowledge/:id/attributions returned HTTP 404 on live server; human attribution endpoint and UI controls are absent."
+    },
+    {
+      "id": "04-003",
+      "status": "FAIL",
+      "evidence": "GET /briefing and GET /api/briefing both returned HTTP 404 on live server; catch-up briefing page and endpoint are absent."
+    },
+    {
+      "id": "04-004",
+      "status": "FAIL",
+      "evidence": "Superseding, attribution, and briefing routes all returned HTTP 404; feature slice is unimplemented."
+    },
+    {
+      "id": "04-005",
+      "status": "FAIL",
+      "evidence": "Bi-temporal supersede lineage and attribution persistence cannot pass because supersede and attribution endpoints are missing (404)."
+    },
+    {
+      "id": "04-006",
+      "status": "FAIL",
+      "evidence": "GET /api/knowledge/export?format=jsonld returned HTTP 404 on live server; W3C JSON-LD/N-Quads export is absent."
+    },
+    {
+      "id": "04-007",
+      "status": "FAIL",
+      "evidence": "GET /api/raw/export?topic=my-new-repo returned HTTP 404 on live server; raw discovery bundle export is absent."
+    },
+    {
+      "id": "04-008",
+      "status": "PASS",
+      "evidence": "probe-mattermost.mjs passed: strict 4-tab nav (Voice/Canvas/Knowledge/Chat), /api/bridge/mattermost/status, proposal post + interactive approve with in-place edit, voice mirroring, and JSON/form-encoded chat messages with Pi diagram persistence."
+    },
+    {
+      "id": "04-009",
+      "status": "PASS",
+      "evidence": "probe-whatsapp.mjs passed (401/403/409/503, HMAC inbound firewall, allowlist drop/forward, approval_required draft + send/cancel, direct send), Go whatsapp sidecar tests passed (2/2), and WhatsApp routes/drafts survived SIGKILL."
+    },
+    {
+      "id": "05-001",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified canvas creation at v1 linked to conversationId with CanvasCreated event and owner eventCount."
+    },
+    {
+      "id": "05-002",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified append-only v1/v2 edit history surviving SIGKILL."
+    },
+    {
+      "id": "05-003",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified 401 unauth and 404 Bob cross-owner read/edit isolation."
+    },
+    {
+      "id": "05-004",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified POST /api/canvas/:id/promote creates proposed note retaining sourceCanvasId and sourceConversationId."
+    },
+    {
+      "id": "05-005",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified 400 refusals on unsupported modality and blank title/content without incrementing canvas count or eventCount."
+    },
+    {
+      "id": "05-006",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified GET /api/mcp-apps catalog, strict CSP default-src 'none' resources, 401/400/404 guards, and sandbox=allow-scripts JSON-RPC 2.0 host assets."
+    },
+    {
+      "id": "05-007",
+      "status": "PASS",
+      "evidence": "probe-visual-mcp.mjs and probe-ux-golden.mjs passed: live MCP App on /, auto-presented Pi voice diagram/slides, live SSE canvas sync, and fresh-page Playwright check confirmed both sequenceDiagram (7 shapes) and stateDiagram-v2 (10 shapes) render SVGs."
+    },
+    {
+      "id": "05-008",
+      "status": "PASS",
+      "evidence": "probe-ux-golden.mjs passed across 1280x800 and 390x844 viewports (idle load, active dock Mute/Unmute/Stop, Last visual/Reset, borderless rendering, 0px overflow)."
+    },
+    {
+      "id": "05-009",
+      "status": "PASS",
+      "evidence": "probe-ux-golden.mjs verified /canvas Visuals Library gallery across 1440x900, 1280x800, and 390x844 (modality pills, no raw ID inputs or Domain events clutter, Expand fullscreen, dialog modals)."
+    }
+  ],
+  "simplify": [
+    {
+      "id": "simplify-001",
+      "status": "PASS",
+      "evidence": "probe-simplify.mjs assertWave1Static + live retired route checks (/api/voice/offer 404, /voice/deck-widget.js 404) passed: reitit-ring, next.jdbc, single kipina.http HttpClient, cached static/auth tokens, zero dead cargo."
+    },
+    {
+      "id": "simplify-002",
+      "status": "PASS",
+      "evidence": "probe-simplify.mjs assertWave2Static + live SSE check passed: kipina.turns, kipina.events, declarative route auth policy, 401 unauth /api/events, Bob SSE isolation, Alice live CanvasCreated push, zero setInterval polling."
+    },
+    {
+      "id": "simplify-003",
+      "status": "FAIL",
+      "evidence": "probe-simplify.mjs failed in assertMultiDiagramRender on stateDiagram-v2 ({'hasSvg': False, 'text': '', 'shapes': 0}). Root cause: impl/resources/mcp-apps/shared.js declares top-level `const state`, throwing `Identifier 'state' has already been declared` when Playwright reuses the same page across consecutive page.set_content(html) calls (static Wave 3 checks and sequenceDiagram passed)."
+    },
+    {
+      "id": "simplify-004",
+      "status": "PASS",
+      "evidence": "probe-simplify.mjs assertWave4Static passed (no sidecar/ws_proto.py, no openai/runner/webrtc extras, honest WebSocketPCM16 transport, no /api/offer) and all 18 Python sidecar unit tests passed."
+    }
+  ],
+  "suites": {
+    "verify_sh": {
+      "status": "PASS",
+      "details": "verify OK; Clojure impl/test.sh ran 33 tests containing 509 assertions (0 failures, 0 errors)"
+    },
+    "python_sidecar_unittest": {
+      "status": "PASS",
+      "passed": 18,
+      "total": 18
+    },
+    "go_whatsapp_test": {
+      "status": "PASS",
+      "passed": 2,
+      "total": 2
+    },
+    "probe_slice01": {
+      "status": "PASS"
+    },
+    "probe_slice02": {
+      "status": "PASS"
+    },
+    "probe_slice03": {
+      "status": "PASS"
+    },
+    "probe_slice04": {
+      "status": "FAIL",
+      "details": "Failed at line 85 (04-ui: GET / missing /briefing link); independent probing confirmed /briefing, /api/briefing, /api/knowledge/:id/supersede, /api/knowledge/:id/attributions, /api/knowledge/export, and /api/raw/export all return 404."
+    },
+    "probe_slice05": {
+      "status": "PASS"
+    },
+    "probe_pi_agent": {
+      "status": "PASS"
+    },
+    "probe_mattermost": {
+      "status": "PASS"
+    },
+    "probe_whatsapp": {
+      "status": "PASS"
+    },
+    "probe_ux_golden": {
+      "status": "PASS"
+    },
+    "probe_visual_mcp": {
+      "status": "PASS"
+    },
+    "probe_simplify_live": {
+      "status": "FAIL",
+      "details": "Wave 1-4 static checks, retired routes, live SSE isolation, split JS assets, and sequenceDiagram passed; failed in assertMultiDiagramRender on stateDiagram-v2 due to top-level `const state` re-declaration on Playwright page.set_content reuse."
+    },
+    "sigkill_durability_live": {
+      "status": "PASS",
+      "details": "Verified conversation, canvas, knowledge note, WhatsApp route + draft, and mid-execution slow ACP task crash-resume across kill -9 on live SQLite DB."
+    }
+  }
+}

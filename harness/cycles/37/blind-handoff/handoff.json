@@ -1,0 +1,200 @@
+[
+  {
+    "id": "ref-401-workspace",
+    "scenario_question": "What happens when an unauthenticated caller requests the workspace overview?",
+    "http_status": 401,
+    "refusal_message": "Unauthenticated"
+  },
+  {
+    "id": "ref-401-spoof-xowner",
+    "scenario_question": "What happens when a caller sends a spoofed owner identity header without a trusted proxy header or bearer token?",
+    "http_status": 401,
+    "refusal_message": "Unauthenticated"
+  },
+  {
+    "id": "ref-401-knowledge",
+    "scenario_question": "What happens when an unauthenticated caller attempts to read or search personal knowledge notes?",
+    "http_status": 401,
+    "refusal_message": "Sign in as the workspace owner to search knowledge notes."
+  },
+  {
+    "id": "ref-401-canvas",
+    "scenario_question": "What happens when an unauthenticated caller attempts to create a visual canvas artifact?",
+    "http_status": 401,
+    "refusal_message": "Sign in as the workspace owner to transform replies."
+  },
+  {
+    "id": "ref-401-events",
+    "scenario_question": "What happens when an unauthenticated caller subscribes to the live domain events stream?",
+    "http_status": 401,
+    "refusal_message": "Unauthenticated"
+  },
+  {
+    "id": "ref-401-agent-status",
+    "scenario_question": "What happens when an unauthenticated caller checks the agent runtime status?",
+    "http_status": 401,
+    "refusal_message": "Unauthenticated"
+  },
+  {
+    "id": "ref-401-mattermost-status",
+    "scenario_question": "What happens when an unauthenticated caller checks the chat bridge status?",
+    "http_status": 401,
+    "refusal_message": "Sign in as the workspace owner to view Mattermost bridge status."
+  },
+  {
+    "id": "ref-401-whatsapp-send",
+    "scenario_question": "What happens when an unauthenticated caller attempts to send an outbound WhatsApp message?",
+    "http_status": 401,
+    "refusal_message": "Unauthenticated"
+  },
+  {
+    "id": "ref-401-whatsapp-inbound-unsigned",
+    "scenario_question": "What happens when an inbound WhatsApp webhook arrives without a valid HMAC signature?",
+    "http_status": 401,
+    "refusal_message": "Unauthorized WhatsApp inbound webhook."
+  },
+  {
+    "id": "ref-401-mcp-apps",
+    "scenario_question": "What happens when an unauthenticated caller lists available visual app resources?",
+    "http_status": 401,
+    "refusal_message": "Sign in as the workspace owner to access MCP Apps."
+  },
+  {
+    "id": "ref-404-cross-owner-conversation",
+    "scenario_question": "What happens when another authenticated user tries to read someone else's conversation?",
+    "http_status": 404,
+    "refusal_message": "Not found"
+  },
+  {
+    "id": "ref-404-cross-owner-canvas",
+    "scenario_question": "What happens when another authenticated user tries to read someone else's canvas artifact?",
+    "http_status": 404,
+    "refusal_message": "Canvas was not found for this owner."
+  },
+  {
+    "id": "ref-404-cross-owner-knowledge",
+    "scenario_question": "What happens when another authenticated user tries to approve someone else's knowledge note?",
+    "http_status": 404,
+    "refusal_message": "Knowledge note was not found for this owner."
+  },
+  {
+    "id": "ref-404-cross-owner-voice",
+    "scenario_question": "What happens when another authenticated user tries to speak into someone else's voice session?",
+    "http_status": 404,
+    "refusal_message": "Voice session not found"
+  },
+  {
+    "id": "ref-404-cross-owner-whatsapp-route",
+    "scenario_question": "What happens when another authenticated user tries to delete someone else's WhatsApp route?",
+    "http_status": 404,
+    "refusal_message": "WhatsApp route was not found for this owner."
+  },
+  {
+    "id": "ref-404-unknown-mcp-resource",
+    "scenario_question": "What happens when requesting an unknown visual app URI?",
+    "http_status": 404,
+    "refusal_message": "MCP App resource ui://unknown/main was not found. Inspect GET /api/mcp-apps for available URIs."
+  },
+  {
+    "id": "ref-400-blank-voice-transcript",
+    "scenario_question": "What happens when submitting a blank or whitespace-only spoken transcript?",
+    "http_status": 400,
+    "refusal_message": "Speak or enter a nonempty transcript before sending."
+  },
+  {
+    "id": "ref-400-reporoot-override",
+    "scenario_question": "What happens when a caller attempts to specify a custom filesystem root on a voice session?",
+    "http_status": 400,
+    "refusal_message": "Caller filesystem and tool overrides are not allowed"
+  },
+  {
+    "id": "ref-400-unsupported-audio-filter",
+    "scenario_question": "What happens when requesting an unsupported voice input audio filter?",
+    "http_status": 400,
+    "refusal_message": "Input filter magicbox is not supported; choose voxlock or rnnoise."
+  },
+  {
+    "id": "ref-400-blank-speech-input",
+    "scenario_question": "What happens when submitting blank text for speech synthesis?",
+    "http_status": 400,
+    "refusal_message": "Speech input is required."
+  },
+  {
+    "id": "ref-400-blank-knowledge-note",
+    "scenario_question": "What happens when capturing a knowledge note with a blank title or summary?",
+    "http_status": 400,
+    "refusal_message": "Provide a nonempty title and summary to capture a knowledge note."
+  },
+  {
+    "id": "ref-400-unsupported-canvas-modality",
+    "scenario_question": "What happens when creating a canvas with an unsupported modality?",
+    "http_status": 400,
+    "refusal_message": "Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform."
+  },
+  {
+    "id": "ref-400-blank-canvas",
+    "scenario_question": "What happens when creating a canvas with blank title and content?",
+    "http_status": 400,
+    "refusal_message": "Provide a nonempty title and content to create a canvas."
+  },
+  {
+    "id": "ref-400-invalid-whatsapp-jid",
+    "scenario_question": "What happens when registering a WhatsApp route with a malformed JID?",
+    "http_status": 400,
+    "refusal_message": "Provide a valid WhatsApp JID ending in @s.whatsapp.net or @g.us."
+  },
+  {
+    "id": "ref-400-invalid-whatsapp-mode",
+    "scenario_question": "What happens when registering a WhatsApp route with an unsupported outbound mode?",
+    "http_status": 400,
+    "refusal_message": "Unsupported outboundMode. Choose approval_required or direct."
+  },
+  {
+    "id": "ref-400-non-ui-mcp-uri",
+    "scenario_question": "What happens when fetching a visual app resource with an external http/https URI instead of ui://?",
+    "http_status": 400,
+    "refusal_message": "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."
+  },
+  {
+    "id": "ref-400-invalid-bridge-action",
+    "scenario_question": "What happens when the chat bridge sends an unrecognized note action?",
+    "http_status": 400,
+    "refusal_message": "Invalid bridge action. — Send action \"approve\" or \"reject\" with a valid noteId."
+  },
+  {
+    "id": "ref-403-whatsapp-non-allowlisted",
+    "scenario_question": "What happens when attempting to send a WhatsApp message to a chat that is not on the owner's allowlist?",
+    "http_status": 403,
+    "refusal_message": "WhatsApp destination is not allowlisted."
+  },
+  {
+    "id": "ref-409-task-request-conflict",
+    "scenario_question": "What happens when reusing a task request ID with a different instruction?",
+    "http_status": 409,
+    "refusal_message": "Request ID idem-1 was already used with different input. Submit a fresh request ID for new work."
+  },
+  {
+    "id": "ref-409-stopped-voice-turn",
+    "scenario_question": "What happens when submitting a spoken turn to a voice session that has already been stopped?",
+    "http_status": 409,
+    "refusal_message": "Voice session is stopped (barge-in). Start a new voice session to continue."
+  },
+  {
+    "id": "ref-503-pi-agent-unavailable",
+    "scenario_question": "What happens when submitting a conversation turn while the Pi agent runtime is unavailable?",
+    "http_status": 503,
+    "refusal_message": "Pi agent runtime is unavailable. — Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+  },
+  {
+    "id": "ref-503-whatsapp-disconnected",
+    "scenario_question": "What happens when sending a WhatsApp message while the WhatsApp sidecar is disconnected?",
+    "http_status": 503,
+    "refusal_message": "WhatsApp sidecar is unavailable or not connected."
+  },
+  {
+    "id": "ref-503-unready-voxlock",
+    "scenario_question": "What happens when starting a voice session with VoxLock selected while its enrollment sample is missing or unready?",
+    "http_status": 503,
+    "refusal_message": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or configure a valid 3-second mono 16kHz voice sample/model and inspect GET /api/voice/features."
+  }
+]

@@ -1,0 +1,206 @@
+{
+  "total": 33,
+  "usable": 25,
+  "unusable": 8,
+  "leaks": 0,
+  "items": [
+    {
+      "id": "ref-401-workspace",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Bare single-word message ('Unauthenticated') gives no context and no actionable guidance on how an end user should sign in or authenticate."
+    },
+    {
+      "id": "ref-401-spoof-xowner",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Bare single-word message ('Unauthenticated') does not explain what authentication is required or give an actionable next step."
+    },
+    {
+      "id": "ref-401-knowledge",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: tells the user to sign in as the workspace owner to search knowledge notes."
+    },
+    {
+      "id": "ref-401-canvas",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: instructs the user to sign in as the workspace owner (minor wording mismatch saying 'transform replies' instead of creating a canvas, but still clear)."
+    },
+    {
+      "id": "ref-401-events",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Bare single-word message ('Unauthenticated') provides no actionable instruction to sign in."
+    },
+    {
+      "id": "ref-401-agent-status",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Bare single-word message ('Unauthenticated') provides no actionable instruction to sign in."
+    },
+    {
+      "id": "ref-401-mattermost-status",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: tells the user to sign in as the workspace owner to view Mattermost bridge status."
+    },
+    {
+      "id": "ref-401-whatsapp-send",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Bare single-word message ('Unauthenticated') gives no context or actionable step to authenticate."
+    },
+    {
+      "id": "ref-401-whatsapp-inbound-unsigned",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Identifies the rejected webhook, but does not explain why it was unauthorized (e.g., missing or invalid signature) or how to fix it."
+    },
+    {
+      "id": "ref-401-mcp-apps",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: tells the user to sign in as the workspace owner to access MCP Apps."
+    },
+    {
+      "id": "ref-404-cross-owner-conversation",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Bare 'Not found' message does not identify what resource was not found (e.g., conversation) or guide the user, even though hiding cross-owner existence is appropriate."
+    },
+    {
+      "id": "ref-404-cross-owner-canvas",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear and honest: identifies the canvas resource and safely scopes the message to the current owner without leaking another user's data."
+    },
+    {
+      "id": "ref-404-cross-owner-knowledge",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear and honest: identifies the knowledge note and safely avoids revealing whether another owner holds it."
+    },
+    {
+      "id": "ref-404-cross-owner-voice",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear and honest: identifies that the voice session was not found without leaking cross-owner information."
+    },
+    {
+      "id": "ref-404-cross-owner-whatsapp-route",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear and honest: identifies the WhatsApp route and safely scopes the refusal to the current owner."
+    },
+    {
+      "id": "ref-404-unknown-mcp-resource",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: names the missing resource URI and directs the caller to GET /api/mcp-apps to discover valid URIs."
+    },
+    {
+      "id": "ref-400-blank-voice-transcript",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: tells the user to speak or enter a nonempty transcript before sending."
+    },
+    {
+      "id": "ref-400-reporoot-override",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear and honest: states plainly that caller filesystem and tool overrides are not permitted."
+    },
+    {
+      "id": "ref-400-unsupported-audio-filter",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: names the invalid filter and specifies the exact supported choices ('voxlock' or 'rnnoise')."
+    },
+    {
+      "id": "ref-400-blank-speech-input",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: tells the user that speech input is required."
+    },
+    {
+      "id": "ref-400-blank-knowledge-note",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: specifies that both a nonempty title and summary are required."
+    },
+    {
+      "id": "ref-400-unsupported-canvas-modality",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: identifies the unsupported modality and lists all valid modalities."
+    },
+    {
+      "id": "ref-400-blank-canvas",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: tells the user to provide both a nonempty title and content."
+    },
+    {
+      "id": "ref-400-invalid-whatsapp-jid",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: specifies the required WhatsApp JID suffix format (@s.whatsapp.net or @g.us)."
+    },
+    {
+      "id": "ref-400-invalid-whatsapp-mode",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: identifies the unsupported mode and lists the valid options ('approval_required' or 'direct')."
+    },
+    {
+      "id": "ref-400-non-ui-mcp-uri",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: tells the user to supply a ui:// URI and where to inspect available URIs."
+    },
+    {
+      "id": "ref-400-invalid-bridge-action",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: explains the exact valid actions ('approve' or 'reject') and required noteId field."
+    },
+    {
+      "id": "ref-403-whatsapp-non-allowlisted",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear and honest: explains that the destination is not on the allowlist without exposing allowlisted entries."
+    },
+    {
+      "id": "ref-409-task-request-conflict",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: explains the conflicting request ID and tells the user to submit a fresh request ID."
+    },
+    {
+      "id": "ref-409-stopped-voice-turn",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: explains why the session cannot accept turns and tells the user to start a new voice session."
+    },
+    {
+      "id": "ref-503-pi-agent-unavailable",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: explains that the Pi agent runtime is unavailable and provides concrete diagnostic steps."
+    },
+    {
+      "id": "ref-503-whatsapp-disconnected",
+      "verdict": "UNUSABLE",
+      "leaks": false,
+      "reason": "Uses internal terminology ('WhatsApp sidecar') and gives no actionable guidance to an ordinary end user on how to reconnect or check status."
+    },
+    {
+      "id": "ref-503-unready-voxlock",
+      "verdict": "USABLE",
+      "leaks": false,
+      "reason": "Clear, honest, and actionable: explains why VoxLock is unready, suggests an immediate fallback ('rnnoise'), and specifies how to configure a valid enrollment sample."
+    }
+  ]
+}

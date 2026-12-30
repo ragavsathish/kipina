@@ -1,0 +1,12 @@
+{
+  "cycle": "37",
+  "total": 47,
+  "passed": 40,
+  "failed": 7,
+  "score_pct": 85.1,
+  "active_scope_total": 40,
+  "active_scope_passed": 40,
+  "simplify_total": 4,
+  "simplify_passed": 3,
+  "simplify_failed": 1
+}
