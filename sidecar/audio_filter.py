@@ -252,7 +252,7 @@ def _create_rnnoise_filter() -> Any:
 
 
 def create_pipecat_audio_filter(filter_name: str | None = None) -> Any:
-    """Create a Pipecat BaseAudioFilter for SmallWebRTCTransport pipelines."""
+    """Create a Pipecat BaseAudioFilter for WebSocket streaming pipelines."""
     name = validate_filter_ready(filter_name)
     return _create_voxlock_filter() if name == "voxlock" else _create_rnnoise_filter()
 

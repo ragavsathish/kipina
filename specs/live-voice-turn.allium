@@ -28,7 +28,6 @@ surface LiveVoiceTurn {
     provides:
         ReadVoiceFeatures(caller)
         StartVoiceSession(caller, conversation_id, context_id, input_filter)
-        ExchangeWebRtcOffer(caller, voice_session_id, sdp_offer)
         StreamVoiceAudio(caller, voice_session_id, input_filter)
         SubmitSpokenTurn(caller, voice_session_id, transcript)
         TranscribeAudio(caller, wav_audio, input_filter)
@@ -38,19 +37,17 @@ surface LiveVoiceTurn {
         ListAudioDiagnostics(caller)
 
     @guarantee ExplicitVoiceStartOnly
-        -- @item-02-001, @item-02-008: Opening or reloading /voice or loading
-        -- the Ask-the-Deck widget never starts a voice session or requests
-        -- microphone permission.
+        -- @item-02-001, @item-02-008: Opening or reloading / or /voice
+        -- never starts a voice session or requests microphone permission.
         for all vs in VoiceSession:
             created_by_explicit_action(vs)
 
     @guarantee VoiceOwnerIsolation
         -- @item-02-002: Only the authenticated owner of the bound conversation
-        -- may start, negotiate WebRTC for, speak into, barge-in, or stop its VoiceSession.
+        -- may start, stream audio for, speak into, barge-in, or stop its VoiceSession.
         for all caller, vs in VoiceSession:
             (not caller.authenticated or caller.id != vs.owner_id) implies
-                refused(ExchangeWebRtcOffer(caller, vs.id, _))
-                and refused(StreamVoiceAudio(caller, vs.id, _))
+                refused(StreamVoiceAudio(caller, vs.id, _))
                 and refused(SubmitSpokenTurn(caller, vs.id, _))
                 and refused(BargeInVoiceSession(caller, vs.id))
                 and refused(StopVoiceSession(caller, vs.id, _))
@@ -74,8 +71,8 @@ surface LiveVoiceTurn {
                 registered_context(vs.context_id)
                 and read_only_tools_fixed(vs)
 
-    @guarantee LocalWebRtcAndFastBargeIn
-        -- @item-02-004, @item-02-007: WebRTC SDP offers stay local behind core auth;
+    @guarantee LocalVoiceAndFastBargeIn
+        -- @item-02-004, @item-02-007: Voice transport stays local behind core auth;
         -- barge-in cancels active speech within 300ms and returns to listening;
         -- explicit stop ends the session and refuses subsequent turns with a next action.
         for all caller, vs in VoiceSession:

@@ -8,18 +8,15 @@ Pipeline per connection (strictly in memory, zero logging, zero Whisper fallback
 """
 from __future__ import annotations
 
-import asyncio
 import inspect
 import json
 import math
-import threading
 import time
 from array import array
 from collections import deque
 from dataclasses import dataclass
-from typing import Any, BinaryIO, Callable
+from typing import Any, Awaitable, Callable
 
-import ws_proto
 from audio_filter import CHUNK_BYTES, TARGET_SAMPLE_RATE, acquire_stream_filter
 from mlx_client import transcribe_parakeet
 from wav_io import MAX_AUDIO_SECONDS, VoiceClientError, pcm_to_wav
@@ -174,7 +171,7 @@ class TurnStreamSession:
         input_filter: str,
         deps: StreamDeps,
         cfg: dict[str, Any],
-        emit: Callable[[dict[str, Any]], None],
+        emit: Callable[[dict[str, Any]], Awaitable[None] | None],
     ) -> None:
         self.input_filter = input_filter
         self._filter = deps.audio_filter
@@ -191,6 +188,9 @@ class TurnStreamSession:
         self._last_vad_speaking = False
         self._silence_frames = 0
         self._reset_metrics()
+
+    async def _send_event(self, payload: dict[str, Any]) -> None:
+        await _maybe_await(self._emit(payload))
 
     def _reset_metrics(self) -> None:
         self._filter_ns = 0
@@ -252,14 +252,14 @@ class TurnStreamSession:
             del self._filtered_buf[:VAD_FRAME_BYTES]
             await self._process_frame(frame)
 
-    def _begin_speech(self, frame: bytes) -> None:
+    async def _begin_speech(self, frame: bytes) -> None:
         self._speaking = True
         self._silence_frames = 0
         for prev in self._pre_roll:
             self._speech_buf.extend(prev)
         self._pre_roll.clear()
         self._speech_buf.extend(frame)
-        self._emit({"type": "vad", "state": "speaking"})
+        await self._send_event({"type": "vad", "state": "speaking"})
 
     async def _check_end_of_turn(self, vad_quiet: bool, append_state: Any) -> bool:
         if len(self._speech_buf) >= MAX_SPEECH_BYTES:
@@ -279,7 +279,7 @@ class TurnStreamSession:
             self._pre_roll.append(frame)
             return
         self._last_vad_speaking = True
-        self._begin_speech(frame)
+        await self._begin_speech(frame)
         await _maybe_await(self._smart_turn.append_audio(frame, True))
 
     def _update_last_vad(self, vad_name: str, is_speech: bool) -> bool:
@@ -296,7 +296,7 @@ class TurnStreamSession:
         append_state = await _maybe_await(self._smart_turn.append_audio(frame, is_speech))
         vad_quiet = self._update_last_vad(vad_name, is_speech)
         if await self._check_end_of_turn(vad_quiet, append_state):
-            self._finalize_turn()
+            await self._finalize_turn()
 
     async def _process_frame(self, frame: bytes) -> None:
         vad_name = _state_name(await _maybe_await(self._vad.analyze_audio(frame)))
@@ -306,11 +306,11 @@ class TurnStreamSession:
             return
         await self._handle_active_frame(frame, vad_name, is_speech)
 
-    def _emit_transcript(self, wav_bytes: bytes, metrics: dict[str, Any]) -> None:
+    async def _emit_transcript(self, wav_bytes: bytes, metrics: dict[str, Any]) -> None:
         try:
             result = self._transcribe(wav_bytes, self._cfg)
         except VoiceClientError as exc:
-            self._emit(
+            await self._send_event(
                 {
                     "type": "error",
                     "status": exc.status,
@@ -321,7 +321,7 @@ class TurnStreamSession:
             return
         text = str(result.get("text") or "").strip()
         if not text:
-            self._emit(
+            await self._send_event(
                 {
                     "type": "transcript_empty",
                     "inputFilter": self.input_filter,
@@ -330,7 +330,7 @@ class TurnStreamSession:
                 }
             )
             return
-        self._emit(
+        await self._send_event(
             {
                 "type": "transcript",
                 "text": text,
@@ -342,22 +342,22 @@ class TurnStreamSession:
             }
         )
 
-    def _finalize_turn(self) -> None:
+    async def _finalize_turn(self) -> None:
         if not self._speech_buf:
             self._reset_turn()
             return
         pcm = bytes(self._speech_buf)
         metrics = self._metrics()
         self._reset_turn()
-        self._emit({"type": "vad", "state": "quiet"})
-        self._emit(
+        await self._send_event({"type": "vad", "state": "quiet"})
+        await self._send_event(
             {
                 "type": "turn_complete",
                 "phase": "thinking",
                 "turnDetector": TURN_DETECTOR_NAME,
             }
         )
-        self._emit_transcript(pcm_to_wav(pcm, TARGET_SAMPLE_RATE), metrics)
+        await self._emit_transcript(pcm_to_wav(pcm, TARGET_SAMPLE_RATE), metrics)
 
     async def process_pcm(self, pcm_bytes: bytes) -> None:
         """Buffer, filter, VAD-score, and turn-detect an incoming PCM16 chunk."""
@@ -382,14 +382,14 @@ class TurnStreamSession:
                 _pad_bytes(self._filtered_buf, VAD_FRAME_BYTES)
                 await self._drain_frames()
             if self._speaking or self._speech_buf:
-                self._finalize_turn()
+                await self._finalize_turn()
 
 
 def _create_session(
     input_filter: str,
     audio_filter: Any,
     cfg: dict[str, Any],
-    emit: Callable[[dict[str, Any]], None],
+    emit: Callable[[dict[str, Any]], Awaitable[None] | None],
 ) -> TurnStreamSession:
     stop_secs = float(cfg.get("vad_stop_secs", 0.2))
     deps = StreamDeps(
@@ -401,35 +401,33 @@ def _create_session(
     return TurnStreamSession(input_filter, deps, cfg, emit)
 
 
-def run_stream_session(
-    rfile: BinaryIO, wfile: BinaryIO, input_filter: str, cfg: dict[str, Any]
-) -> None:
-    """Run the streaming voice turn loop for an upgraded WebSocket connection."""
-    write_lock = threading.Lock()
-    emit = lambda payload: ws_proto.send_text(wfile, payload, lock=write_lock)
+async def _dispatch_ws_message(session: TurnStreamSession, msg: dict[str, Any]) -> bool:
+    if msg.get("type") == "websocket.disconnect":
+        return False
+    binary = msg.get("bytes")
+    if binary is not None:
+        await session.process_pcm(binary)
+        return True
+    text = msg.get("text")
+    if text is not None:
+        await session.handle_control(text.encode("utf-8"))
+    return True
+
+
+async def run_ws_session(ws: Any, input_filter: str, cfg: dict[str, Any]) -> None:
+    """Run the streaming voice turn loop natively over an accepted ASGI WebSocket."""
     selected, audio_filter, release = _acquire_filter(input_filter)
-    loop = asyncio.new_event_loop()
     try:
-        session = _create_session(selected, audio_filter, cfg, emit)
+        session = _create_session(selected, audio_filter, cfg, ws.send_json)
         while True:
-            frame = ws_proto.read_frame(rfile, wfile=wfile, lock=write_lock)
-            if frame is None:
+            msg = await ws.receive()
+            if not await _dispatch_ws_message(session, msg):
                 return
-            opcode, payload = frame
-            if opcode == ws_proto.OP_CLOSE:
-                return
-            if opcode == ws_proto.OP_BINARY:
-                loop.run_until_complete(session.process_pcm(payload))
-            elif opcode == ws_proto.OP_TEXT:
-                loop.run_until_complete(session.handle_control(payload))
     except VoiceClientError as exc:
-        ws_proto.send_text(
-            wfile,
-            {"type": "error", "status": exc.status, "error": exc.message, "provider": "parakeet"},
-            lock=write_lock,
+        await ws.send_json(
+            {"type": "error", "status": exc.status, "error": exc.message, "provider": "parakeet"}
         )
-    except (ws_proto.WebSocketError, BrokenPipeError, ConnectionResetError, OSError):
+    except (BrokenPipeError, ConnectionResetError, OSError, RuntimeError):
         return None
     finally:
-        loop.close()
         release()

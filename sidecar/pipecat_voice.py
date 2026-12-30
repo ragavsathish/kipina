@@ -1,11 +1,10 @@
-"""Slim Kipinä Slice 02 voice sidecar (ADR-013, ADR-014, Issue #2).
+"""Slim async ASGI voice sidecar for Kipinä (ADR-014, ADR-015, ADR-020).
 
 Runs on the private Compose network behind Kipinä Core (no public host port).
-Routes incoming audio through the selected server-side input filter (VoxLock or
-RNNoise) before delegating Parakeet STT (`/api/transcribe`) and Kokoro TTS
-(`/api/speech`) to the host's private native MLX Speech Broker. Audio and
-transcripts stay strictly in memory — never logged, never persisted, never
-silently bypassed, and never fallen back to Whisper.
+Serves HTTP endpoints (/health, /api/features, /api/transcribe, /api/speech,
+/api/barge-in) and native async WebSocket streaming (/api/stream) over Starlette
+and Uvicorn with zero access logging, zero hand-rolled RFC 6455 framing, and
+zero Whisper fallback.
 """
 from __future__ import annotations
 
@@ -14,11 +13,15 @@ import os
 import secrets
 import sys
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs, urlparse
 
-import ws_proto
+import uvicorn
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route, WebSocketRoute
+from starlette.websockets import WebSocket
+
 from audio_filter import audio_filter_readiness, filter_wav_bytes, validate_filter_ready
 from mlx_client import (
     MAX_AUDIO_BYTES,
@@ -29,7 +32,10 @@ from mlx_client import (
     validate_broker_url,
     validate_stt_model,
 )
-from turn_stream import TURN_DETECTOR_NAME, run_stream_session
+from turn_stream import TURN_DETECTOR_NAME, run_ws_session
+
+NO_STORE_HEADERS = {"Cache-Control": "no-store"}
+MAX_REQUEST_BYTES = MAX_AUDIO_BYTES + 65536
 
 
 def _silence_loguru() -> None:
@@ -77,7 +83,7 @@ def pipeline_config() -> dict[str, Any]:
     """Return the immutable local-only voice sidecar settings (no secrets or paths)."""
     cfg = runtime_config()
     return {
-        "transport": "SmallWebRTCTransport",
+        "transport": "WebSocketPCM16",
         "audio_local_only": True,
         "core_url": cfg["core_url"],
         "mlx_broker_url": cfg["mlx_broker_url"],
@@ -86,7 +92,7 @@ def pipeline_config() -> dict[str, Any]:
         "tts_model": cfg["tts_model"],
         "whisper_fallback_enabled": False,
         "vad": {"analyzer": "DiagnosticSileroVADAnalyzer", "stop_secs": cfg["vad_stop_secs"]},
-        "turn_detector": "LocalSmartTurnAnalyzerV3",
+        "turn_detector": TURN_DETECTOR_NAME,
         "audio_filter": audio_filter_readiness(),
         "barge_in_budget_ms": 300,
     }
@@ -101,20 +107,6 @@ def build_barge_in_ack(voice_session_id: str, started_ns: int) -> dict[str, Any]
         "state": "listening",
         "ttsCancelled": True,
         "elapsedMs": elapsed_ms,
-    }
-
-
-def _build_offer_answer(payload: dict[str, Any]) -> dict[str, Any]:
-    sdp = str(payload.get("sdp") or "")
-    if not sdp:
-        raise VoiceClientError("WebRTC offer requires non-empty 'sdp'.", 400)
-    selected_filter = validate_filter_ready(payload.get("inputFilter"))
-    return {
-        "type": "answer",
-        "sdp": sdp,
-        "voiceSessionId": payload.get("voiceSessionId"),
-        "inputFilter": selected_filter,
-        "audioLocalOnly": True,
     }
 
 
@@ -135,6 +127,27 @@ def _health_payload(cfg: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _json_response(status: int, payload: dict[str, Any]) -> JSONResponse:
+    return JSONResponse(payload, status_code=status, headers=NO_STORE_HEADERS)
+
+
+def _error_response(exc: VoiceClientError, provider: str | None = None) -> JSONResponse:
+    body: dict[str, Any] = {"error": exc.message}
+    if exc.metadata:
+        body.update(exc.metadata)
+    if provider:
+        body["provider"] = provider
+    return _json_response(exc.status, body)
+
+
+def _authorized_headers(headers: Any, cfg: dict[str, Any]) -> bool:
+    expected = cfg["sidecar_token"]
+    if not expected:
+        return True
+    provided = headers.get("x-voice-sidecar-token", "")
+    return secrets.compare_digest(provided, expected)
+
+
 def _parse_json_body(raw: bytes) -> dict[str, Any]:
     try:
         parsed = json.loads((raw or b"{}").decode("utf-8"))
@@ -143,6 +156,16 @@ def _parse_json_body(raw: bytes) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise VoiceClientError("Request body must be a JSON object.", 400)
     return parsed
+
+
+async def _read_bounded_body(request: Request) -> bytes:
+    content_length = request.headers.get("content-length")
+    if content_length and int(content_length) > MAX_REQUEST_BYTES:
+        raise VoiceClientError("Request payload exceeds maximum audio size.", 413)
+    raw = await request.body()
+    if len(raw) > MAX_REQUEST_BYTES:
+        raise VoiceClientError("Request payload exceeds maximum audio size.", 413)
+    return raw
 
 
 def _handle_transcribe(
@@ -155,151 +178,127 @@ def _handle_transcribe(
     return {**result, "inputFilter": selected_filter, "filterMetrics": metrics}
 
 
-class VoiceSidecarHandler(BaseHTTPRequestHandler):
-    """Silent, in-memory HTTP handler for Kipinä's private voice sidecar."""
+def _ready_event(selected_filter: str, cfg: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "ready",
+        "inputFilter": selected_filter,
+        "vad": {"analyzer": "DiagnosticSileroVADAnalyzer", "stopSecs": cfg["vad_stop_secs"]},
+        "turnDetector": TURN_DETECTOR_NAME,
+    }
 
-    protocol_version = "HTTP/1.1"
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        """Suppress HTTP access logs so audio and transcripts are never logged."""
-        return None
+async def _route_health(_request: Request) -> JSONResponse:
+    return _json_response(200, _health_payload(runtime_config()))
 
-    def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
 
-    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
-        encoded = json.dumps(payload).encode("utf-8")
-        self._send_bytes(status, "application/json", encoded)
+async def _route_features(request: Request) -> JSONResponse:
+    if not _authorized_headers(request.headers, runtime_config()):
+        return _json_response(401, {"error": "Unauthorized voice sidecar caller."})
+    return _json_response(200, _features_payload())
 
-    def _read_bounded_body(self) -> bytes:
-        length = int(self.headers.get("Content-Length", "0"))
-        if length > MAX_AUDIO_BYTES + 65536:
-            raise VoiceClientError("Request payload exceeds maximum audio size.", 413)
-        return self.rfile.read(length) if length > 0 else b""
 
-    def _check_sidecar_auth(self, cfg: dict[str, Any]) -> bool:
-        expected = cfg["sidecar_token"]
-        if not expected:
-            return True
-        provided = self.headers.get("X-Voice-Sidecar-Token", "")
-        return secrets.compare_digest(provided, expected)
-
-    def _dispatch_post(self, cfg: dict[str, Any], raw: bytes) -> None:
-        if self.path == "/api/transcribe":
-            result = _handle_transcribe(
-                raw,
-                self.headers.get("Content-Type", ""),
-                self.headers.get("X-Voice-Input-Filter"),
-                cfg,
-            )
-            self._send_json(200, result)
-        elif self.path == "/api/speech":
-            wav_out = synthesize_kokoro(_parse_json_body(raw), cfg)
-            self._send_bytes(200, "audio/wav", wav_out)
-        elif self.path == "/api/offer":
-            self._send_json(200, _build_offer_answer(_parse_json_body(raw)))
-        elif self.path == "/api/barge-in":
-            started = time.monotonic_ns()
-            sid = str(_parse_json_body(raw).get("voiceSessionId") or "")
-            self._send_json(200, build_barge_in_ack(sid, started))
-        else:
-            self._send_json(404, {"error": "Not found"})
-
-    def _send_error_json(self, exc: VoiceClientError, provider: str | None = None) -> None:
-        body: dict[str, Any] = {"error": exc.message}
-        if exc.metadata:
-            body.update(exc.metadata)
-        if provider:
-            body["provider"] = provider
-        self._send_json(exc.status, body)
-
-    def _ready_event(self, selected_filter: str, cfg: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "type": "ready",
-            "inputFilter": selected_filter,
-            "vad": {"analyzer": "DiagnosticSileroVADAnalyzer", "stopSecs": cfg["vad_stop_secs"]},
-            "turnDetector": TURN_DETECTOR_NAME,
-        }
-
-    def _handle_stream(self, query: dict[str, list[str]]) -> None:
-        cfg = runtime_config()
-        if not self._check_sidecar_auth(cfg):
-            self._send_json(401, {"error": "Unauthorized voice sidecar caller."})
-            return
-        requested = (query.get("inputFilter") or [None])[0] or self.headers.get(
-            "X-Voice-Input-Filter"
+async def _route_transcribe(request: Request) -> JSONResponse:
+    cfg = runtime_config()
+    if not _authorized_headers(request.headers, cfg):
+        return _json_response(401, {"error": "Unauthorized voice sidecar caller."})
+    try:
+        raw = await _read_bounded_body(request)
+        result = _handle_transcribe(
+            raw,
+            request.headers.get("content-type", ""),
+            request.headers.get("x-voice-input-filter"),
+            cfg,
         )
+        return _json_response(200, result)
+    except VoiceClientError as exc:
+        return _error_response(exc, provider="parakeet")
+
+
+async def _route_speech(request: Request) -> Response:
+    cfg = runtime_config()
+    if not _authorized_headers(request.headers, cfg):
+        return _json_response(401, {"error": "Unauthorized voice sidecar caller."})
+    try:
+        raw = await _read_bounded_body(request)
+        wav_out = synthesize_kokoro(_parse_json_body(raw), cfg)
+        return Response(content=wav_out, status_code=200, media_type="audio/wav", headers=NO_STORE_HEADERS)
+    except VoiceClientError as exc:
+        return _error_response(exc)
+
+
+async def _route_barge_in(request: Request) -> JSONResponse:
+    cfg = runtime_config()
+    if not _authorized_headers(request.headers, cfg):
+        return _json_response(401, {"error": "Unauthorized voice sidecar caller."})
+    try:
+        started = time.monotonic_ns()
+        raw = await _read_bounded_body(request)
+        sid = str(_parse_json_body(raw).get("voiceSessionId") or "")
+        return _json_response(200, build_barge_in_ack(sid, started))
+    except VoiceClientError as exc:
+        return _error_response(exc)
+
+
+async def _route_stream_http(request: Request) -> JSONResponse:
+    cfg = runtime_config()
+    if not _authorized_headers(request.headers, cfg):
+        return _json_response(401, {"error": "Unauthorized voice sidecar caller."})
+    requested = request.query_params.get("inputFilter") or request.headers.get("x-voice-input-filter")
+    try:
+        validate_filter_ready(requested)
+    except VoiceClientError as exc:
+        return _error_response(exc, provider="parakeet")
+    return _json_response(400, {"error": "WebSocket upgrade required."})
+
+
+async def _route_stream_ws(websocket: WebSocket) -> None:
+    cfg = runtime_config()
+    if not _authorized_headers(websocket.headers, cfg):
+        await websocket.close(code=1008)
+        return
+    requested = websocket.query_params.get("inputFilter") or websocket.headers.get("x-voice-input-filter")
+    try:
+        selected = validate_filter_ready(requested)
+    except VoiceClientError:
+        await websocket.close(code=1008)
+        return
+    await websocket.accept()
+    try:
+        await websocket.send_json(_ready_event(selected, cfg))
+        await run_ws_session(websocket, selected, cfg)
+    finally:
         try:
-            selected = validate_filter_ready(requested)
-        except VoiceClientError as exc:
-            self._send_error_json(exc, provider="parakeet")
-            return
-        if not ws_proto.accept_upgrade(self):
-            self._send_json(400, {"error": "WebSocket upgrade required."})
-            return
-        self.close_connection = True
-        try:
-            ws_proto.send_text(self.wfile, self._ready_event(selected, cfg))
-            run_stream_session(self.rfile, self.wfile, selected, cfg)
-        except VoiceClientError as exc:
-            ws_proto.send_text(
-                self.wfile,
-                {"type": "error", "status": exc.status, "error": exc.message, "provider": "parakeet"},
-            )
-        except (BrokenPipeError, ConnectionResetError, OSError):
-            return None
-        finally:
-            ws_proto.send_close(self.wfile)
-
-    def do_GET(self) -> None:  # noqa: N802
-        parsed = urlparse(self.path)
-        if parsed.path == "/health":
-            self._send_json(200, _health_payload(runtime_config()))
-        elif parsed.path == "/api/features":
-            if not self._check_sidecar_auth(runtime_config()):
-                self._send_json(401, {"error": "Unauthorized voice sidecar caller."})
-                return
-            self._send_json(200, _features_payload())
-        elif parsed.path == "/api/stream":
-            self._handle_stream(parse_qs(parsed.query))
-        else:
-            self._send_json(404, {"error": "Not found"})
-
-    def do_POST(self) -> None:  # noqa: N802
-        cfg = runtime_config()
-        if not self._check_sidecar_auth(cfg):
-            self._send_json(401, {"error": "Unauthorized voice sidecar caller."})
-            return
-        try:
-            self._dispatch_post(cfg, self._read_bounded_body())
-        except VoiceClientError as exc:
-            provider = "parakeet" if self.path == "/api/transcribe" else None
-            self._send_error_json(exc, provider=provider)
+            await websocket.close()
+        except Exception:
+            pass
 
 
-def create_server(host: str = "127.0.0.1", port: int = 18940) -> ThreadingHTTPServer:
-    """Create a configured ThreadingHTTPServer for the voice sidecar."""
-    server = ThreadingHTTPServer((host, port), VoiceSidecarHandler)
-    server.daemon_threads = True
-    return server
+def create_app() -> Starlette:
+    """Build the slim async ASGI Starlette application for the voice sidecar."""
+    routes = [
+        Route("/health", _route_health, methods=["GET"]),
+        Route("/api/features", _route_features, methods=["GET"]),
+        Route("/api/transcribe", _route_transcribe, methods=["POST"]),
+        Route("/api/speech", _route_speech, methods=["POST"]),
+        Route("/api/barge-in", _route_barge_in, methods=["POST"]),
+        Route("/api/stream", _route_stream_http, methods=["GET"]),
+        WebSocketRoute("/api/stream", _route_stream_ws),
+    ]
+    return Starlette(routes=routes)
 
 
 def serve() -> None:
-    """Run the voice sidecar HTTP server until interrupted."""
+    """Run the async ASGI voice sidecar until interrupted (zero access logging)."""
     host = os.environ.get("KIPINA_VOICE_BIND", "127.0.0.1")
     port = int(os.environ.get("KIPINA_VOICE_PORT", "18940"))
-    server = create_server(host, port)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+    uvicorn.run(
+        create_app(),
+        host=host,
+        port=port,
+        ws="wsproto",
+        access_log=False,
+        log_level="critical",
+    )
 
 
 if __name__ == "__main__":

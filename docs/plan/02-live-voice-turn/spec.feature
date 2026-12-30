@@ -51,21 +51,23 @@ Feature: Live voice turn and explicit microphone lifecycle
     Then the workspace refuses the request without disclosing host filesystem state
 
   @item-02-007
-  Scenario: Live WebRTC voice offer is authenticated by core, proxied to the local Pipecat sidecar, and supports sub-300ms barge-in
-    Given authenticated owner "alice" has an active voice session and "KIPINA_VOICE_SIDECAR_URL" points to a loopback Pipecat WebRTC sidecar
-    When "alice" submits an SDP offer to "POST /api/voice/offer" (authenticated or via a short-lived single-use voice session token)
-    Then Kipinä Core proxies the offer to the local sidecar and returns the SDP answer while keeping audio strictly local
+  Scenario: Local voice sidecar supports sub-300ms barge-in under owner isolation while retiring legacy WebRTC offer endpoints
+    Given authenticated owner "alice" has an active voice session and "KIPINA_VOICE_SIDECAR_URL" points to the local voice sidecar
     When "alice" triggers barge-in via "POST /api/voice/:voiceSessionId/barge-in" while a reply is speaking
     Then active speech is cancelled within 300 ms, the sidecar barge-in is acknowledged, and the session returns to "listening" ready for the next spoken turn
-    When an unauthenticated caller posts to "POST /api/voice/offer"
-    Then the request is refused with 401
+    When another authenticated owner "bob" or an unauthenticated caller posts to "POST /api/voice/:voiceSessionId/barge-in"
+    Then Kipinä refuses with 404 for cross-owner and 401 for unauthenticated callers
+    When any caller posts to the retired legacy "POST /api/voice/offer" endpoint
+    Then Kipinä returns 404 (WebSocket streaming at "GET /api/voice/stream" is the sole live voice transport)
 
   @item-02-008
-  Scenario: Embeddable "Ask the Deck" voice widget exposes explicit local-only controls without auto-capturing the microphone
+  Scenario: Voice screen exposes explicit local-only controls without auto-capturing the microphone and retires legacy deck widget
     Given Kipinä Core is running with Slice 02 voice enabled
-    When a slide deck loads "GET /voice/deck-widget.js" or the owner opens "GET /voice"
-    Then the interface displays the status phases ("READY", "LISTENING", "THINKING", "SPEAKING"), a filled mic control, an outlined "Stop voice" control, the "Audio stays on this machine" notice, and a cited files area
-    And loading the page or widget never requests microphone capture or starts a voice session until the owner explicitly triggers it
+    When the owner opens "GET /" or "GET /voice"
+    Then the interface displays explicit start/stop voice controls, status phases, the "Audio stays on this machine" notice, and a cited files area
+    And loading the page never requests microphone capture or starts a voice session until the owner explicitly triggers it
+    When a caller requests the retired legacy "GET /voice/deck-widget.js" script
+    Then Kipinä returns 404
 
   @item-02-009
   Scenario: Authenticated Compose voice transcription calls private Parakeet broker with no Whisper fallback, no audio persistence, and preserved speech output

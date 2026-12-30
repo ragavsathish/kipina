@@ -1,29 +1,23 @@
 FROM loyly-builder-clj:latest
 
-ARG LOYLY_CYCLE=13
-ARG LOYLY_SLICE=01-owner-session-task-core-clj
-ARG LOYLY_SCORE=11/12
-ARG LOYLY_PANEL_OUTCOME=skipped
-ARG LOYLY_CANDIDATE_SHA256=67540b0e1c5007562ab47737bee8e0df799e9db54361aad2fecfe3bc5361d809
-ARG LOYLY_CHECKLIST_SHA256=
-ARG LOYLY_SCORES_SHA256=
-ARG LOYLY_SOURCE_COMMIT=a9002415665b724e6a255e977748c72eaded1e7c
+ARG LOYLY_CYCLE=latest
+ARG LOYLY_SLICE=01-05-whole-product
+ARG LOYLY_SCORE=
+ARG LOYLY_CANDIDATE_SHA256=
+ARG LOYLY_SOURCE_COMMIT=
 
-LABEL org.opencontainers.image.title="Kipinä Cycle ${LOYLY_CYCLE} (${LOYLY_SLICE})" \
+LABEL org.opencontainers.image.title="Kipinä (${LOYLY_SLICE})" \
       org.opencontainers.image.source="https://github.com/ragavsathish/kipina" \
       org.opencontainers.image.revision="${LOYLY_SOURCE_COMMIT}" \
       io.loyly.cycle="${LOYLY_CYCLE}" \
       io.loyly.slice="${LOYLY_SLICE}" \
       io.loyly.score="${LOYLY_SCORE}" \
-      io.loyly.panel-outcome="${LOYLY_PANEL_OUTCOME}" \
       io.loyly.candidate-sha256="${LOYLY_CANDIDATE_SHA256}" \
-      io.loyly.checklist-sha256="${LOYLY_CHECKLIST_SHA256}" \
-      io.loyly.scores-sha256="${LOYLY_SCORES_SHA256}" \
-      io.loyly.runtime="jvm-clojure-1.12+http-kit+sqlite-jdbc+hiccup"
+      io.loyly.runtime="jvm-clojure-1.12+http-kit+reitit-ring+next.jdbc+sqlite-jdbc"
 
 RUN groupadd -r kipina && useradd -r -g kipina -d /app -s /sbin/nologin kipina \
- && mkdir -p /app/impl /app/docs/plan /data /tmp /cycle \
- && chown -R kipina:kipina /app /data /cycle
+ && mkdir -p /app/impl /app/docs/plan /data /tmp \
+ && chown -R kipina:kipina /app /data
 
 WORKDIR /app/impl
 COPY --chown=kipina:kipina impl/deps.edn impl/start.sh impl/test.sh /app/impl/
@@ -36,15 +30,6 @@ COPY --chown=kipina:kipina docs/plan/tokens.json /app/docs/plan/tokens.json
 RUN clojure -Spath > /app/impl/classpath.txt \
  && rm -rf /app/impl/.cpcache \
  && chown kipina:kipina /app/impl/classpath.txt
-
-# Bake immutable Cycle 19 evidence into /cycle/
-COPY --chown=kipina:kipina harness/cycles/19/scores.json \
-     harness/cycles/19/checklist.json \
-     harness/cycles/19/verdicts.json \
-     harness/cycles/19/contract.json \
-     harness/cycles/19/acceptance.json \
-     harness/cycles/19/candidate.sha256 \
-     /cycle/
 
 USER kipina
 ENV PORT=8921 \

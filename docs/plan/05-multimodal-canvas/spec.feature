@@ -51,14 +51,14 @@ Feature: Multi-Modality Understanding & Collaborative Canvas
     Given an authenticated owner opens "/" or "/voice" with strict CSP first-party MCP Apps enabled
     When the page loads before any microphone capture is requested
     Then the main "Interactive canvas" mounts a live sandboxed MCP App iframe ("sandbox=allow-scripts", "MCP APP" badge, zero duplicate outer/inner title headers, and audio filter selector tucked out of the canvas header) rendering the clean default "Voice -> Kipinä -> Waiting for response" flow via "ui://diagram/main" and offering a subtle "Last visual" button whenever saved visuals exist (plus "Reset" to return to the clean idle canvas)
-    When "ui://diagram/main" renders a Mermaid flowchart ("flowchart TD" or "flowchart LR" with "id[Label]" nodes and edge labels) or plain-text prose
-    Then the SVG strips the "flowchart" directive, honors TD vertical vs LR horizontal layout, unwraps node bracket labels cleanly without mid-sentence truncation or right-edge clipping across desktop and 390px mobile, and keeps raw source collapsed behind a "Source" toggle
+    When "ui://diagram/main" renders a Mermaid flowchart ("flowchart TD" or "flowchart LR" with "id[Label]" nodes and edge labels), a "sequenceDiagram", a "stateDiagram-v2", or plain-text prose
+    Then the SVG strips the diagram directive, renders clear structured shapes/arrows (honoring TD vertical vs LR horizontal flowcharts, participant lifelines/messages for sequence diagrams, and state nodes/transitions for state diagrams) without mid-sentence truncation or right-edge clipping across desktop and 390px mobile, and keeps raw source collapsed behind a "Source" toggle
     When "ui://slides/main" renders a multi-slide Markdown deck separated by "---"
     Then the slide stage renders formatted 16:9 HTML headings, bullet lists, inline code/bold, and embedded mermaid blocks (never printing raw "#" or "-" Markdown syntax verbatim) with Prev/Next controls and keyboard ArrowLeft/ArrowRight navigation
     When the owner speaks a voice turn that asks Pi to visualize, diagram, or present slides and the Pi agent bridge returns a structured "presentation" alongside the spoken reply
     Then Kipinä persists the presentation as a durable owner canvas artifact linked to the conversation, returns both the concise spoken "reply" and the created "canvas"/"presentation" on "POST /api/voice/:voiceSessionId/turns", and "/voice" mounts that MCP App directly onto the main screen while Kokoro speaks
     When a new visual canvas is created or updated after "/" has loaded (for example from Mattermost chat)
-    Then the open "/" screen automatically detects the newer owner canvas and mounts it live inside "#voiceMcpHost" without losing clean idle startup on fresh page loads
+    Then Kipinä pushes the owner-scoped canvas event in real time over the authenticated Server-Sent Events stream ("GET /api/events", refusing unauthenticated callers with 401 and never delivering one owner's events to another owner) and the open "/" screen mounts the newer visual live inside "#voiceMcpHost" without polling or losing clean idle startup on fresh page loads
 
   @item-05-008
   Scenario: Main voice screen with MCP App adheres closely to the AWP visual golden contract across desktop and mobile

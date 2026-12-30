@@ -1,50 +1,28 @@
-"""WebSocket /api/stream, SmartTurn v3, barge-in, and RFC 6455 sidecar tests."""
+"""Async ASGI WebSocket /api/stream, SmartTurn v3, and barge-in sidecar tests."""
 from __future__ import annotations
 
 import asyncio
-import base64
 import contextlib
 import io
 import json
 import os
 import socket
-import struct
 import unittest
+from collections import deque
+from typing import Any
+
+from wsproto import ConnectionType, WSConnection
+from wsproto.events import (
+    AcceptConnection,
+    BytesMessage,
+    CloseConnection,
+    Message,
+    Request as WsRequest,
+    TextMessage,
+)
 
 import test_pipecat_voice
 import turn_stream
-import ws_proto
-
-
-class _BufferedSocketReader:
-    """Binary reader prepending bytes read alongside the HTTP 101 header."""
-
-    def __init__(self, prefix: bytes, rfile: io.BufferedIOBase) -> None:
-        self._buf = bytearray(prefix)
-        self._rfile = rfile
-
-    def read(self, count: int) -> bytes:
-        if not self._buf:
-            return self._rfile.read(count) or b""
-        chunk = bytes(self._buf[:count])
-        del self._buf[:count]
-        if len(chunk) == count:
-            return chunk
-        return chunk + (self._rfile.read(count - len(chunk)) or b"")
-
-
-def _masked_ws_frame(opcode: int, payload: bytes, fin: bool = True) -> bytes:
-    first = (0x80 if fin else 0x00) | (opcode & 0x0F)
-    mask = b"\x37\xfa\x21\x3d"
-    size = len(payload)
-    if size < 126:
-        header = bytes((first, 0x80 | size))
-    elif size < 65536:
-        header = struct.pack("!BBH", first, 0x80 | 126, size)
-    else:
-        header = struct.pack("!BBQ", first, 0x80 | 127, size)
-    masked = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
-    return header + mask + masked
 
 
 def _pcm_frame(amp: int, size: int = 1024) -> bytes:
@@ -78,31 +56,49 @@ def _register_fake_vad_and_turn(speaking_threshold: int = 500) -> dict[str, int]
     return stats
 
 
-def _open_stream_ws(
-    port: int, query: str = "", token: str | None = "internal-sidecar-secret"
-) -> tuple[socket.socket, bytes, _BufferedSocketReader, io.BufferedIOBase]:
-    sock = socket.create_connection(("127.0.0.1", port), timeout=5)
-    key = base64.b64encode(os.urandom(16)).decode("ascii")
-    lines = [
-        f"GET /api/stream{query} HTTP/1.1",
-        f"Host: 127.0.0.1:{port}",
-        "Upgrade: websocket",
-        "Connection: Upgrade",
-        f"Sec-WebSocket-Key: {key}",
-        "Sec-WebSocket-Version: 13",
-    ]
-    if token is not None:
-        lines.append(f"X-Voice-Sidecar-Token: {token}")
-    sock.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
-    buf = b""
-    while b"\r\n\r\n" not in buf:
-        chunk = sock.recv(4096)
-        if not chunk:
-            break
-        buf += chunk
-    head, rest = buf.split(b"\r\n\r\n", 1)
-    rfile = sock.makefile("rb")
-    return sock, head, _BufferedSocketReader(rest, rfile), rfile
+class _WsTestClient:
+    """Thin wsproto client for verifying real Uvicorn WebSocket connections."""
+
+    def __init__(self, port: int, query: str = "", token: str | None = "internal-sidecar-secret") -> None:
+        self._sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+        self._ws = WSConnection(ConnectionType.CLIENT)
+        self._events: deque[Any] = deque()
+        headers = [(b"X-Voice-Sidecar-Token", token.encode("ascii"))] if token is not None else []
+        req = WsRequest(host=f"127.0.0.1:{port}", target=f"/api/stream{query}", extra_headers=headers)
+        self._sock.sendall(self._ws.send(req))
+        ev = self._next_event()
+        if not isinstance(ev, AcceptConnection):
+            raise AssertionError(f"Expected AcceptConnection, got {ev!r}")
+
+    def _next_event(self) -> Any:
+        while not self._events:
+            data = self._sock.recv(65536)
+            if not data:
+                raise EOFError("WebSocket connection closed")
+            self._ws.receive_data(data)
+            self._events.extend(self._ws.events())
+        return self._events.popleft()
+
+    def send_bytes(self, data: bytes, message_finished: bool = True) -> None:
+        self._sock.sendall(self._ws.send(BytesMessage(data=data, message_finished=message_finished)))
+
+    def recv_json(self) -> dict[str, Any]:
+        chunks: list[str] = []
+        while True:
+            ev = self._next_event()
+            if isinstance(ev, TextMessage):
+                chunks.append(ev.data)
+                if ev.message_finished:
+                    return json.loads("".join(chunks))
+            elif isinstance(ev, Message):
+                continue
+
+    def close(self) -> None:
+        try:
+            self._sock.sendall(self._ws.send(CloseConnection(code=1000)))
+        except OSError:
+            pass
+        self._sock.close()
 
 
 class _PassthroughFilter:
@@ -127,14 +123,7 @@ class _IncompleteTurn:
 
 
 class VoiceStreamTest(test_pipecat_voice.SidecarTestBase):
-    """WebSocket /api/stream, SmartTurn v3, barge-in, and RFC 6455 tests."""
-
-    def _read_json(self, reader: _BufferedSocketReader) -> dict[str, object]:
-        frame = ws_proto.read_frame(reader)  # type: ignore[arg-type]
-        self.assertIsNotNone(frame)
-        assert frame is not None
-        self.assertEqual(frame[0], ws_proto.OP_TEXT)
-        return json.loads(frame[1].decode("utf-8"))
+    """WebSocket /api/stream, SmartTurn v3, and barge-in tests over ASGI."""
 
     def test_stream_rejects_unauth_unsupported_and_unready_before_upgrade(self) -> None:
         self.assertEqual(self._get("/api/stream?inputFilter=rnnoise", token=None)[0], 401)
@@ -154,22 +143,19 @@ class VoiceStreamTest(test_pipecat_voice.SidecarTestBase):
         stats = _register_fake_vad_and_turn()
         stdout_buf, stderr_buf = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-            sock, head, reader, rfile = _open_stream_ws(self.sidecar_port, "?inputFilter=rnnoise")
+            client = _WsTestClient(self.sidecar_port, "?inputFilter=rnnoise")
             try:
-                self.assertIn(b"101 Switching Protocols", head)
-                ready = self._read_json(reader)
+                ready = client.recv_json()
                 speech = _pcm_frame(2000, 2048)
-                sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, speech[:1024], fin=False))
-                sock.sendall(_masked_ws_frame(ws_proto.OP_CONT, speech[1024:], fin=True))
-                sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, _pcm_frame(0, 4096)))
-                vad_on = self._read_json(reader)
-                vad_off = self._read_json(reader)
-                turn_done = self._read_json(reader)
-                transcript = self._read_json(reader)
-                sock.sendall(_masked_ws_frame(ws_proto.OP_CLOSE, b""))
+                client.send_bytes(speech[:1024], message_finished=False)
+                client.send_bytes(speech[1024:], message_finished=True)
+                client.send_bytes(_pcm_frame(0, 4096))
+                vad_on = client.recv_json()
+                vad_off = client.recv_json()
+                turn_done = client.recv_json()
+                transcript = client.recv_json()
             finally:
-                rfile.close()
-                sock.close()
+                client.close()
         self.assertEqual(ready["type"], "ready")
         self.assertEqual(ready["vad"], {"analyzer": "DiagnosticSileroVADAnalyzer", "stopSecs": 0.2})
         self.assertEqual(ready["turnDetector"], "LocalSmartTurnAnalyzerV3")
@@ -189,20 +175,17 @@ class VoiceStreamTest(test_pipecat_voice.SidecarTestBase):
         _register_fake_vad_and_turn()
         self.broker.shutdown()
         self.broker.server_close()
-        sock, head, reader, rfile = _open_stream_ws(self.sidecar_port, "?inputFilter=rnnoise")
+        client = _WsTestClient(self.sidecar_port, "?inputFilter=rnnoise")
         try:
-            self.assertIn(b"101 Switching Protocols", head)
-            self.assertEqual(self._read_json(reader)["type"], "ready")
-            sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, _pcm_frame(2000, 2048)))
-            sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, _pcm_frame(0, 4096)))
-            self.assertEqual(self._read_json(reader)["state"], "speaking")
-            self.assertEqual(self._read_json(reader)["state"], "quiet")
-            self.assertEqual(self._read_json(reader)["type"], "turn_complete")
-            err = self._read_json(reader)
-            sock.sendall(_masked_ws_frame(ws_proto.OP_CLOSE, b""))
+            self.assertEqual(client.recv_json()["type"], "ready")
+            client.send_bytes(_pcm_frame(2000, 2048))
+            client.send_bytes(_pcm_frame(0, 4096))
+            self.assertEqual(client.recv_json()["state"], "speaking")
+            self.assertEqual(client.recv_json()["state"], "quiet")
+            self.assertEqual(client.recv_json()["type"], "turn_complete")
+            err = client.recv_json()
         finally:
-            rfile.close()
-            sock.close()
+            client.close()
         self.assertEqual(err["type"], "error")
         self.assertEqual(err["status"], 503)
         self.assertEqual(err["provider"], "parakeet")
@@ -268,36 +251,21 @@ class VoiceStreamTest(test_pipecat_voice.SidecarTestBase):
         )
         stdout_buf, stderr_buf = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-            sock, head, reader, rfile = _open_stream_ws(self.sidecar_port, "?inputFilter=rnnoise")
+            client = _WsTestClient(self.sidecar_port, "?inputFilter=rnnoise")
             try:
-                self.assertIn(b"101 Switching Protocols", head)
-                self.assertEqual(self._read_json(reader)["type"], "ready")
-                sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, _pcm_frame(2000, 2048)))
-                sock.sendall(_masked_ws_frame(ws_proto.OP_BINARY, _pcm_frame(0, 4096)))
-                self.assertEqual(self._read_json(reader), {"type": "vad", "state": "speaking"})
-                self.assertEqual(self._read_json(reader), {"type": "vad", "state": "quiet"})
-                self.assertEqual(self._read_json(reader)["type"], "turn_complete")
-                empty_evt = self._read_json(reader)
-                sock.sendall(_masked_ws_frame(ws_proto.OP_CLOSE, b""))
+                self.assertEqual(client.recv_json()["type"], "ready")
+                client.send_bytes(_pcm_frame(2000, 2048))
+                client.send_bytes(_pcm_frame(0, 4096))
+                self.assertEqual(client.recv_json(), {"type": "vad", "state": "speaking"})
+                self.assertEqual(client.recv_json(), {"type": "vad", "state": "quiet"})
+                self.assertEqual(client.recv_json()["type"], "turn_complete")
+                empty_evt = client.recv_json()
             finally:
-                rfile.close()
-                sock.close()
+                client.close()
         self._assert_empty_event(empty_evt, "rnnoise")
         logged = stdout_buf.getvalue() + stderr_buf.getvalue()
         self.assertNotIn(raw_marker, logged)
         self.assertNotIn("transcript_empty", logged)
-
-    def test_ws_proto_rejects_oversized_frame_and_replies_pong(self) -> None:
-        oversized = _masked_ws_frame(ws_proto.OP_BINARY, b"x" * (ws_proto.MAX_FRAME_BYTES + 1))
-        with self.assertRaises(ws_proto.WebSocketError):
-            ws_proto.read_frame(io.BytesIO(oversized))
-        out = io.BytesIO()
-        ping_and_text = _masked_ws_frame(ws_proto.OP_PING, b"hi") + _masked_ws_frame(
-            ws_proto.OP_TEXT, b'{"type":"flush"}'
-        )
-        frame = ws_proto.read_frame(io.BytesIO(ping_and_text), wfile=out)
-        self.assertEqual(frame, (ws_proto.OP_TEXT, b'{"type":"flush"}'))
-        self.assertEqual(out.getvalue(), bytes((0x8A, 2)) + b"hi")
 
 
 if __name__ == "__main__":

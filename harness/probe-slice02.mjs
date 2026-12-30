@@ -87,10 +87,7 @@ async function checkUiAndWidget() {
   }
   assertCssVarsDefined(voicePage.text, '02-008 /voice');
   const widget = await req('GET', '/voice/deck-widget.js');
-  assert.equal(widget.status, 200, '02-008: GET /voice/deck-widget.js must return 200');
-  for (const token of ['READY', 'LISTENING', 'THINKING', 'SPEAKING', 'Audio stays on this machine', 'getUserMedia', 'RTCPeerConnection', '/api/voice/offer', 'transparent']) {
-    assert.ok(widget.text.includes(token), `02-008: deck-widget.js missing "${token}"`);
-  }
+  assert.equal(widget.status, 404, '02-008: retired /voice/deck-widget.js must return 404');
 }
 
 function isClientError(status) {
@@ -167,25 +164,18 @@ async function checkCoreVoiceLifecycle() {
   return { convId, vsId, voiceToken };
 }
 
-async function checkWebRtcOffer(vsId, voiceToken) {
-  const unauthOffer = await req('POST', '/api/voice/offer', {
+async function checkRetiredOfferAndBargeIn({ vsId }) {
+  const retiredOffer = await req('POST', '/api/voice/offer', {
+    headers: ALICE,
     json: { voiceSessionId: vsId, type: 'offer', sdp: 'v=0\r\n' },
   });
-  assert.equal(unauthOffer.status, 401, '02-007: unauthenticated /api/voice/offer must return 401');
+  assert.equal(retiredOffer.status, 404, `02-007: retired /api/voice/offer must return 404 (got ${retiredOffer.status})`);
 
-  const sdpBody = { voiceSessionId: vsId, type: 'offer', sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' };
-  const offerHeaders = voiceToken ? { 'X-Voice-Token': voiceToken } : ALICE;
-  const offer = await req('POST', '/api/voice/offer', { headers: offerHeaders, json: sdpBody });
-  assert.equal(offer.status, 200, `02-007: /api/voice/offer must return 200 (got ${offer.status})`);
-  assert.equal(offer.json?.type, 'answer', '02-007: /api/voice/offer must return SDP answer');
-  if (voiceToken) {
-    const replay = await req('POST', '/api/voice/offer', { headers: { 'X-Voice-Token': voiceToken }, json: sdpBody });
-    assert.equal(replay.status, 401, '02-007: replaying single-use X-Voice-Token must return 401');
-  }
-}
+  const unauthBarge = await req('POST', `/api/voice/${vsId}/barge-in`, { json: {} });
+  assert.equal(unauthBarge.status, 401, '02-007: unauthenticated barge-in must return 401');
 
-async function checkWebRtcBargeInAndStop({ vsId, voiceToken }) {
-  await checkWebRtcOffer(vsId, voiceToken);
+  const bobBarge = await req('POST', `/api/voice/${vsId}/barge-in`, { headers: BOB, json: {} });
+  assert.equal(bobBarge.status, 404, '02-007: cross-owner barge-in must return 404');
 
   const t0 = Date.now();
   const barge = await req('POST', `/api/voice/${vsId}/barge-in`, { headers: ALICE, json: {} });
@@ -217,8 +207,8 @@ try {
   await waitUrl(`${BASE}/health`);
   await checkUiAndWidget();
   const ctx = await checkCoreVoiceLifecycle();
-  await checkWebRtcBargeInAndStop(ctx);
-  console.log('probe-slice02 OK (UI + deck-widget, context read-only filesUsed, WebRTC offer, <300ms barge-in, stop refusal)');
+  await checkRetiredOfferAndBargeIn(ctx);
+  console.log('probe-slice02 OK (/voice explicit controls, retired deck-widget & /api/voice/offer 404, context read-only filesUsed, <300ms barge-in, stop refusal)');
 } finally {
   await stopProc(core);
   await stopProc(sim);

@@ -16,13 +16,18 @@ RUN apt-get update \
  && mkdir -p /app /app/models/voxlock && chown -R kipina:kipina /app
 
 WORKDIR /app
-RUN pip install --no-cache-dir "pipecat-ai[openai,rnnoise,runner,silero,webrtc]>=1.12,<2" "voxlock[pipecat]==1.1.0"
+RUN pip install --no-cache-dir \
+    "pipecat-ai[rnnoise,silero]>=1.12,<2" \
+    "voxlock[pipecat]==1.1.0" \
+    "starlette>=0.38,<1" \
+    "uvicorn>=0.30,<1" \
+    "wsproto>=1.2,<2"
 
 COPY --chown=kipina:kipina fetch_voxlock_model.py /app/
 RUN python3 /app/fetch_voxlock_model.py /app/models/voxlock \
  && chown -R kipina:kipina /app/models
 
-COPY --chown=kipina:kipina wav_io.py mlx_client.py audio_filter.py ws_proto.py turn_stream.py pipecat_voice.py /app/
+COPY --chown=kipina:kipina wav_io.py mlx_client.py audio_filter.py turn_stream.py pipecat_voice.py /app/
 
 USER kipina
 EXPOSE 18940

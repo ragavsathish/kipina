@@ -67,22 +67,6 @@ function validateFilter(requested) {
   return { ok: true, name };
 }
 
-function buildLocalAnswerSdp(pcId) {
-  return [
-    'v=0',
-    'o=kipina-pipecat-sim 0 2 IN IP4 127.0.0.1',
-    's=kipina-local-voice',
-    't=0 0',
-    'm=audio 9 UDP/TLS/RTP/SAVPF 111',
-    'c=IN IP4 127.0.0.1',
-    'a=rtpmap:111 opus/48000/2',
-    'a=sendrecv',
-    `a=ice-ufrag:${pcId.slice(0, 8)}`,
-    'a=candidate:1 1 udp 2122260223 127.0.0.1 9 typ host',
-    '',
-  ].join('\r\n');
-}
-
 function buildSyntheticWav() {
   const samples = 1600;
   const buf = Buffer.alloc(44 + samples * 2);
@@ -124,35 +108,6 @@ function filterErrorPayload(checked, extra = {}) {
   if (checked.readyAlternatives) out.readyAlternatives = checked.readyAlternatives;
   if (checked.offers) out.offers = checked.offers;
   return out;
-}
-
-function handleOffer(body, res) {
-  if (!body.sdp || body.type !== 'offer') {
-    return sendJson(res, 400, { error: 'invalid_offer', message: 'Expected {type:"offer", sdp:"..."}' });
-  }
-  const checked = validateFilter(body.inputFilter);
-  if (!checked.ok) return sendJson(res, checked.status, filterErrorPayload(checked));
-  const pcId = body.pc_id || `pc-${crypto.randomBytes(6).toString('hex')}`;
-  const voiceSessionId = body.voiceSessionId || pcId;
-  sessions.set(voiceSessionId, {
-    pcId,
-    voiceSessionId,
-    inputFilter: checked.name,
-    state: 'listening',
-    bargeInCount: 0,
-    audioLocalOnly: true,
-    createdAt: Date.now(),
-  });
-  return sendJson(res, 200, {
-    type: 'answer',
-    sdp: buildLocalAnswerSdp(pcId),
-    pc_id: pcId,
-    voiceSessionId,
-    inputFilter: checked.name,
-    transport: 'small-webrtc-local',
-    audioLocalOnly: true,
-    datachannel: 'kipina-voice-events',
-  });
 }
 
 async function handleTranscribe(req, res) {
@@ -367,10 +322,9 @@ function handleUpgrade(req, socket) {
 }
 
 const ROUTES = {
-  'GET /health': (_req, res) => sendJson(res, 200, { ok: true, service: 'pipecat-sim', transport: 'small-webrtc-local' }),
+  'GET /health': (_req, res) => sendJson(res, 200, { ok: true, service: 'pipecat-sim', transport: 'WebSocketPCM16' }),
   'GET /api/features': (_req, res) => handleFeatures(res),
   'GET /api/state': (_req, res) => sendJson(res, 200, { ok: true, sessions: Array.from(sessions.values()) }),
-  'POST /api/offer': async (req, res) => handleOffer(await readJson(req), res),
   'POST /api/transcribe': (req, res) => handleTranscribe(req, res),
   'POST /api/speech': (req, res) => handleSpeech(req, res),
   'POST /api/barge-in': async (req, res) => handleBargeIn(await readJson(req), res),

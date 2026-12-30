@@ -1,7 +1,7 @@
 services:
   kipina-core:
     build: .
-    image: kipina:cycle-20
+    image: kipina:latest
     restart: unless-stopped
     depends_on:
       kipina-voice:
@@ -16,15 +16,13 @@ services:
       # Override in .env for your private Tailscale host
       KIPINA_TOKENS: '${KIPINA_TOKENS:-owner=owner-token}'
       KIPINA_TRUST_TAILSCALE_PROXY: '${KIPINA_TRUST_TAILSCALE_PROXY:-1}'
-      # Slice 02 voice sidecar (internal Compose network only) & read-only contexts (ADR-013, Issue #2)
+      # Slice 02 voice sidecar (internal Compose network only) & read-only contexts (ADR-013, ADR-015, ADR-020)
       KIPINA_VOICE_SIDECAR_URL: '${KIPINA_VOICE_SIDECAR_URL:-http://kipina-voice:18940}'
       KIPINA_VOICE_SIDECAR_TOKEN: '${KIPINA_VOICE_SIDECAR_TOKEN:-}'
       KIPINA_VOICE_CONTEXTS: '${KIPINA_VOICE_CONTEXTS:-}'
       # Slice 02 host Pi runtime agent bridge (ADR-017)
       KIPINA_PI_AGENT_URL: '${KIPINA_PI_AGENT_URL:-}'
       KIPINA_PI_AGENT_TOKEN: '${KIPINA_PI_AGENT_TOKEN:-}'
-      # Set KIPINA_OXIGRAPH_URL=http://oxigraph:7878 when running with --profile kg
-      KIPINA_OXIGRAPH_URL: '${KIPINA_OXIGRAPH_URL:-}'
       # Optional Agent Client Protocol (ACP) stdio agent for Context #4 tasks (e.g. pi-acp)
       KIPINA_ACP_CMD: '${KIPINA_ACP_CMD:-}'
       # Optional Mattermost Team Edition async chat bridge (--profile chat, ADR-011)
@@ -69,21 +67,6 @@ services:
       VOXLOCK_VOICE_SAMPLE_PATH: /run/secrets/voxlock-voice-sample
     volumes:
       - '${VOXLOCK_VOICE_SAMPLE_SOURCE:-./sidecar/.no-voice-sample}:/run/secrets/voxlock-voice-sample:ro'
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-
-  oxigraph:
-    profiles: ["kg"]
-    image: ghcr.io/oxigraph/oxigraph:v0.5.13
-    restart: unless-stopped
-    command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
-    ports:
-      - "127.0.0.1:7878:7878"
-    volumes:
-      - oxigraph_data:/data
     read_only: true
     cap_drop:
       - ALL
@@ -151,7 +134,6 @@ services:
 
 volumes:
   kipina_data:
-  oxigraph_data:
   mattermost_db:
   mattermost_data:
   mattermost_config:

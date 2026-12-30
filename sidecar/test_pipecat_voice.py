@@ -5,14 +5,18 @@ import contextlib
 import io
 import json
 import os
+import socket
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import uvicorn
 
 import audio_filter
 import fetch_voxlock_model
@@ -123,17 +127,35 @@ class SidecarTestBase(unittest.TestCase):
         os.environ["VOXLOCK_MODEL_PATH"] = str(self.model_dir)
         os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.sample_path)
 
-        self.sidecar = pipecat_voice.create_server("127.0.0.1", 0)
-        self.sidecar_port = self.sidecar.server_address[1]
-        self.sidecar_thread = threading.Thread(target=self.sidecar.serve_forever, daemon=True)
+        self.sidecar_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sidecar_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sidecar_sock.bind(("127.0.0.1", 0))
+        self.sidecar_port = self.sidecar_sock.getsockname()[1]
+        cfg = uvicorn.Config(
+            pipecat_voice.create_app(),
+            host="127.0.0.1",
+            port=self.sidecar_port,
+            ws="wsproto",
+            access_log=False,
+            log_level="critical",
+        )
+        self.sidecar = uvicorn.Server(cfg)
+        self.sidecar.install_signal_handlers = lambda: None  # type: ignore[method-assign]
+        self.sidecar_thread = threading.Thread(
+            target=self.sidecar.run, kwargs={"sockets": [self.sidecar_sock]}, daemon=True
+        )
         self.sidecar_thread.start()
+        deadline = time.monotonic() + 5.0
+        while not self.sidecar.started and time.monotonic() < deadline:
+            time.sleep(0.02)
 
     def tearDown(self) -> None:
         turn_stream.reset_stream_hooks()
         audio_filter.reset_filter_runners()
         audio_filter.reset_cached_filters()
-        self.sidecar.shutdown()
-        self.sidecar.server_close()
+        self.sidecar.should_exit = True
+        self.sidecar_thread.join(timeout=5)
+        self.sidecar_sock.close()
         self.broker.shutdown()
         self.broker.server_close()
         self._tmp.cleanup()
@@ -271,33 +293,15 @@ class VoiceSidecarTest(SidecarTestBase):
         self.assertNotIn(str(self.tmp_root), b_model.decode("utf-8"))
         self.assertEqual(_FakeMlxBroker.calls, 0)
 
-    def test_offer_validates_filter_and_echoes_selected_filter(self) -> None:
-        ok_status, ok_body, _ = self._post(
+    def test_offer_retired_and_transport_honest(self) -> None:
+        cfg = pipecat_voice.pipeline_config()
+        self.assertEqual(cfg["transport"], "WebSocketPCM16")
+        status, _, _ = self._post(
             "/api/offer",
-            json.dumps({"sdp": "v=0\r\n", "voiceSessionId": "vs-1", "inputFilter": "rnnoise"}).encode("utf-8"),
+            json.dumps({"sdp": "v=0\r\n", "voiceSessionId": "vs-1"}).encode("utf-8"),
             "application/json",
         )
-        self.assertEqual(ok_status, 200)
-        self.assertEqual(json.loads(ok_body.decode("utf-8"))["inputFilter"], "rnnoise")
-
-        bad_status, _, _ = self._post(
-            "/api/offer",
-            json.dumps({"sdp": "v=0\r\n", "inputFilter": "invalid"}).encode("utf-8"),
-            "application/json",
-        )
-        self.assertEqual(bad_status, 400)
-
-        os.environ["VOXLOCK_VOICE_SAMPLE_PATH"] = str(self.tmp_root / "missing.wav")
-        unready_status, unready_body, _ = self._post(
-            "/api/offer",
-            json.dumps({"sdp": "v=0\r\n", "inputFilter": "voxlock"}).encode("utf-8"),
-            "application/json",
-        )
-        self.assertEqual(unready_status, 503)
-        offer_err = json.loads(unready_body.decode("utf-8"))
-        self.assertEqual(offer_err["readyAlternatives"], ["rnnoise"])
-        self.assertEqual(offer_err["offers"], ["StartVoiceSession", "ReadVoiceDiagnostics"])
-        self.assertNotIn(str(self.tmp_root), unready_body.decode("utf-8"))
+        self.assertEqual(status, 404)
 
     def test_sidecar_denies_unauthorized_caller(self) -> None:
         status, _, _ = self._post(
