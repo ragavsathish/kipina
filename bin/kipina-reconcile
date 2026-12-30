@@ -484,8 +484,10 @@ def _sync_gitlab_config(container: str, desired: dict[str, Any]) -> bool:
 
 def _link_admin_to_gitlab_sso(db_container: str, admin_user: str, uid: str) -> bool:
     query = (
-        "UPDATE users SET authservice='gitlab', authdata=:'uid', emailverified=true "
-        "WHERE username=:'uname' AND (authservice='' OR (authservice='gitlab' AND COALESCE(authdata,'') <> :'uid'));"
+        "UPDATE users SET authservice='gitlab', authdata=:'uid', password='', emailverified=true "
+        "WHERE username=:'uname' AND ("
+        "authservice='' OR COALESCE(password,'') <> '' "
+        "OR (authservice='gitlab' AND COALESCE(authdata,'') <> :'uid'));"
     )
     out = run_cmd([
         "docker", "exec", db_container, "sh", "-c",
