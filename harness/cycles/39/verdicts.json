@@ -1,0 +1,330 @@
+{
+  "cycle": 39,
+  "grader_model": "gemini-flash",
+  "candidate_sha256": "e42076f762041bae8c4b34c955fb1d698f48ced95dfabe1dce3e2f93c446a3c4",
+  "active_item_count": 41,
+  "simplify_count": 4,
+  "passed_items": 41,
+  "failed_items": 0,
+  "passed_simplify": 4,
+  "failed_simplify": 0,
+  "items": [
+    {
+      "id": "item-01-001",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Unauthenticated request is refused without exposing owner state",
+      "status": "PASS",
+      "evidence": "Live black-box checks confirmed HTTP 401 without owner data across GET /api/workspace, /api/knowledge, /api/canvas, /api/events, /api/voice/features, /api/voice/diagnostics, /api/agent/status, /api/mcp-apps, /api/bridge/mattermost/status, /api/bridge/whatsapp/status, and POST /api/conversations & /api/tasks; impl/test.sh (40 tests, 631 assertions, 0 failures)."
+    },
+    {
+      "id": "item-01-002",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Owners cannot cross session or task boundaries",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs (cross-owner task cancel returned 404), probe-pi-agent.mjs (cross-owner conversation read returned 404), and live black-box checks (Bob reading Alice's conversation or task returned 404)."
+    },
+    {
+      "id": "item-01-009",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs (loopback Tailscale-User-Login=alice returned 200 on /api/workspace; spoofed X-Owner=alice returned 401); probe-ux-golden.mjs (Playwright authenticated via Tailscale-User-Login=alice)."
+    },
+    {
+      "id": "item-01-003",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Owner starts a conversation, submits a turn, and reads it back",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs (POST /api/conversations, POST /api/conversations/:id/turns, GET /api/conversations/:id and GET /api/workspace readback verified)."
+    },
+    {
+      "id": "item-01-004",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Committed conversations and tasks survive abrupt restart",
+      "status": "PASS",
+      "evidence": "Live SIGKILL (kill -9) test on port 19821 followed by SQLite PRAGMA integrity_check=ok and restart against the same DB preserved all 14 conversations, committed turns, 7 tasks, 3 knowledge notes, and 9 canvases."
+    },
+    {
+      "id": "item-01-005",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Eligible task request is accepted with one durable task identity",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs and live black-box POST /api/tasks returned HTTP 201 with durable task UUID."
+    },
+    {
+      "id": "item-01-006",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Repeating the same request identity with identical canonical input reuses the task",
+      "status": "PASS",
+      "evidence": "Live black-box test repeating POST /api/tasks with same requestId and trimmed canonical whitespace (' main ', '  Check release notes  ') returned HTTP 200 with the exact same task ID."
+    },
+    {
+      "id": "item-01-007",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Concurrent identical task admissions create exactly one task",
+      "status": "PASS",
+      "evidence": "Live black-box 16-way concurrent Promise.all POST /api/tasks with identical requestId returned 1x HTTP 201, 15x HTTP 200, and 1 distinct task ID."
+    },
+    {
+      "id": "item-01-008",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Reusing a request identity with different input produces a usable refusal",
+      "status": "PASS",
+      "evidence": "Live black-box POST /api/tasks reusing requestId with different instruction returned HTTP 409 explaining the conflict and instructing a fresh request ID with offers: [\"AdmitTask\"]."
+    },
+    {
+      "id": "item-01-010",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash",
+      "status": "PASS",
+      "evidence": "Live black-box GET /api/tasks/:id/audit verified >=2 phase checkpoint entries persisted atomically and read back identically after SIGKILL restart; impl/test.sh (kipina.core-test) passed."
+    },
+    {
+      "id": "item-01-011",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs verified live acp-sim.mjs JSON-RPC 2.0 stdio delegation completing with persisted ACP/tool audit trace, plus offline blank KIPINA_ACP_CMD fallback."
+    },
+    {
+      "id": "item-01-012",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts",
+      "status": "PASS",
+      "evidence": "probe-slice01.mjs verified in-flight slow ACP task cancel (200/202), persisted cancelled status & audit entry, repeat cancel 409, and concurrent pre-spawn cancel [0,10,50]ms leaking 0 orphan acp-sim processes."
+    },
+    {
+      "id": "item-02-001",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice listening starts only after an explicit owner action",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs and probe-ux-golden.mjs verified / and /voice load idle without auto-starting a voice session; explicit POST /api/conversations/:id/voice starts listening."
+    },
+    {
+      "id": "item-02-002",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice sessions enforce authentication and strict owner isolation",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs verified 401 on unauth voice start & barge-in, and 404 on cross-owner spoken turn & barge-in."
+    },
+    {
+      "id": "item-02-003",
+      "slice": "02-live-voice-turn",
+      "scenario": "Spoken turns persist in the same active conversation as typed turns",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs and probe-pi-agent.mjs verified spoken turns append to the bound active conversation."
+    },
+    {
+      "id": "item-02-004",
+      "slice": "02-live-voice-turn",
+      "scenario": "Explicit stop or barge-in ends the voice session and refuses further spoken turns",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs verified POST /api/voice/:id/stop returns 200 and subsequent POST /api/voice/:id/turns returns 409."
+    },
+    {
+      "id": "item-02-005",
+      "slice": "02-live-voice-turn",
+      "scenario": "Blank spoken transcripts are refused without polluting conversation history",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs and live black-box check verified blank transcript '   ' returns HTTP 400."
+    },
+    {
+      "id": "item-02-006",
+      "slice": "02-live-voice-turn",
+      "scenario": "Context-bound voice session answers read-only from a server-registered repository with cited files",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs and probe-pi-agent.mjs verified unregistered contextId 400, repoRoot/tools override 400, fixed read-only allowedTools [find,grep,ls,read] without offerToken, and relative filesUsed citations."
+    },
+    {
+      "id": "item-02-007",
+      "slice": "02-live-voice-turn",
+      "scenario": "Local voice sidecar supports sub-300ms barge-in under owner isolation while retiring legacy WebRTC offer endpoints",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs verified retired POST /api/voice/offer returns 404 and POST /api/voice/:id/barge-in returns 200 in <300ms under 401/404 owner isolation."
+    },
+    {
+      "id": "item-02-008",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice screen exposes explicit local-only controls without auto-capturing the microphone and retires legacy deck widget",
+      "status": "PASS",
+      "evidence": "probe-slice02.mjs (/voice exposes Kipinä Voice, Start voice, Stop voice, Audio stays on this machine; /voice/deck-widget.js returns 404; CSS vars defined) and probe-ux-golden.mjs."
+    },
+    {
+      "id": "item-02-009",
+      "slice": "02-live-voice-turn",
+      "scenario": "Authenticated Compose voice transcription calls private Parakeet broker with no Whisper fallback, no audio persistence, and preserved speech output",
+      "status": "PASS",
+      "evidence": "Live black-box GET /api/voice/features (sttProvider=parakeet, whisperFallbackEnabled=false, audioLocalOnly=true), POST /api/voice/transcribe (200 Parakeet, 401 unauth), POST /api/voice/speech (200 RIFF WAV); sidecar/test_pipecat_voice.py (13/13 passed)."
+    },
+    {
+      "id": "item-02-010",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice input routes through the selected Pipecat audio filter (VoxLock or RNNoise), surfaces readiness, and refuses unready or unsupported filters without silent bypass",
+      "status": "PASS",
+      "evidence": "Live black-box POST /api/voice/transcribe routed voxlock (200), rnnoise (200), unsupported filter (400), and unready voxlock on instance 19822 (503 without bypass); sidecar/test_pipecat_voice.py passed."
+    },
+    {
+      "id": "item-02-011",
+      "slice": "02-live-voice-turn",
+      "scenario": "Stopping a voice session records private audio diagnostics bounded to the 5 most recent sessions per owner",
+      "status": "PASS",
+      "evidence": "Live black-box stopping 6 voice sessions retained exactly 5 diagnostics on GET /api/voice/diagnostics for Alice, 0 for Bob, and 401 unauthenticated."
+    },
+    {
+      "id": "item-02-012",
+      "slice": "02-live-voice-turn",
+      "scenario": "Continuous hands-free voice streaming runs Pipecat Silero VAD and Smart Turn v3 after input filtering, recovers cleanly from empty transcripts, and plays replies reliably",
+      "status": "PASS",
+      "evidence": "Live WebSocket /api/voice/stream verified DiagnosticSileroVADAnalyzer ready, LocalSmartTurnAnalyzerV3 turn_complete, and parakeet transcript; sidecar/test_turn_stream.py (5/5 passed including transcript_empty recovery)."
+    },
+    {
+      "id": "item-02-013",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice and workspace turns route through the configured Pi agent runtime with multi-turn context, read-only tool grounding, status reporting, and fail-closed errors",
+      "status": "PASS",
+      "evidence": "probe-pi-agent.mjs verified /api/agent/status (401 unauth, 200 ready without secret/path leaks), multi-turn & context-bound Pi replies, and 503 fail-closed when pi-agent-sim failed without appending fabricated turns."
+    },
+    {
+      "id": "item-03-001",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Completed turn can be distilled into a source-linked proposed knowledge note",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified POST /api/knowledge creates proposed note linked to source conversationId."
+    },
+    {
+      "id": "item-03-002",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Knowledge notes enforce authentication and strict owner isolation",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified 401 unauth list/approve, Bob sees 0 of Alice's notes, and Bob gets 404 approving Alice's note."
+    },
+    {
+      "id": "item-03-003",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Proposed notes remain distinguishable from confirmed facts until explicitly approved or rejected",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified blank refusal 400 and explicit approve -> confirmed and reject -> rejected transitions."
+    },
+    {
+      "id": "item-03-004",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Owner can search and filter personal knowledge notes by keyword, topic, person, and status",
+      "status": "PASS",
+      "evidence": "probe-slice03.mjs verified status, topic, person, and keyword q filtering surviving SIGKILL restart."
+    },
+    {
+      "id": "item-04-008",
+      "slice": "04-digital-twin-and-attribution",
+      "scenario": "Owner approves or rejects proposed digital twin notes, mirrors voice turns, and chats with Pi through the Mattermost bridge while retiring the custom Workspace chat UI",
+      "status": "PASS",
+      "evidence": "probe-mattermost.mjs passed: retired workspace.js/Workspace tab, linked public Mattermost URL, secret-free status, note proposal + in-place edit approve, voice turn mirroring, and JSON/form-encoded Pi chat + diagram creation."
+    },
+    {
+      "id": "item-04-009",
+      "slice": "04-digital-twin-and-attribution",
+      "scenario": "Owner bridges allowlisted WhatsApp chats with Mattermost via a private-by-default firewall and explicit Send-to-WhatsApp approval gate",
+      "status": "PASS",
+      "evidence": "probe-whatsapp.mjs passed (401/400/403 firewall, HMAC inbound verification, approval_required 202 draft + Mattermost action send + 409 replay + cancel + direct 200 send, disconnected 503); sidecar/whatsapp go test (2/2 passed)."
+    },
+    {
+      "id": "item-04-010",
+      "slice": "04-digital-twin-and-attribution",
+      "scenario": "Owner signs into free Mattermost Team Edition via Tailscale SSO using Kipinä Core's GitLab-compatible OAuth2 bridge",
+      "status": "PASS",
+      "evidence": "probe-tailscale-sso.mjs passed all configured OAuth2 authorize/token/user checks and refusals; live second instance without KIPINA_OAUTH_* verified HTTP 503 fail-closed on GET /oauth/authorize and POST /oauth/token."
+    },
+    {
+      "id": "item-05-001",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Transforming a conversation reply into a requested understanding modality",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified POST /api/canvas creates version 1 with CanvasCreated event and binds ui://diagram/main."
+    },
+    {
+      "id": "item-05-002",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Collaborative canvas edits preserve append-only version lineage",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified POST /api/canvas/:id/edits appends v2 and CanvasVersionSaved; v1/v2 and domain events survived SIGKILL."
+    },
+    {
+      "id": "item-05-003",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Canvas views enforce owner isolation and sandboxed command boundaries",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified 401 unauth create and 404 cross-owner read/edit."
+    },
+    {
+      "id": "item-05-004",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Promoting a canvas insight into personal knowledge or a delegated task",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified POST /api/canvas/:id/promote returns 201 proposed note linked to sourceCanvasId and sourceConversationId."
+    },
+    {
+      "id": "item-05-005",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Unsupported modality or blank canvas content is refused cleanly",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified 400 naming all 4 modalities for hologram and 400 for blank title/content with zero persisted canvases or events."
+    },
+    {
+      "id": "item-05-006",
+      "slice": "05-multimodal-canvas",
+      "scenario": "First-party MCP Apps render canvas artifacts in a sandboxed host with JSON-RPC 2.0 postMessage lifecycle and theme sync",
+      "status": "PASS",
+      "evidence": "probe-slice05.mjs verified /api/mcp-apps auth/catalog/400/404, default-src 'none' strict CSP, ui/initialize lifecycle, and mcp-app-host.js allow-scripts sandbox."
+    },
+    {
+      "id": "item-05-007",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Main voice screen renders an AWP-grade live MCP App from load, cleans up diagram and slide renderers, and auto-presents Pi voice visuals",
+      "status": "PASS",
+      "evidence": "probe-visual-mcp.mjs (MCP APP badge, #voiceMcpHost, collapsible Source, ArrowRight slides nav, Pi voice auto-created diagram & slides) and probe-ux-golden.mjs (live canvas sync onto /)."
+    },
+    {
+      "id": "item-05-008",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Main voice screen with MCP App adheres closely to the AWP visual golden contract across desktop and mobile",
+      "status": "PASS",
+      "evidence": "probe-ux-golden.mjs passed Playwright visual/geometry checks at 1280x800 and 390x844 (0 overflow, 0 clipped nav, null-origin iframe, Last visual/Reset toggle, borderless .box, active dock Mute/Unmute/Stop)."
+    },
+    {
+      "id": "item-05-009",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Canvas screen serves as a full-screen calm Visuals Library gallery without raw ID inputs or domain-event clutter",
+      "status": "PASS",
+      "evidence": "probe-ux-golden.mjs passed /canvas Playwright checks at 1440x900, 1280x800, and 390x844 (Visuals library heading, 0 raw ID inputs, 0 Domain events clutter, modal CRUD dialogs, fullscreen Expand + Escape, modality pills)."
+    }
+  ],
+  "simplify": [
+    {
+      "id": "simplify-001",
+      "slice": "simple-made-easy",
+      "scenario": "Core Clojure backend uses reitit-ring, next.jdbc, one shared HttpClient, cached static config, and zero dead cargo",
+      "status": "PASS",
+      "evidence": "probe-simplify.mjs Wave 1 passed (reitit-ring, next.jdbc, single HttpClient/newBuilder, canonical header-ci/query-param, zero hiccup/oxigraph/Slow/wrapper namespaces); cs check scored 10.00 across all .clj files."
+    },
+    {
+      "id": "simplify-002",
+      "slice": "simple-made-easy",
+      "scenario": "Unified turn orchestrator, declarative route auth policy, decoupled event bus, and authenticated SSE live canvas push replace direct braiding and polling",
+      "status": "PASS",
+      "evidence": "probe-simplify.mjs Wave 2 passed (kipina.turns, kipina.events, decoupled voice/knowledge from mattermost, 401/owner-isolated GET /api/events SSE pushing CanvasCreated live to Alice with 0 bytes to Bob, zero setInterval polling)."
+    },
+    {
+      "id": "simplify-003",
+      "slice": "simple-made-easy",
+      "scenario": "Voice and Canvas clients isolate pure state reducers from DOM/IO and ui://diagram/main renders flowchart, sequenceDiagram, and stateDiagram-v2 offline under strict CSP",
+      "status": "PASS",
+      "evidence": "probe-simplify.mjs Wave 3 passed (pure voice-state.js & canvas-state.js, diagram.js <1 MB, Playwright verified sequenceDiagram & stateDiagram-v2 SVG rendering under strict CSP); cs check scored 10.00 across all .js files."
+    },
+    {
+      "id": "simplify-004",
+      "slice": "simple-made-easy",
+      "scenario": "Python voice sidecar runs natively async Starlette/Uvicorn WebSockets without ws_proto.py, /api/offer, or unused WebRTC/OpenAI extras",
+      "status": "PASS",
+      "evidence": "probe-simplify.mjs Wave 4 passed (no ws_proto.py, slim Dockerfile, WebSocketPCM16, no /api/offer); 18/18 sidecar Python unit tests passed; cs check scored 10.00 across all .py files."
+    }
+  ]
+}

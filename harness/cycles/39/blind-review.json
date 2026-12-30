@@ -1,0 +1,291 @@
+{
+  "cycle": 39,
+  "total": 47,
+  "usable_count": 47,
+  "unusable_count": 0,
+  "leak_count": 0,
+  "items": [
+    {
+      "id": "auth-unauth-workspace",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 explaining authentication is required via Tailscale or Bearer token; no leaks or internal jargon."
+    },
+    {
+      "id": "auth-invalid-bearer",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 prompting Tailscale sign-in or valid Bearer token; does not echo the invalid token."
+    },
+    {
+      "id": "auth-spoof-x-owner",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 rejecting spoofed identity without exposing internal header trust logic."
+    },
+    {
+      "id": "workspace-cross-owner-conv",
+      "usable": true,
+      "leak": false,
+      "note": "Safe 404 stating conversation was not found for this owner; no cross-owner data leak."
+    },
+    {
+      "id": "workspace-task-conflict",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 409 explaining request ID reuse conflict and instructing caller to submit a fresh request ID."
+    },
+    {
+      "id": "workspace-cross-owner-task",
+      "usable": true,
+      "leak": false,
+      "note": "Safe 404 stating task was not found for this owner; no cross-owner data leak."
+    },
+    {
+      "id": "workspace-cancel-completed-task",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 409 explaining why cancellation failed (task already completed)."
+    },
+    {
+      "id": "voice-unsupported-filter",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 naming supported filter alternatives (voxlock or rnnoise); no jargon or leaks."
+    },
+    {
+      "id": "voice-unauth-transcribe",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 explaining authentication options; no leaks."
+    },
+    {
+      "id": "voice-unauth-start",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 instructing caller to sign in as workspace owner to start a voice session."
+    },
+    {
+      "id": "voice-unknown-context",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 with actionable guidance to omit contextId or use a server-registered context."
+    },
+    {
+      "id": "voice-override-reporoot",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 explaining overrides are disallowed and instructing caller to omit those fields; no filesystem paths leaked."
+    },
+    {
+      "id": "voice-retired-offer",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 404 advising caller to check the API endpoint path and HTTP method."
+    },
+    {
+      "id": "voice-blank-transcript",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 telling user to speak or enter a nonempty transcript."
+    },
+    {
+      "id": "voice-cross-owner-turn",
+      "usable": true,
+      "leak": false,
+      "note": "Safe 404 stating voice session was not found for this owner; no cross-owner leak."
+    },
+    {
+      "id": "voice-stopped-turn",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 409 stating session is stopped and instructing caller to start a new voice session (includes minor status code 'done-5', still understandable)."
+    },
+    {
+      "id": "voice-pi-agent-unavailable",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 503 with actionable guidance to check the Pi agent bridge and GET /api/agent/status; no stack traces or paths."
+    },
+    {
+      "id": "knowledge-unauth-list",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 instructing user to sign in as workspace owner to search knowledge notes."
+    },
+    {
+      "id": "knowledge-blank-title",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 instructing caller to provide a nonempty title and summary."
+    },
+    {
+      "id": "knowledge-cross-owner-approve",
+      "usable": true,
+      "leak": false,
+      "note": "Safe 404 stating knowledge note was not found for this owner; no cross-owner leak."
+    },
+    {
+      "id": "canvas-unauth-create",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 instructing user to sign in as workspace owner to transform replies."
+    },
+    {
+      "id": "canvas-unsupported-modality",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 listing all supported modalities (diagram, slides, canvas, audio_transform)."
+    },
+    {
+      "id": "canvas-blank-content",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 instructing caller to provide a nonempty title and content."
+    },
+    {
+      "id": "canvas-cross-owner-read",
+      "usable": true,
+      "leak": false,
+      "note": "Safe 404 echoing only the requested ID as not found for this owner; no other user's data leaked."
+    },
+    {
+      "id": "canvas-mcp-non-ui-scheme",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 requiring a ui:// URI and pointing to GET /api/mcp-apps for available URIs."
+    },
+    {
+      "id": "canvas-mcp-unknown-uri",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 404 stating resource was not found and pointing to GET /api/mcp-apps."
+    },
+    {
+      "id": "mattermost-unauth-status",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 instructing caller to sign in as workspace owner."
+    },
+    {
+      "id": "mattermost-unauth-action",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 stating Mattermost bridge auth failed and to supply a valid bot or webhook token."
+    },
+    {
+      "id": "mattermost-invalid-action",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 with guidance listing valid actions (approve or reject) and noteId requirement."
+    },
+    {
+      "id": "mattermost-unauth-message",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 stating Mattermost bridge auth failed and to supply a valid bot or webhook token."
+    },
+    {
+      "id": "whatsapp-unauth-status",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 explaining Tailscale sign-in or valid Bearer token requirement."
+    },
+    {
+      "id": "whatsapp-invalid-jid",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 specifying valid JID suffixes (@s.whatsapp.net or @g.us)."
+    },
+    {
+      "id": "whatsapp-invalid-outbound-mode",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 listing valid outboundMode values (approval_required or direct)."
+    },
+    {
+      "id": "whatsapp-non-allowlisted-send",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 403 explaining destination is not allowlisted and pointing to POST /api/bridge/whatsapp/routes."
+    },
+    {
+      "id": "whatsapp-unsigned-inbound",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 specifying the required X-Kipina-WhatsApp-Signature HMAC-SHA256 header without leaking secrets."
+    },
+    {
+      "id": "whatsapp-disconnected-sidecar",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 503 using user-facing term 'WhatsApp bridge' (avoiding 'sidecar' jargon) and pointing to QR/status endpoints."
+    },
+    {
+      "id": "oauth-unauth-authorize",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 instructing user to sign in through Tailscale to authorize access."
+    },
+    {
+      "id": "oauth-unauth-user",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 explaining sign-on session is missing, invalid, or expired and to sign in again."
+    },
+    {
+      "id": "oauth-spoof-tailscale-user-endpoint",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 401 prompting fresh sign-on without revealing internal header validation behavior."
+    },
+    {
+      "id": "oauth-untrusted-redirect-uri",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 explaining the return address is not allowed without leaking allowlisted URIs."
+    },
+    {
+      "id": "oauth-wrong-client-id",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 400 advising caller to check the configured client identifier."
+    },
+    {
+      "id": "oauth-invalid-client-secret",
+      "usable": true,
+      "leak": false,
+      "note": "Standard OAuth invalid_client 401 with clear error_description; does not leak credentials."
+    },
+    {
+      "id": "oauth-mismatched-redirect-uri-token",
+      "usable": true,
+      "leak": false,
+      "note": "Standard OAuth invalid_grant 400 with clear error_description and instruction to restart sign-on."
+    },
+    {
+      "id": "oauth-code-replay",
+      "usable": true,
+      "leak": false,
+      "note": "Standard OAuth invalid_grant 400 with clear error_description and instruction to restart sign-on."
+    },
+    {
+      "id": "oauth-unconfigured-authorize",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 503 stating SSO is not configured for this workspace and to complete setup."
+    },
+    {
+      "id": "oauth-unconfigured-token",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 503 stating SSO is not configured for this workspace and to complete setup."
+    },
+    {
+      "id": "voice-unready-voxlock",
+      "usable": true,
+      "leak": false,
+      "note": "Clear 503 explaining enrollment sample is missing/invalid and providing ready alternative (rnnoise), sample format requirements, and diagnostics endpoint."
+    }
+  ]
+}

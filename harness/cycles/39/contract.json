@@ -1,0 +1,30 @@
+{
+  "cycle": 39,
+  "source_commit": "ada86cd0408de04d65c45045f5ad35f78c5c23b2",
+  "controller_commit": "d13c1f02ff31802fc49f6c8d18695c00b058f4f8",
+  "slices": [
+    "01",
+    "02",
+    "03",
+    "04-active(04-008,04-009,04-010)",
+    "05"
+  ],
+  "item_count": 41,
+  "simplify_count": 4,
+  "models": {
+    "builder": "pro",
+    "grader": "flash",
+    "blind_reviewer": "flash",
+    "evidence_auditor": "flash"
+  },
+  "runtime": {
+    "os": "ubuntu-24.04",
+    "jvm": "clojure-1.12",
+    "go": "1.26",
+    "node": "22",
+    "python": "3.12-starlette-uvicorn-wsproto-playwright",
+    "mattermost_image": "mattermost/mattermost-team-edition:10.5.2@sha256:1281839ccf836dfb2338b0efc9fb3214978d6a786c53ad1d61709e91c37dd090",
+    "postgres_image": "postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614"
+  },
+  "candidate_sha256": "e42076f762041bae8c4b34c955fb1d698f48ced95dfabe1dce3e2f93c446a3c4"
+}

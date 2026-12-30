@@ -1,0 +1,235 @@
+{
+  "cycle": 39,
+  "source_commit": "ada86cd0408de04d65c45045f5ad35f78c5c23b2",
+  "active_item_count": 41,
+  "simplify_count": 4,
+  "items": [
+    {
+      "id": "item-01-001",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Unauthenticated request is refused without exposing owner state"
+    },
+    {
+      "id": "item-01-002",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Owners cannot cross session or task boundaries"
+    },
+    {
+      "id": "item-01-009",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Trusted private-network proxy identity authenticates without accepting spoofed owner headers"
+    },
+    {
+      "id": "item-01-003",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Owner starts a conversation, submits a turn, and reads it back"
+    },
+    {
+      "id": "item-01-004",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Committed conversations and tasks survive abrupt restart"
+    },
+    {
+      "id": "item-01-005",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Eligible task request is accepted with one durable task identity"
+    },
+    {
+      "id": "item-01-006",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Repeating the same request identity with identical canonical input reuses the task"
+    },
+    {
+      "id": "item-01-007",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Concurrent identical task admissions create exactly one task"
+    },
+    {
+      "id": "item-01-008",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Reusing a request identity with different input produces a usable refusal"
+    },
+    {
+      "id": "item-01-010",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Admitted tasks advance through atomic durable phase checkpoints and resume safely after abrupt crash"
+    },
+    {
+      "id": "item-01-011",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Durable tasks delegate execution to a configured Agent Client Protocol (ACP) agent and persist streamed traces"
+    },
+    {
+      "id": "item-01-012",
+      "slice": "01-owner-session-task-core",
+      "scenario": "Cancelling an in-flight durable task terminates its execution completely and persists cancellation across restarts"
+    },
+    {
+      "id": "item-02-001",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice listening starts only after an explicit owner action"
+    },
+    {
+      "id": "item-02-002",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice sessions enforce authentication and strict owner isolation"
+    },
+    {
+      "id": "item-02-003",
+      "slice": "02-live-voice-turn",
+      "scenario": "Spoken turns persist in the same active conversation as typed turns"
+    },
+    {
+      "id": "item-02-004",
+      "slice": "02-live-voice-turn",
+      "scenario": "Explicit stop or barge-in ends the voice session and refuses further spoken turns"
+    },
+    {
+      "id": "item-02-005",
+      "slice": "02-live-voice-turn",
+      "scenario": "Blank spoken transcripts are refused without polluting conversation history"
+    },
+    {
+      "id": "item-02-006",
+      "slice": "02-live-voice-turn",
+      "scenario": "Context-bound voice session answers read-only from a server-registered repository with cited files"
+    },
+    {
+      "id": "item-02-007",
+      "slice": "02-live-voice-turn",
+      "scenario": "Local voice sidecar supports sub-300ms barge-in under owner isolation while retiring legacy WebRTC offer endpoints"
+    },
+    {
+      "id": "item-02-008",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice screen exposes explicit local-only controls without auto-capturing the microphone and retires legacy deck widget"
+    },
+    {
+      "id": "item-02-009",
+      "slice": "02-live-voice-turn",
+      "scenario": "Authenticated Compose voice transcription calls private Parakeet broker with no Whisper fallback, no audio persistence, and preserved speech output"
+    },
+    {
+      "id": "item-02-010",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice input routes through the selected Pipecat audio filter (VoxLock or RNNoise), surfaces readiness, and refuses unready or unsupported filters without silent bypass"
+    },
+    {
+      "id": "item-02-011",
+      "slice": "02-live-voice-turn",
+      "scenario": "Stopping a voice session records private audio diagnostics bounded to the 5 most recent sessions per owner"
+    },
+    {
+      "id": "item-02-012",
+      "slice": "02-live-voice-turn",
+      "scenario": "Continuous hands-free voice streaming runs Pipecat Silero VAD and Smart Turn v3 after input filtering, recovers cleanly from empty transcripts, and plays replies reliably"
+    },
+    {
+      "id": "item-02-013",
+      "slice": "02-live-voice-turn",
+      "scenario": "Voice and workspace turns route through the configured Pi agent runtime with multi-turn context, read-only tool grounding, status reporting, and fail-closed errors"
+    },
+    {
+      "id": "item-03-001",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Completed turn can be distilled into a source-linked proposed knowledge note"
+    },
+    {
+      "id": "item-03-002",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Knowledge notes enforce authentication and strict owner isolation"
+    },
+    {
+      "id": "item-03-003",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Proposed notes remain distinguishable from confirmed facts until explicitly approved or rejected"
+    },
+    {
+      "id": "item-03-004",
+      "slice": "03-personal-knowledge-capture",
+      "scenario": "Owner can search and filter personal knowledge notes by keyword, topic, person, and status"
+    },
+    {
+      "id": "item-04-008",
+      "slice": "04-digital-twin-and-attribution",
+      "scenario": "Owner approves or rejects proposed digital twin notes, mirrors voice turns, and chats with Pi through the Mattermost bridge while retiring the custom Workspace chat UI"
+    },
+    {
+      "id": "item-04-009",
+      "slice": "04-digital-twin-and-attribution",
+      "scenario": "Owner bridges allowlisted WhatsApp chats with Mattermost via a private-by-default firewall and explicit Send-to-WhatsApp approval gate"
+    },
+    {
+      "id": "item-04-010",
+      "slice": "04-digital-twin-and-attribution",
+      "scenario": "Owner signs into free Mattermost Team Edition via Tailscale SSO using Kipin\u00e4 Core's GitLab-compatible OAuth2 bridge"
+    },
+    {
+      "id": "item-05-001",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Transforming a conversation reply into a requested understanding modality"
+    },
+    {
+      "id": "item-05-002",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Collaborative canvas edits preserve append-only version lineage"
+    },
+    {
+      "id": "item-05-003",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Canvas views enforce owner isolation and sandboxed command boundaries"
+    },
+    {
+      "id": "item-05-004",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Promoting a canvas insight into personal knowledge or a delegated task"
+    },
+    {
+      "id": "item-05-005",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Unsupported modality or blank canvas content is refused cleanly"
+    },
+    {
+      "id": "item-05-006",
+      "slice": "05-multimodal-canvas",
+      "scenario": "First-party MCP Apps render canvas artifacts in a sandboxed host with JSON-RPC 2.0 postMessage lifecycle and theme sync"
+    },
+    {
+      "id": "item-05-007",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Main voice screen renders an AWP-grade live MCP App from load, cleans up diagram and slide renderers, and auto-presents Pi voice visuals"
+    },
+    {
+      "id": "item-05-008",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Main voice screen with MCP App adheres closely to the AWP visual golden contract across desktop and mobile"
+    },
+    {
+      "id": "item-05-009",
+      "slice": "05-multimodal-canvas",
+      "scenario": "Canvas screen serves as a full-screen calm Visuals Library gallery without raw ID inputs or domain-event clutter"
+    }
+  ],
+  "simplify": [
+    {
+      "id": "simplify-001",
+      "slice": "simple-made-easy",
+      "scenario": "Core Clojure backend uses reitit-ring, next.jdbc, one shared HttpClient, cached static config, and zero dead cargo"
+    },
+    {
+      "id": "simplify-002",
+      "slice": "simple-made-easy",
+      "scenario": "Unified turn orchestrator, declarative route auth policy, decoupled event bus, and authenticated SSE live canvas push replace direct braiding and polling"
+    },
+    {
+      "id": "simplify-003",
+      "slice": "simple-made-easy",
+      "scenario": "Voice and Canvas clients isolate pure state reducers from DOM/IO and ui://diagram/main renders flowchart, sequenceDiagram, and stateDiagram-v2 offline under strict CSP"
+    },
+    {
+      "id": "simplify-004",
+      "slice": "simple-made-easy",
+      "scenario": "Python voice sidecar runs natively async Starlette/Uvicorn WebSockets without ws_proto.py, /api/offer, or unused WebRTC/OpenAI extras"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "cycle": 39,
+  "active_pass": 41,
+  "active_total": 41,
+  "active_pct": 100.0,
+  "simplify_pass": 4,
+  "simplify_total": 4,
+  "blind_usable": 47,
+  "blind_total": 47,
+  "blind_leaks": 0,
+  "audit_verdict": "CLEAN"
+}

@@ -1,0 +1,401 @@
+[
+  {
+    "id": "auth-unauth-workspace",
+    "request_summary": "GET /api/workspace without credentials",
+    "status": 401,
+    "body": {
+      "error": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+    }
+  },
+  {
+    "id": "auth-invalid-bearer",
+    "request_summary": "GET /api/workspace with invalid Bearer token",
+    "status": 401,
+    "body": {
+      "error": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+    }
+  },
+  {
+    "id": "auth-spoof-x-owner",
+    "request_summary": "GET /api/workspace with spoofed X-Owner header",
+    "status": 401,
+    "body": {
+      "error": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+    }
+  },
+  {
+    "id": "workspace-cross-owner-conv",
+    "request_summary": "GET /api/conversations/:id by non-owner",
+    "status": 404,
+    "body": {
+      "error": "Conversation was not found for this owner."
+    }
+  },
+  {
+    "id": "workspace-task-conflict",
+    "request_summary": "POST /api/tasks reusing requestId with different instruction",
+    "status": 409,
+    "body": {
+      "error": "Request ID bb-idem-1798626533303 was already used with different input. Submit a fresh request ID for new work.",
+      "offers": [
+        "AdmitTask"
+      ]
+    }
+  },
+  {
+    "id": "workspace-cross-owner-task",
+    "request_summary": "GET /api/tasks/:id by non-owner",
+    "status": 404,
+    "body": {
+      "error": "Task was not found for this owner."
+    }
+  },
+  {
+    "id": "workspace-cancel-completed-task",
+    "request_summary": "POST /api/tasks/:id/cancel on already-completed task",
+    "status": 409,
+    "body": {
+      "error": "Task has already completed and cannot be cancelled."
+    }
+  },
+  {
+    "id": "voice-unsupported-filter",
+    "request_summary": "POST /api/voice/transcribe with unsupported X-Voice-Input-Filter",
+    "status": 400,
+    "body": {
+      "error": "Input filter magic-bypass is not supported; choose voxlock or rnnoise.",
+      "provider": "parakeet"
+    }
+  },
+  {
+    "id": "voice-unauth-transcribe",
+    "request_summary": "POST /api/voice/transcribe without credentials",
+    "status": 401,
+    "body": {
+      "error": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+    }
+  },
+  {
+    "id": "voice-unauth-start",
+    "request_summary": "POST /api/conversations/:id/voice without credentials",
+    "status": 401,
+    "body": {
+      "error": "Sign in as the workspace owner to start a voice session."
+    }
+  },
+  {
+    "id": "voice-unknown-context",
+    "request_summary": "POST /api/conversations/:id/voice with unregistered contextId",
+    "status": 400,
+    "body": {
+      "error": "Voice context is not registered.",
+      "guidance": "Omit contextId for general voice chat or use a server-registered context."
+    }
+  },
+  {
+    "id": "voice-override-reporoot",
+    "request_summary": "POST /api/conversations/:id/voice attempting repoRoot/tools override",
+    "status": 400,
+    "body": {
+      "error": "Caller filesystem and tool overrides are not allowed. Omit workspace or tool override fields when starting a voice session."
+    }
+  },
+  {
+    "id": "voice-retired-offer",
+    "request_summary": "POST /api/voice/offer (retired WebRTC endpoint)",
+    "status": 404,
+    "body": {
+      "error": "Requested route or method was not found. Check the API endpoint path and HTTP method."
+    }
+  },
+  {
+    "id": "voice-blank-transcript",
+    "request_summary": "POST /api/voice/:id/turns with blank transcript",
+    "status": 400,
+    "body": {
+      "error": "Speak or enter a nonempty transcript before sending."
+    }
+  },
+  {
+    "id": "voice-cross-owner-turn",
+    "request_summary": "POST /api/voice/:id/turns by non-owner",
+    "status": 404,
+    "body": {
+      "error": "Voice session was not found for this owner."
+    }
+  },
+  {
+    "id": "voice-stopped-turn",
+    "request_summary": "POST /api/voice/:id/turns on stopped voice session",
+    "status": 409,
+    "body": {
+      "error": "Voice session is stopped (done-5). Start a new voice session to continue.",
+      "offers": [
+        "StartVoiceSession"
+      ]
+    }
+  },
+  {
+    "id": "voice-pi-agent-unavailable",
+    "request_summary": "POST /api/conversations/:id/turns when Pi agent is unavailable",
+    "status": 503,
+    "body": {
+      "error": "Pi agent runtime is unavailable.",
+      "runtime": "pi",
+      "guidance": "Check that the host Pi agent bridge is running and inspect GET /api/agent/status."
+    }
+  },
+  {
+    "id": "knowledge-unauth-list",
+    "request_summary": "GET /api/knowledge without credentials",
+    "status": 401,
+    "body": {
+      "error": "Sign in as the workspace owner to search knowledge notes."
+    }
+  },
+  {
+    "id": "knowledge-blank-title",
+    "request_summary": "POST /api/knowledge with blank title",
+    "status": 400,
+    "body": {
+      "error": "Provide a nonempty title and summary to capture a knowledge note."
+    }
+  },
+  {
+    "id": "knowledge-cross-owner-approve",
+    "request_summary": "POST /api/knowledge/:id/approve by non-owner",
+    "status": 404,
+    "body": {
+      "error": "Knowledge note was not found for this owner."
+    }
+  },
+  {
+    "id": "canvas-unauth-create",
+    "request_summary": "POST /api/canvas without credentials",
+    "status": 401,
+    "body": {
+      "error": "Sign in as the workspace owner to transform replies."
+    }
+  },
+  {
+    "id": "canvas-unsupported-modality",
+    "request_summary": "POST /api/canvas with unsupported modality",
+    "status": 400,
+    "body": {
+      "error": "Unsupported modality hologram. Supported modalities are diagram, slides, canvas, and audio_transform."
+    }
+  },
+  {
+    "id": "canvas-blank-content",
+    "request_summary": "POST /api/canvas with blank title and content",
+    "status": 400,
+    "body": {
+      "error": "Provide a nonempty title and content to create a canvas."
+    }
+  },
+  {
+    "id": "canvas-cross-owner-read",
+    "request_summary": "GET /api/canvas/:id by non-owner",
+    "status": 404,
+    "body": {
+      "error": "Canvas 4b934705-8460-49ea-a681-9d3b98bda39b was not found for this owner."
+    }
+  },
+  {
+    "id": "canvas-mcp-non-ui-scheme",
+    "request_summary": "GET /api/mcp-apps/resource with non-ui:// URI",
+    "status": 400,
+    "body": {
+      "error": "Provide a valid ui:// MCP App resource URI; inspect GET /api/mcp-apps for available URIs."
+    }
+  },
+  {
+    "id": "canvas-mcp-unknown-uri",
+    "request_summary": "GET /api/mcp-apps/resource with unknown ui:// URI",
+    "status": 404,
+    "body": {
+      "error": "MCP App resource ui://unknown/main was not found. Inspect GET /api/mcp-apps for available URIs."
+    }
+  },
+  {
+    "id": "mattermost-unauth-status",
+    "request_summary": "GET /api/bridge/mattermost/status without credentials",
+    "status": 401,
+    "body": {
+      "error": "Sign in as the workspace owner to view Mattermost bridge status."
+    }
+  },
+  {
+    "id": "mattermost-unauth-action",
+    "request_summary": "POST /api/bridge/mattermost/action without webhook token",
+    "status": 401,
+    "body": {
+      "error": "Mattermost bridge authentication failed. Supply a valid Mattermost bot or webhook token."
+    }
+  },
+  {
+    "id": "mattermost-invalid-action",
+    "request_summary": "POST /api/bridge/mattermost/action with invalid action",
+    "status": 400,
+    "body": {
+      "error": "Invalid bridge action.",
+      "guidance": "Send action \"approve\" or \"reject\" with a valid noteId."
+    }
+  },
+  {
+    "id": "mattermost-unauth-message",
+    "request_summary": "POST /api/bridge/mattermost/message without webhook token",
+    "status": 401,
+    "body": {
+      "error": "Mattermost bridge authentication failed. Supply a valid Mattermost bot or webhook token."
+    }
+  },
+  {
+    "id": "whatsapp-unauth-status",
+    "request_summary": "GET /api/bridge/whatsapp/status without credentials",
+    "status": 401,
+    "body": {
+      "error": "Authentication required. Sign in through Tailscale or provide a valid Bearer token."
+    }
+  },
+  {
+    "id": "whatsapp-invalid-jid",
+    "request_summary": "POST /api/bridge/whatsapp/routes with invalid JID",
+    "status": 400,
+    "body": {
+      "error": "Provide a valid WhatsApp JID ending in @s.whatsapp.net or @g.us."
+    }
+  },
+  {
+    "id": "whatsapp-invalid-outbound-mode",
+    "request_summary": "POST /api/bridge/whatsapp/routes with invalid outboundMode",
+    "status": 400,
+    "body": {
+      "error": "Unsupported outboundMode. Choose approval_required or direct."
+    }
+  },
+  {
+    "id": "whatsapp-non-allowlisted-send",
+    "request_summary": "POST /api/bridge/whatsapp/send to non-allowlisted JID",
+    "status": 403,
+    "body": {
+      "error": "WhatsApp destination is not allowlisted. Add an allowlisted route via POST /api/bridge/whatsapp/routes."
+    }
+  },
+  {
+    "id": "whatsapp-unsigned-inbound",
+    "request_summary": "POST /api/bridge/whatsapp/inbound omitting HMAC signature",
+    "status": 401,
+    "body": {
+      "error": "WhatsApp webhook authentication failed. Supply a valid X-Kipina-WhatsApp-Signature HMAC-SHA256 header."
+    }
+  },
+  {
+    "id": "whatsapp-disconnected-sidecar",
+    "request_summary": "POST /api/bridge/whatsapp/send when WhatsApp sidecar is disconnected",
+    "status": 503,
+    "body": {
+      "error": "WhatsApp bridge is not connected. Link your device via GET /api/bridge/whatsapp/qr and check GET /api/bridge/whatsapp/status."
+    }
+  },
+  {
+    "id": "oauth-unauth-authorize",
+    "request_summary": "GET /oauth/authorize without Tailscale identity",
+    "status": 401,
+    "body": {
+      "error": "Sign in through Tailscale to authorize access to chat."
+    }
+  },
+  {
+    "id": "oauth-unauth-user",
+    "request_summary": "GET /api/v4/user without OAuth Bearer token",
+    "status": 401,
+    "body": {
+      "error": "Your sign-on session is missing, invalid, or expired. Sign in again to continue."
+    }
+  },
+  {
+    "id": "oauth-spoof-tailscale-user-endpoint",
+    "request_summary": "GET /api/v4/user with Tailscale headers instead of OAuth Bearer token",
+    "status": 401,
+    "body": {
+      "error": "Your sign-on session is missing, invalid, or expired. Sign in again to continue."
+    }
+  },
+  {
+    "id": "oauth-untrusted-redirect-uri",
+    "request_summary": "GET /oauth/authorize with untrusted redirect_uri",
+    "status": 400,
+    "body": {
+      "error": "The requested return address is not allowed for this workspace."
+    }
+  },
+  {
+    "id": "oauth-wrong-client-id",
+    "request_summary": "GET /oauth/authorize with wrong client_id",
+    "status": 400,
+    "body": {
+      "error": "Unrecognized sign-on application. Check the configured client identifier and try again."
+    }
+  },
+  {
+    "id": "oauth-invalid-client-secret",
+    "request_summary": "POST /oauth/token with invalid client_secret",
+    "status": 401,
+    "body": {
+      "error": "invalid_client",
+      "error_description": "Sign-on client credentials were not accepted. Check the client identifier and secret and try again."
+    }
+  },
+  {
+    "id": "oauth-mismatched-redirect-uri-token",
+    "request_summary": "POST /oauth/token with mismatched redirect_uri",
+    "status": 400,
+    "body": {
+      "error": "invalid_grant",
+      "error_description": "This sign-on code is invalid, expired, already used, or does not match the return address. Start sign-on again."
+    }
+  },
+  {
+    "id": "oauth-code-replay",
+    "request_summary": "POST /oauth/token replaying single-use authorization code",
+    "status": 400,
+    "body": {
+      "error": "invalid_grant",
+      "error_description": "This sign-on code is invalid, expired, already used, or does not match the return address. Start sign-on again."
+    }
+  },
+  {
+    "id": "oauth-unconfigured-authorize",
+    "request_summary": "GET /oauth/authorize when OAuth bridge is not configured",
+    "status": 503,
+    "body": {
+      "error": "Single sign-on is not configured for this workspace. Complete the sign-on setup and try again."
+    }
+  },
+  {
+    "id": "oauth-unconfigured-token",
+    "request_summary": "POST /oauth/token when OAuth bridge is not configured",
+    "status": 503,
+    "body": {
+      "error": "Single sign-on is not configured for this workspace. Complete the sign-on setup and try again."
+    }
+  },
+  {
+    "id": "voice-unready-voxlock",
+    "request_summary": "POST /api/voice/transcribe with unready voxlock input filter",
+    "status": 503,
+    "body": {
+      "error": "Selected input filter voxlock is not ready (enrollment sample missing or invalid). Retry with ready filter rnnoise or provide a valid 3-second mono 16kHz voice sample and inspect GET /api/voice/features.",
+      "provider": "parakeet",
+      "reason": "enrollment sample missing or invalid",
+      "readyAlternatives": [
+        "rnnoise"
+      ],
+      "offers": [
+        "StartVoiceSession",
+        "ReadVoiceDiagnostics"
+      ]
+    }
+  }
+]
