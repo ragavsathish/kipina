@@ -251,11 +251,11 @@ SAMPLES = {
 with sync_playwright() as p:
     browser = p.chromium.launch()
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
-    page = ctx.new_page()
-    res = page.request.get(f"{BASE}/api/mcp-apps/resource?uri=ui://diagram/main", headers={"Authorization": f"Bearer {TOKEN}"})
+    res = ctx.request.get(f"{BASE}/api/mcp-apps/resource?uri=ui://diagram/main", headers={"Authorization": f"Bearer {TOKEN}"})
     assert res.status == 200, f"diagram resource failed: {res.status}"
     html = res.text()
     for kind, (title, content) in SAMPLES.items():
+        page = ctx.new_page()
         page.set_content(html, wait_until="domcontentloaded")
         page.evaluate("""([title, content]) => {
             window.postMessage({
@@ -273,6 +273,7 @@ with sync_playwright() as p:
                 shapes: svg ? svg.querySelectorAll("rect,line,path,circle").length : 0
             };
         }""")
+        page.close()
         assert info["hasSvg"] and info["shapes"] >= 4, f"{kind} diagram did not render SVG shapes: {info}"
         assert "sequenceDiagram" not in info["text"] and "stateDiagram" not in info["text"], f"{kind} leaked directive: {info['text']}"
     browser.close()
